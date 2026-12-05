@@ -1,0 +1,91 @@
+/* ReSettlered IV: options, logging, and the start of the game. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "host.h"
+#include "rt.h"
+
+Options opt = {.game_dir = "."};
+static FILE *log_file;
+
+static void log_line(FILE *f, const char *tag, const char *msg)
+{
+    fprintf(f, "[%s] %s\n", tag, msg);
+    fflush(f);
+}
+
+void rt_log(const char *fmt, ...)
+{
+    char msg[2048];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(msg, sizeof msg, fmt, ap);
+    va_end(ap);
+    log_line(stderr, "s4r", msg);
+    if (log_file)
+        log_line(log_file, "s4r", msg);
+}
+
+void fatal(const char *fmt, ...)
+{
+    char msg[4096];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(msg, sizeof msg, fmt, ap);
+    va_end(ap);
+    log_line(stderr, "fatal", msg);
+    if (log_file)
+        log_line(log_file, "fatal", msg);
+    fprintf(stderr, "registers: eax=%08x ebx=%08x ecx=%08x edx=%08x esi=%08x edi=%08x ebp=%08x esp=%08x\n", EAX,
+            EBX, ECX, EDX, ESI, EDI, EBP, ESP);
+    print_backtrace();
+    exit(2);
+}
+
+static void fault_report(uint64_t a, int sig)
+{
+    if (a >= MEMBASE && a < MEMBASE + 0x100000000ULL)
+        fatal("guest memory fault (signal %d) at guest address 0x%08llx", sig, (unsigned long long)(a - MEMBASE));
+    fatal("host fault (signal %d) at 0x%llx", sig, (unsigned long long)a);
+}
+
+static void usage(void)
+{
+    fprintf(stderr,
+            "usage: resettlered4 [options]\n"
+            "  -g DIR          the game's install folder, holding Exe/ and Gfx/ (default: .)\n"
+            "  --user-dir DIR  folder for saved games and settings\n"
+            "  --headless      no window, no sound\n"
+            "  --log FILE      also write the log to FILE\n"
+            "  -v              log every native call\n");
+    exit(1);
+}
+
+int main(int argc, char **argv)
+{
+    const char *log_path = NULL;
+    for (int i = 1; i < argc; i++) {
+        const char *a = argv[i];
+        if (!strcmp(a, "-g") && i + 1 < argc)
+            opt.game_dir = argv[++i];
+        else if (!strcmp(a, "--user-dir") && i + 1 < argc)
+            opt.user_dir = argv[++i];
+        else if (!strcmp(a, "--headless"))
+            opt.headless = true;
+        else if (!strcmp(a, "--log") && i + 1 < argc)
+            log_path = argv[++i];
+        else if (!strcmp(a, "-v"))
+            opt.verbose++;
+        else
+            usage();
+    }
+    if (log_path && !(log_file = fopen(log_path, "w")))
+        fatal("cannot write the log %s", log_path);
+
+    mem_init();
+    host_fault_handler(fault_report);
+    load_modules();
+    run_dll_mains();
+    run_entry();
+}

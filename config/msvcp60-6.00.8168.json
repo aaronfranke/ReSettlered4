@@ -1,0 +1,8 @@
+{
+  "sha256": "2b6b93c2d66969eb00258e2b5ad6172decebada096e3b1b077a3380c80e4a072",
+  "notes": {
+    "module": "MSVCP60.DLL 6.00.8168.0 as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

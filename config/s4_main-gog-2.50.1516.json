@@ -1,0 +1,8 @@
+{
+  "sha256": "4b1670e105a2e75da73f6248d8ac88264543c5480b3fa19066a3d61d95ce29b1",
+  "notes": {
+    "module": "S4_Main.exe 2.50.1516 from the GOG Gold edition; no relocations, fixed at 0x400000"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

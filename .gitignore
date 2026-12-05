@@ -1,0 +1,34 @@
+# Original game files: never committed, every player supplies their own copy.
+# Game directories inside the checkout are named orig, orig-<version>, ...
+# (orig/ is usually a junction or symlink to the installed game.)
+/orig*/
+/orig*
+*.exe
+*.EXE
+*.dll
+*.DLL
+*.asi
+*.lib
+*.gfx
+*.snd
+*.bik
+*.map
+*.edm
+*.mp3
+
+# Everything generated from the game binaries (derived from copyrighted code)
+/gen/
+/gen-*/
+/build/
+
+# Local tooling
+/.venv/
+__pycache__/
+*.o
+*.d
+
+# Claude Code: per-machine settings stay local, .claude/memory is shared
+/.claude/settings.local.json
+
+# macOS Finder
+.DS_Store

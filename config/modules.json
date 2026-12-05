@@ -1,0 +1,8 @@
+{
+  "notes": "Modules the recompiler translates, in load order. Each config file is matched by sha256; see docs/architecture.md.",
+  "modules": [
+    {"file": "Exe/S4_Main.exe", "config": "s4_main-gog-2.50.1516.json"},
+    {"file": "Exe/MSVCRT.DLL", "config": "msvcrt-6.00.8797.json"},
+    {"file": "Exe/MSVCP60.DLL", "config": "msvcp60-6.00.8168.json"}
+  ]
+}

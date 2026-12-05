@@ -1,0 +1,111 @@
+# Development
+
+## Setup
+
+You need your own copy of Die Siedler IV Gold (the GOG version,
+`S4_Main.exe` 2.50.1516). Nothing of the game is part of this repository.
+
+**Windows**: MSYS2, and in the **UCRT64** shell (SDL3 is for the window,
+which does not exist yet):
+
+```
+pacman -S --needed make git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sdl3 \
+    mingw-w64-ucrt-x86_64-python
+```
+
+From PowerShell or another shell, run commands through it:
+
+```
+$env:MSYSTEM = "UCRT64"
+C:\msys64\usr\bin\bash.exe -lc "cd /c/path/to/checkout && make -j"
+```
+
+**Linux**: gcc or clang, make, Python 3. (The runtime builds on Linux by
+design; it has not been built there yet.)
+
+Point `orig` in the checkout at the installed game. git ignores `orig*`.
+
+```
+New-Item -ItemType Junction -Path orig -Target "C:\GOG Games\Settlers 4 Gold"   # Windows
+ln -s /path/to/settlers4 orig                                                  # Linux
+```
+
+On Windows, remove the junction only with `cmd /c rmdir orig`, which
+deletes the link and leaves the game alone.
+
+## Building
+
+```
+make                  # recompiler, then gen/ from the game, then build/resettlered4
+make GAME=/other/copy # another copy of the game (paths without spaces)
+make clean            # build/
+make clean-gen        # gen/
+```
+
+`make` reruns the recompiler when it or `config/*.json` changes, and
+rebuilds only the generated files whose text changed. The recompiler
+takes a few seconds; compiling the generated code (about 120 files) takes
+most of a full build.
+
+## Running
+
+```
+build/resettlered4 -g orig --headless --user-dir SCRATCH/user
+```
+
+| Option | Meaning |
+|---|---|
+| `-g DIR` | the game's install folder (holding `Exe/`, `Gfx/`, ...) |
+| `--user-dir DIR` | where everything the game writes goes |
+| `--headless` | no window, no sound |
+| `--log FILE` | also write the log to a file |
+| `-v` | log every native call with its caller |
+
+Tests use a scratch user folder, never a player's real data. The runtime
+only ever reads the game folder.
+
+## When it stops
+
+The runtime stops loudly at the first thing it cannot do. What to do for
+each message:
+
+- `missing import DLL!Name, called from ADDR`: implement `Name` in
+  `runtime/win32/<dll>.c` and add it to that file's export table. Look at
+  what the caller expects first (disassemble around `ADDR`); write what you
+  learn about the game into `docs/game-notes.md`.
+- `call to untranslated address ADDR`: the analysis missed code. Check
+  that `ADDR` really is code, then add it to `extra_entries` in the
+  module's config (`config/*.json`) and rebuild.
+- `jump table at ADDR selected TARGET, which the analysis did not find`:
+  the table's bounds are wrong; see `find_table` in `recomp/an.c`.
+- `untranslated instruction at ADDR`: extend `recomp/codegen.c`.
+- `LoadLibraryA("x.dll"): not a translated module`: add the DLL to
+  `config/modules.json` (game DLLs) or to the native DLL list in
+  `runtime/win32/kernel32.c` (Windows DLLs).
+
+Each stop prints the registers and the guest call stack.
+
+## Reading the generated code
+
+Every guest function `X` is `f_X_orig` in some `gen/code_NNN.c`, with the
+original instruction above each statement:
+
+```
+    /* 00582835: call dword ptr [0x5c1348] ; KERNEL32.dll!OpenMutexA */
+```
+
+`gen/analysis.log` lists rejected candidates and every unreached gap of 16
+bytes or more in the code (`gap ADDR+SIZE: first bytes`): a gap that
+starts with a function prologue is a function the analysis missed.
+
+`python tools/pescan.py orig` prints headers, sections, imports, exports
+and hashes of every PE file of the game.
+
+## Conventions
+
+- Game addresses live in `config/*.json` and `docs/game-notes.md`, never in
+  `runtime/`. Addresses in docs and comments are the GOG version's.
+- No address or structure is guessed: find it in the binary first.
+- Comments say why. No em or en dashes anywhere.
+- Fixes and features are switchable patches on top of the original code,
+  which stays available.

@@ -1,0 +1,8 @@
+{
+  "sha256": "887eb5ce93edb7192ca3e9220f07f9ca0f94db02af5862ebcbdfcb852db99fd1",
+  "notes": {
+    "module": "MSVCRT.DLL 6.00.8797.0 as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

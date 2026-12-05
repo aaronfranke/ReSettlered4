@@ -1,0 +1,1190 @@
+/* KERNEL32: process, memory, TLS, locale and time functions, natively.
+ *
+ * Reports Windows XP SP2, the newest system the game was released for. The
+ * process is single-threaded for now: critical sections do nothing. */
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+
+#include "host.h"
+#include "rt.h"
+
+#define ERROR_INVALID_HANDLE 6
+#define ERROR_NOT_ENOUGH_MEMORY 8
+#define ERROR_INVALID_PARAMETER 87
+#define ERROR_INSUFFICIENT_BUFFER 122
+#define ERROR_MOD_NOT_FOUND 126
+#define ERROR_PROC_NOT_FOUND 127
+#define ERROR_ENVVAR_NOT_FOUND 203
+
+#define STD_HANDLE_BASE 0x10u   /* stdin, stdout, stderr: 0x10, 0x14, 0x18 */
+
+uint32_t current_teb(void) { return TEB_ADDR; }
+uint32_t win_last_error(void) { return RD(TEB_ADDR + 0x34); }
+void win_set_last_error(uint32_t e) { WD(TEB_ADDR + 0x34, e); }
+
+static uint32_t env_a, env_w, cmdline_a, cmdline_w;
+static uint32_t exception_filter;
+
+/* ---- native DLL pseudo handles ---- */
+
+static const char *const native_dlls[] = {
+    "kernel32", "user32", "gdi32", "advapi32", "shell32", "ole32", "oleaut32", "winmm", "version",
+    "ddraw", "dsound", "dinput", "wsock32", "ws2_32", "ntdll", "imm32", "comctl32", "comdlg32",
+};
+#define NNATIVE_DLLS (sizeof native_dlls / sizeof *native_dlls)
+
+static int native_dll_index(const char *name)
+{
+    const char *s = strrchr(name, '\\');
+    s = s ? s + 1 : name;
+    size_t n = strcspn(s, ".");
+    for (size_t i = 0; i < NNATIVE_DLLS; i++)
+        if (strlen(native_dlls[i]) == n && !strncasecmp(native_dlls[i], s, n))
+            return (int)i;
+    return -1;
+}
+
+static uint32_t module_handle(const char *name)
+{
+    uint32_t h = module_by_name(name);
+    if (h)
+        return h;
+    int i = native_dll_index(name);
+    return i < 0 ? 0 : NATIVE_HMODULE + (uint32_t)i * 0x10000;
+}
+
+static int handle_native_dll(uint32_t h)
+{
+    if (h < NATIVE_HMODULE || (h - NATIVE_HMODULE) % 0x10000)
+        return -1;
+    uint32_t i = (h - NATIVE_HMODULE) / 0x10000;
+    return i < NNATIVE_DLLS ? (int)i : -1;
+}
+
+/* the path the game sees for a module: GUEST_ROOT\Exe\name */
+static void module_path(uint32_t h, char *out, size_t n)
+{
+    for (size_t i = 0; i < nloaded; i++)
+        if (loaded[i].info->base == h) {
+            snprintf(out, n, "%s\\%s", GUEST_ROOT, loaded[i].info->file);
+            for (char *p = out; *p; p++)
+                if (*p == '/')
+                    *p = '\\';
+            return;
+        }
+    int k = handle_native_dll(h);
+    snprintf(out, n, "C:\\WINDOWS\\system32\\%s.dll", k >= 0 ? native_dlls[k] : "unknown");
+}
+
+/* ---- process and modules ---- */
+
+static void k_GetVersion(void) { RET_STD(0, 0x0a280105u); }  /* 5.1.2600, NT */
+
+static void k_GetVersionExA(void)
+{
+    uint32_t p = ARG(0), size = RD(p);
+    if (size != 148 && size != 156) {
+        win_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+        RET_STD(1, 0);
+        return;
+    }
+    memset(MEM + p + 4, 0, size - 4);
+    WD(p + 4, 5);
+    WD(p + 8, 1);
+    WD(p + 12, 2600);
+    WD(p + 16, 2);              /* VER_PLATFORM_WIN32_NT */
+    gstrcpy(p + 20, "Service Pack 2");
+    if (size == 156)
+        WW(p + 148, 2);         /* wServicePackMajor */
+    RET_STD(1, 1);
+}
+
+static void k_GetModuleHandleA(void)
+{
+    uint32_t name = ARG(0);
+    uint32_t h = name ? module_handle(gstr(name)) : gen_modules[0].base;
+    if (!h)
+        win_set_last_error(ERROR_MOD_NOT_FOUND);
+    RET_STD(1, h);
+}
+
+static void k_LoadLibraryA(void)
+{
+    const char *name = gstr(ARG(0));
+    uint32_t h = module_handle(name);
+    if (!h)
+        fatal("LoadLibraryA(\"%s\"): not a translated module. Add it to config/modules.json if the game "
+              "ships it, or to the native DLLs if it is part of Windows.",
+              name);
+    RET_STD(1, h);
+}
+
+static void k_FreeLibrary(void) { RET_STD(1, 1); }
+static void k_DisableThreadLibraryCalls(void) { RET_STD(1, 1); }
+
+static void k_GetProcAddress(void)
+{
+    uint32_t h = ARG(0), np = ARG(1);
+    const char *name = np >= 0x10000 ? gstr(np) : NULL;
+    uint16_t ord = (uint16_t)(np < 0x10000 ? np : 0);
+    uint32_t a = 0;
+    int k = handle_native_dll(h);
+    if (k >= 0)
+        a = native_address(native_dlls[k], name, ord);
+    else
+        a = module_export(h, name, ord);
+    if (!a)
+        win_set_last_error(ERROR_PROC_NOT_FOUND);
+    LOGV("GetProcAddress(0x%x, %s) = 0x%x", h, name ? name : "#ord", a);
+    RET_STD(2, a);
+}
+
+static void k_GetModuleFileNameA(void)
+{
+    uint32_t h = ARG(0), buf = ARG(1), size = ARG(2);
+    char path[300];
+    module_path(h ? h : gen_modules[0].base, path, sizeof path);
+    uint32_t n = (uint32_t)strlen(path);
+    if (!size) {
+        RET_STD(3, 0);
+        return;
+    }
+    if (n >= size)
+        n = size - 1;
+    memcpy(MEM + buf, path, n);
+    WB(buf + n, 0);
+    RET_STD(3, n);
+}
+
+static void k_GetCommandLineA(void) { RET_STD(0, cmdline_a); }
+static void k_GetCommandLineW(void) { RET_STD(0, cmdline_w); }
+
+static void k_GetStartupInfoA(void)
+{
+    uint32_t p = ARG(0);
+    memset(MEM + p, 0, 68);
+    WD(p, 68);
+    RET_STD(1, 0);
+}
+
+static void k_GetStdHandle(void)
+{
+    int32_t n = (int32_t)ARG(0);
+    RET_STD(1, n >= -12 && n <= -10 ? STD_HANDLE_BASE + 4u * (uint32_t)(-10 - n) : 0xffffffffu);
+}
+
+static void k_GetFileType(void)
+{
+    uint32_t h = ARG(0);
+    RET_STD(1, h >= STD_HANDLE_BASE && h <= STD_HANDLE_BASE + 8 ? 2 : 0);   /* FILE_TYPE_CHAR */
+}
+
+static void k_SetHandleCount(void) { RET_STD(1, ARG(0)); }
+static void k_GetCurrentProcess(void) { RET_STD(0, 0xffffffffu); }
+static void k_GetCurrentThread(void) { RET_STD(0, 0xfffffffeu); }
+static void k_GetCurrentProcessId(void) { RET_STD(0, 1); }
+static void k_GetCurrentThreadId(void) { RET_STD(0, 1); }
+
+static void k_ExitProcess(void)
+{
+    rt_log("ExitProcess(%u)", ARG(0));
+    exit((int)ARG(0));
+}
+
+static void k_TerminateProcess(void)
+{
+    rt_log("TerminateProcess(%u)", ARG(1));
+    exit((int)ARG(1));
+}
+
+static void k_GetLastError(void) { RET_STD(0, win_last_error()); }
+
+static void k_SetLastError(void)
+{
+    win_set_last_error(ARG(0));
+    RET_STD(1, 0);
+}
+
+static void k_SetUnhandledExceptionFilter(void)
+{
+    uint32_t old = exception_filter;
+    exception_filter = ARG(0);
+    RET_STD(1, old);
+}
+
+static void k_OutputDebugStringA(void)
+{
+    rt_log("debug: %s", gstr(ARG(0)));
+    RET_STD(1, 0);
+}
+
+static void k_IsBadPtr(void) { RET_STD(2, 0); }
+
+/* no feature at all: MMX and SSE are not translated, and the FPU has no
+ * errata */
+static void k_IsProcessorFeaturePresent(void) { RET_STD(1, 0); }
+
+static void k_GetSystemInfo(void)
+{
+    uint32_t p = ARG(0);
+    memset(MEM + p, 0, 36);
+    WD(p + 4, 0x1000);          /* page size */
+    WD(p + 8, 0x10000);
+    WD(p + 12, 0x7ffeffff);
+    WD(p + 16, 1);              /* processor mask */
+    WD(p + 20, 1);              /* processors */
+    WD(p + 24, 586);            /* PROCESSOR_INTEL_PENTIUM */
+    WD(p + 28, 0x10000);        /* allocation granularity */
+    WW(p + 32, 6);
+    WW(p + 34, 0x0502);
+    RET_STD(1, 0);
+}
+
+static void k_GlobalMemoryStatus(void)
+{
+    /* a 2003 machine with 512 MiB: the game sizes caches by it */
+    uint32_t p = ARG(0);
+    WD(p, 32);
+    WD(p + 4, 30);
+    WD(p + 8, 0x20000000);
+    WD(p + 12, 0x10000000);
+    WD(p + 16, 0x40000000);
+    WD(p + 20, 0x30000000);
+    WD(p + 24, 0x7ffe0000);
+    WD(p + 28, 0x70000000);
+    RET_STD(1, 0);
+}
+
+static void k_GetEnvironmentVariableA(void)
+{
+    win_set_last_error(ERROR_ENVVAR_NOT_FOUND);
+    RET_STD(3, 0);
+}
+
+static void k_SetEnvironmentVariableA(void) { RET_STD(2, 1); }
+static void k_GetEnvironmentStrings(void) { RET_STD(0, env_a); }
+static void k_GetEnvironmentStringsW(void) { RET_STD(0, env_w); }
+static void k_FreeEnvironmentStrings(void) { RET_STD(1, 1); }
+
+/* ---- files ---- */
+
+static void k_GetFileAttributesA(void)
+{
+    const char *path = gstr(ARG(0));
+    uint32_t a = vfs_attributes(path);
+    LOGV("GetFileAttributesA(\"%s\") = 0x%x", path, a);
+    if (a == 0xffffffffu)
+        win_set_last_error(2);  /* ERROR_FILE_NOT_FOUND */
+    RET_STD(1, a);
+}
+
+static void k_SetCurrentDirectoryA(void)
+{
+    const char *path = gstr(ARG(0));
+    bool ok = vfs_chdir(path);
+    LOGV("SetCurrentDirectoryA(\"%s\") = %d", path, ok);
+    if (!ok)
+        win_set_last_error(3);  /* ERROR_PATH_NOT_FOUND */
+    RET_STD(1, ok);
+}
+
+static void k_GetCurrentDirectoryA(void)
+{
+    uint32_t size = ARG(0), buf = ARG(1);
+    uint32_t n = (uint32_t)strlen(vfs_cwd());
+    if (size <= n) {
+        RET_STD(2, n + 1);
+        return;
+    }
+    gstrcpy(buf, vfs_cwd());
+    RET_STD(2, n);
+}
+
+/* ---- memory ---- */
+
+#define MEM_COMMIT 0x1000u
+#define MEM_RESERVE 0x2000u
+#define MEM_DECOMMIT 0x4000u
+#define MEM_RELEASE 0x8000u
+#define HEAP_ZERO_MEMORY 0x8u
+#define HEAP_REALLOC_IN_PLACE_ONLY 0x10u
+
+static void k_VirtualAlloc(void)
+{
+    uint32_t addr = ARG(0), size = ARG(1), type = ARG(2);
+    uint32_t r;
+    if (addr && !(type & MEM_RESERVE)) {
+        /* commit inside a reserved region: regions are committed whole */
+        r = addr & ~0xfffu;
+    } else {
+        r = region_alloc(addr & ~0xffffu, size + (addr & 0xffffu));
+        if (r)
+            r += addr & 0xffffu & ~0xfffu;
+    }
+    if (!r)
+        win_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+    LOGV("VirtualAlloc(0x%x, 0x%x, 0x%x) = 0x%x", addr, size, type, r);
+    RET_STD(4, r);
+}
+
+static void k_VirtualFree(void)
+{
+    uint32_t addr = ARG(0), size = ARG(1), type = ARG(2);
+    bool ok = true;
+    if (type & MEM_RELEASE)
+        ok = region_free(addr);
+    else if ((type & MEM_DECOMMIT) && size)
+        memset(MEM + addr, 0, size);
+    RET_STD(3, ok);
+}
+
+static void k_HeapCreate(void) { RET_STD(3, heap_create()); }
+static void k_HeapDestroy(void) { RET_STD(1, 1); }
+static void k_GetProcessHeap(void) { RET_STD(0, process_heap()); }
+
+static void k_HeapAlloc(void)
+{
+    uint32_t p = heap_alloc(ARG(0), ARG(2), ARG(1) & HEAP_ZERO_MEMORY);
+    if (!p)
+        win_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+    RET_STD(3, p);
+}
+
+static void k_HeapFree(void) { RET_STD(3, heap_free(ARG(0), ARG(2))); }
+
+static void k_HeapReAlloc(void)
+{
+    uint32_t h = ARG(0), flags = ARG(1), p = ARG(2), size = ARG(3);
+    uint32_t r;
+    if (flags & HEAP_REALLOC_IN_PLACE_ONLY) {
+        uint32_t old = heap_size(h, p);
+        r = heap_resize(p, size) ? p : 0;
+        if (r && (flags & HEAP_ZERO_MEMORY) && size > old)
+            memset(MEM + p + old, 0, size - old);
+    } else {
+        r = heap_realloc(h, p, size, flags & HEAP_ZERO_MEMORY);
+    }
+    if (!r)
+        win_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+    RET_STD(4, r);
+}
+
+static void k_HeapSize(void) { RET_STD(3, heap_size(ARG(0), ARG(2))); }
+static void k_HeapValidate(void) { RET_STD(3, 1); }
+
+/* ---- thread local storage, in the TEB's slots as on NT ---- */
+
+#define TLS_SLOTS 0xe10u
+static uint64_t tls_used;
+
+static void k_TlsAlloc(void)
+{
+    for (uint32_t i = 0; i < 64; i++)
+        if (!(tls_used >> i & 1)) {
+            tls_used |= 1ull << i;
+            WD(TEB_ADDR + TLS_SLOTS + 4 * i, 0);
+            RET_STD(0, i);
+            return;
+        }
+    RET_STD(0, 0xffffffffu);
+}
+
+static void k_TlsFree(void)
+{
+    uint32_t i = ARG(0);
+    if (i < 64)
+        tls_used &= ~(1ull << i);
+    RET_STD(1, i < 64);
+}
+
+static void k_TlsGetValue(void)
+{
+    uint32_t i = ARG(0);
+    if (i >= 64) {
+        win_set_last_error(ERROR_INVALID_PARAMETER);
+        RET_STD(1, 0);
+        return;
+    }
+    win_set_last_error(0);
+    RET_STD(1, RD(TEB_ADDR + TLS_SLOTS + 4 * i));
+}
+
+static void k_TlsSetValue(void)
+{
+    uint32_t i = ARG(0);
+    if (i < 64)
+        WD(TEB_ADDR + TLS_SLOTS + 4 * i, ARG(1));
+    RET_STD(2, i < 64);
+}
+
+/* ---- synchronisation ---- */
+
+/* Kernel objects by handle. Only named mutexes for now: the game's
+ * single-instance check. */
+#define HANDLE_BASE 0x100u
+#define MAX_HANDLES 1024
+enum { H_FREE, H_MUTEX, H_FILE, H_FIND };
+typedef struct {
+    int type;
+    char *name;
+    FILE *f;                    /* H_FILE */
+    char **found;               /* H_FIND: matching names, host spelling */
+    size_t nfound, next;
+    char *dir;                  /* H_FIND: guest directory of the pattern */
+} KObject;
+static KObject objects[MAX_HANDLES];
+
+static uint32_t handle_new(int type, const char *name)
+{
+    for (uint32_t i = 0; i < MAX_HANDLES; i++)
+        if (objects[i].type == H_FREE) {
+            objects[i].type = type;
+            objects[i].name = name ? strdup(name) : NULL;
+            return HANDLE_BASE + 4 * i;
+        }
+    fatal("more than %d open handles", MAX_HANDLES);
+}
+
+static KObject *handle_get(uint32_t h)
+{
+    if (h < HANDLE_BASE || (h - HANDLE_BASE) % 4 || (h - HANDLE_BASE) / 4 >= MAX_HANDLES)
+        return NULL;
+    KObject *o = &objects[(h - HANDLE_BASE) / 4];
+    return o->type == H_FREE ? NULL : o;
+}
+
+static KObject *named_object(int type, const char *name)
+{
+    for (uint32_t i = 0; name && i < MAX_HANDLES; i++)
+        if (objects[i].type == type && objects[i].name && !strcmp(objects[i].name, name))
+            return &objects[i];
+    return NULL;
+}
+
+static void k_CreateMutexA(void)
+{
+    uint32_t name = ARG(2);
+    const char *n = name ? gstr(name) : NULL;
+    win_set_last_error(named_object(H_MUTEX, n) ? 183 : 0);   /* ERROR_ALREADY_EXISTS */
+    RET_STD(3, handle_new(H_MUTEX, n));
+}
+
+static void k_OpenMutexA(void)
+{
+    const char *n = gstr(ARG(2));
+    if (!named_object(H_MUTEX, n)) {
+        win_set_last_error(2);  /* ERROR_FILE_NOT_FOUND */
+        RET_STD(3, 0);
+        return;
+    }
+    RET_STD(3, handle_new(H_MUTEX, n));
+}
+
+static void k_ReleaseMutex(void) { RET_STD(1, handle_get(ARG(0)) != NULL); }
+
+static void k_CloseHandle(void)
+{
+    KObject *o = handle_get(ARG(0));
+    if (!o) {
+        win_set_last_error(ERROR_INVALID_HANDLE);
+        RET_STD(1, 0);
+        return;
+    }
+    if (o->f)
+        fclose(o->f);
+    free(o->name);
+    memset(o, 0, sizeof *o);
+    RET_STD(1, 1);
+}
+
+static void k_WaitForSingleObject(void)
+{
+    KObject *o = handle_get(ARG(0));
+    if (!o)
+        fatal("WaitForSingleObject on unknown handle 0x%x from 0x%08x", ARG(0), RD(ESP));
+    RET_STD(2, 0);              /* WAIT_OBJECT_0: one thread owns everything */
+}
+
+static void k_InitializeCriticalSection(void)
+{
+    uint32_t cs = ARG(0);
+    memset(MEM + cs, 0, 24);
+    WD(cs + 4, 0xffffffffu);    /* LockCount */
+    RET_STD(1, 0);
+}
+
+static void k_CriticalSectionNop(void) { RET_STD(1, 0); }
+
+static void k_InterlockedIncrement(void)
+{
+    uint32_t p = ARG(0), v = RD(p) + 1;
+    WD(p, v);
+    RET_STD(1, v);
+}
+
+static void k_InterlockedDecrement(void)
+{
+    uint32_t p = ARG(0), v = RD(p) - 1;
+    WD(p, v);
+    RET_STD(1, v);
+}
+
+static void k_InterlockedExchange(void)
+{
+    uint32_t p = ARG(0), old = RD(p);
+    WD(p, ARG(1));
+    RET_STD(2, old);
+}
+
+static void k_InterlockedCompareExchange(void)
+{
+    uint32_t p = ARG(0), old = RD(p);
+    if (old == ARG(2))
+        WD(p, ARG(1));
+    RET_STD(3, old);
+}
+
+/* ---- file handles ---- */
+
+#define GENERIC_WRITE 0x40000000u
+#define CREATE_NEW 1
+#define CREATE_ALWAYS 2
+#define OPEN_EXISTING 3
+#define OPEN_ALWAYS 4
+#define TRUNCATE_EXISTING 5
+
+static FILE *file_of(uint32_t h)
+{
+    KObject *o = handle_get(h);
+    return o && o->type == H_FILE ? o->f : NULL;
+}
+
+static void k_CreateFileA(void)
+{
+    const char *path = gstr(ARG(0));
+    uint32_t access = ARG(1), disp = ARG(4);
+    char host[700];
+    bool exists = vfs_lookup(path, host, sizeof host) && vfs_attributes(path) != 0xffffffffu;
+    bool is_dir = exists && vfs_attributes(path) == 0x10;
+    FILE *f = NULL;
+    uint32_t err = 0;
+    if (is_dir)
+        err = 5;                /* ERROR_ACCESS_DENIED */
+    else if (!exists && (disp == OPEN_EXISTING || disp == TRUNCATE_EXISTING))
+        err = 2;                /* ERROR_FILE_NOT_FOUND */
+    else if (exists && disp == CREATE_NEW)
+        err = 80;               /* ERROR_FILE_EXISTS */
+    else if (!(access & GENERIC_WRITE)) {
+        f = exists ? fopen(host, "rb") : NULL;
+        if (!f)
+            err = exists ? 5 : 2;
+    } else {
+        bool truncate = disp == CREATE_ALWAYS || disp == TRUNCATE_EXISTING || !exists;
+        if (truncate ? !vfs_write_path(path, host, sizeof host) : !vfs_copy_up(path, host, sizeof host))
+            err = 5;
+        else if (!(f = fopen(host, truncate ? "w+b" : "r+b")))
+            err = 5;
+    }
+    LOGV("CreateFileA(\"%s\", 0x%x, %u) = %s", path, access, disp, f ? host : "failed");
+    if (!f) {
+        win_set_last_error(err);
+        RET_STD(7, 0xffffffffu);
+        return;
+    }
+    /* OPEN_ALWAYS and CREATE_ALWAYS report whether the file was there */
+    win_set_last_error(exists && (disp == OPEN_ALWAYS || disp == CREATE_ALWAYS) ? 183 : 0);
+    uint32_t h = handle_new(H_FILE, path);
+    handle_get(h)->f = f;
+    RET_STD(7, h);
+}
+
+static void k_ReadFile(void)
+{
+    uint32_t h = ARG(0), buf = ARG(1), n = ARG(2), done = ARG(3);
+    FILE *f = file_of(h);
+    if (!f) {
+        if (h >= STD_HANDLE_BASE && h <= STD_HANDLE_BASE + 8) {
+            if (done)
+                WD(done, 0);
+            RET_STD(5, 1);
+            return;
+        }
+        win_set_last_error(ERROR_INVALID_HANDLE);
+        RET_STD(5, 0);
+        return;
+    }
+    size_t got = fread(MEM + buf, 1, n, f);
+    if (done)
+        WD(done, (uint32_t)got);
+    RET_STD(5, 1);
+}
+
+static void k_WriteFile(void)
+{
+    uint32_t h = ARG(0), buf = ARG(1), n = ARG(2), done = ARG(3);
+    FILE *f = file_of(h);
+    if (!f && h >= STD_HANDLE_BASE + 4 && h <= STD_HANDLE_BASE + 8)
+        f = stderr;             /* the game's console output goes to the log */
+    if (!f) {
+        win_set_last_error(ERROR_INVALID_HANDLE);
+        RET_STD(5, 0);
+        return;
+    }
+    size_t put = fwrite(MEM + buf, 1, n, f);
+    if (done)
+        WD(done, (uint32_t)put);
+    RET_STD(5, put == n);
+}
+
+static void k_SetFilePointer(void)
+{
+    uint32_t h = ARG(0), hi = ARG(2), how = ARG(3);
+    int32_t dist = (int32_t)ARG(1);
+    FILE *f = file_of(h);
+    if (!f) {
+        win_set_last_error(ERROR_INVALID_HANDLE);
+        RET_STD(4, 0xffffffffu);
+        return;
+    }
+    if (hi && RD(hi) != 0 && RD(hi) != 0xffffffffu)
+        fatal("SetFilePointer beyond 4 GiB on %s", handle_get(h)->name);
+    int whence = how == 0 ? SEEK_SET : how == 1 ? SEEK_CUR : SEEK_END;
+    if (fseek(f, dist, whence)) {
+        win_set_last_error(131);    /* ERROR_NEGATIVE_SEEK */
+        RET_STD(4, 0xffffffffu);
+        return;
+    }
+    if (hi)
+        WD(hi, 0);
+    RET_STD(4, (uint32_t)ftell(f));
+}
+
+static void k_GetFileSize(void)
+{
+    uint32_t h = ARG(0), hi = ARG(1);
+    FILE *f = file_of(h);
+    if (!f) {
+        win_set_last_error(ERROR_INVALID_HANDLE);
+        RET_STD(2, 0xffffffffu);
+        return;
+    }
+    long pos = ftell(f);
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, pos, SEEK_SET);
+    if (hi)
+        WD(hi, 0);
+    RET_STD(2, (uint32_t)size);
+}
+
+static void k_FlushFileBuffers(void)
+{
+    FILE *f = file_of(ARG(0));
+    if (f)
+        fflush(f);
+    RET_STD(1, 1);
+}
+
+static void k_SetEndOfFile(void)
+{
+    fatal("SetEndOfFile on %s is not implemented", handle_get(ARG(0)) ? handle_get(ARG(0))->name : "?");
+}
+
+static void k_DeleteFileA(void)
+{
+    const char *path = gstr(ARG(0));
+    bool ok = vfs_delete(path);
+    LOGV("DeleteFileA(\"%s\") = %d", path, ok);
+    if (!ok)
+        win_set_last_error(2);
+    RET_STD(1, ok);
+}
+
+static void k_CreateDirectoryA(void)
+{
+    const char *path = gstr(ARG(0));
+    bool ok = vfs_mkdir(path);
+    LOGV("CreateDirectoryA(\"%s\") = %d", path, ok);
+    if (!ok)
+        win_set_last_error(3);
+    RET_STD(2, ok);
+}
+
+/* WIN32_FIND_DATAA for the next name of a search; false at the end */
+static bool find_fill(KObject *o, uint32_t data)
+{
+    while (o->next < o->nfound) {
+        const char *name = o->found[o->next++];
+        char guest[600], host[700];
+        snprintf(guest, sizeof guest, "%s%s", o->dir, name);
+        struct stat st;
+        if (!vfs_lookup(guest, host, sizeof host) || stat(host, &st))
+            continue;
+        memset(MEM + data, 0, 320);
+        WD(data, S_ISDIR(st.st_mode) ? 0x10 : 0x80);
+        uint64_t ft = (uint64_t)st.st_mtime * 10000000ull + 116444736000000000ull;
+        for (int k = 0; k < 3; k++) {
+            WD(data + 4 + 8 * k, (uint32_t)ft);
+            WD(data + 8 + 8 * k, (uint32_t)(ft >> 32));
+        }
+        WD(data + 32, (uint32_t)((uint64_t)st.st_size >> 32));
+        WD(data + 28, (uint32_t)st.st_size);
+        snprintf((char *)MEM + data + 44, 260, "%s", name);
+        return true;
+    }
+    return false;
+}
+
+static void k_FindFirstFileA(void)
+{
+    const char *pat = gstr(ARG(0));
+    char dir[600];
+    char **names;
+    size_t n = vfs_find(pat, &names, dir, sizeof dir);
+    LOGV("FindFirstFileA(\"%s\"): %zu", pat, n);
+    uint32_t h = handle_new(H_FIND, pat);
+    KObject *o = handle_get(h);
+    o->found = names;
+    o->nfound = n;
+    o->dir = strdup(dir);
+    if (!find_fill(o, ARG(1))) {
+        for (size_t i = 0; i < o->nfound; i++)
+            free(o->found[i]);
+        free(o->found);
+        free(o->dir);
+        free(o->name);
+        memset(o, 0, sizeof *o);
+        win_set_last_error(2);
+        RET_STD(2, 0xffffffffu);
+        return;
+    }
+    RET_STD(2, h);
+}
+
+static void k_FindNextFileA(void)
+{
+    KObject *o = handle_get(ARG(0));
+    if (!o || o->type != H_FIND) {
+        win_set_last_error(ERROR_INVALID_HANDLE);
+        RET_STD(2, 0);
+        return;
+    }
+    if (!find_fill(o, ARG(1))) {
+        win_set_last_error(18);     /* ERROR_NO_MORE_FILES */
+        RET_STD(2, 0);
+        return;
+    }
+    RET_STD(2, 1);
+}
+
+static void k_FindClose(void)
+{
+    KObject *o = handle_get(ARG(0));
+    if (!o || o->type != H_FIND) {
+        RET_STD(1, 0);
+        return;
+    }
+    for (size_t i = 0; i < o->nfound; i++)
+        free(o->found[i]);
+    free(o->found);
+    free(o->dir);
+    free(o->name);
+    memset(o, 0, sizeof *o);
+    RET_STD(1, 1);
+}
+
+/* ---- time ---- */
+
+static uint64_t start_us;
+
+static void k_GetTickCount(void) { RET_STD(0, (uint32_t)((host_time_us() - start_us) / 1000)); }
+
+static void k_QueryPerformanceFrequency(void)
+{
+    uint32_t p = ARG(0);
+    WD(p, 1000000);
+    WD(p + 4, 0);
+    RET_STD(1, 1);
+}
+
+static void k_QueryPerformanceCounter(void)
+{
+    uint32_t p = ARG(0);
+    uint64_t t = host_time_us();
+    WD(p, (uint32_t)t);
+    WD(p + 4, (uint32_t)(t >> 32));
+    RET_STD(1, 1);
+}
+
+static void k_Sleep(void)
+{
+    host_sleep_us((uint64_t)ARG(0) * 1000);
+    RET_STD(1, 0);
+}
+
+static void put_systemtime(uint32_t p, const struct tm *tm, unsigned ms)
+{
+    WW(p, (uint16_t)(tm->tm_year + 1900));
+    WW(p + 2, (uint16_t)(tm->tm_mon + 1));
+    WW(p + 4, (uint16_t)tm->tm_wday);
+    WW(p + 6, (uint16_t)tm->tm_mday);
+    WW(p + 8, (uint16_t)tm->tm_hour);
+    WW(p + 10, (uint16_t)tm->tm_min);
+    WW(p + 12, (uint16_t)tm->tm_sec);
+    WW(p + 14, (uint16_t)ms);
+}
+
+static void k_GetLocalTime(void)
+{
+    time_t t = time(NULL);
+    struct tm tm = *localtime(&t);
+    put_systemtime(ARG(0), &tm, (unsigned)(host_time_us() / 1000 % 1000));
+    RET_STD(1, 0);
+}
+
+static void k_GetSystemTime(void)
+{
+    time_t t = time(NULL);
+    struct tm tm = *gmtime(&t);
+    put_systemtime(ARG(0), &tm, (unsigned)(host_time_us() / 1000 % 1000));
+    RET_STD(1, 0);
+}
+
+static void k_GetSystemTimeAsFileTime(void)
+{
+    /* 100 ns units since 1601 */
+    uint64_t ft = (uint64_t)time(NULL) * 10000000ull + 116444736000000000ull;
+    WD(ARG(0), (uint32_t)ft);
+    WD(ARG(0) + 4, (uint32_t)(ft >> 32));
+    RET_STD(1, 0);
+}
+
+/* ---- code pages and character types ----
+ * The game is German and English: code page 1252, taken as Latin-1. The
+ * 0x80-0x9f range of 1252 (euro sign, curly quotes) maps to the C1 controls
+ * here; nothing the game needs at start-up depends on it. */
+
+static void k_GetACP(void) { RET_STD(0, 1252); }
+static void k_GetOEMCP(void) { RET_STD(0, 850); }
+
+static void k_GetCPInfo(void)
+{
+    uint32_t p = ARG(1);
+    memset(MEM + p, 0, 20);
+    WD(p, 1);                   /* MaxCharSize */
+    WB(p + 4, '?');
+    RET_STD(2, 1);
+}
+
+static void k_IsValidCodePage(void) { RET_STD(1, ARG(0) == 1252 || ARG(0) == 850 || ARG(0) == 437); }
+
+static void k_MultiByteToWideChar(void)
+{
+    uint32_t src = ARG(2), dst = ARG(4), dstlen = ARG(5);
+    int32_t srclen = (int32_t)ARG(3);
+    uint32_t n = srclen < 0 ? (uint32_t)strlen(gstr(src)) + 1 : (uint32_t)srclen;
+    if (!dstlen) {
+        RET_STD(6, n);
+        return;
+    }
+    if (dstlen < n) {
+        win_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+        RET_STD(6, 0);
+        return;
+    }
+    for (uint32_t i = 0; i < n; i++)
+        WW(dst + 2 * i, RB(src + i));
+    RET_STD(6, n);
+}
+
+static void k_WideCharToMultiByte(void)
+{
+    uint32_t src = ARG(2), dst = ARG(4), dstlen = ARG(5), used_default = ARG(7);
+    int32_t srclen = (int32_t)ARG(3);
+    uint32_t n = 0;
+    if (srclen < 0) {
+        while (RW(src + 2 * n))
+            n++;
+        n++;
+    } else {
+        n = (uint32_t)srclen;
+    }
+    if (used_default)
+        WD(used_default, 0);
+    if (!dstlen) {
+        RET_STD(8, n);
+        return;
+    }
+    if (dstlen < n) {
+        win_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+        RET_STD(8, 0);
+        return;
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        uint16_t c = RW(src + 2 * i);
+        if (c > 0xff && used_default)
+            WD(used_default, 1);
+        WB(dst + i, c > 0xff ? '?' : (uint8_t)c);
+    }
+    RET_STD(8, n);
+}
+
+/* CT_CTYPE1 bits of a Latin-1 character */
+static uint16_t ctype1(unsigned c)
+{
+    enum { C1_UPPER = 1, C1_LOWER = 2, C1_DIGIT = 4, C1_SPACE = 8, C1_PUNCT = 0x10, C1_CNTRL = 0x20, C1_BLANK = 0x40,
+           C1_XDIGIT = 0x80, C1_ALPHA = 0x100 };
+    if (c < 0x80) {
+        uint16_t t = 0;
+        if (isupper((int)c)) t |= C1_UPPER | C1_ALPHA;
+        if (islower((int)c)) t |= C1_LOWER | C1_ALPHA;
+        if (isdigit((int)c)) t |= C1_DIGIT;
+        if (isspace((int)c)) t |= C1_SPACE;
+        if (ispunct((int)c)) t |= C1_PUNCT;
+        if (iscntrl((int)c)) t |= C1_CNTRL;
+        if (c == ' ' || c == '\t') t |= C1_BLANK;
+        if (isxdigit((int)c)) t |= C1_XDIGIT;
+        return t;
+    }
+    if (c < 0xa0)
+        return C1_CNTRL;
+    if (c == 0xa0)
+        return C1_SPACE | C1_BLANK;
+    if (c >= 0xc0 && c <= 0xde && c != 0xd7)
+        return C1_UPPER | C1_ALPHA;
+    if (c >= 0xdf && c != 0xf7)
+        return C1_LOWER | C1_ALPHA;
+    return C1_PUNCT;
+}
+
+static unsigned latin1_lower(unsigned c)
+{
+    return (c >= 'A' && c <= 'Z') || (c >= 0xc0 && c <= 0xde && c != 0xd7) ? c + 0x20 : c;
+}
+
+static unsigned latin1_upper(unsigned c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xfe && c != 0xf7) ? c - 0x20 : c;
+}
+
+static void string_types(uint32_t type, uint32_t src, int32_t len, uint32_t out, bool wide)
+{
+    if (type != 1)
+        fatal("GetStringType with type %u is not implemented", type);
+    uint32_t n = 0;
+    if (len < 0) {
+        while (wide ? RW(src + 2 * n) : RB(src + n))
+            n++;
+        n++;
+    } else {
+        n = (uint32_t)len;
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        unsigned c = wide ? RW(src + 2 * i) : RB(src + i);
+        WW(out + 2 * i, c > 0xff ? 0x100 : ctype1(c));
+    }
+}
+
+static void k_GetStringTypeA(void)
+{
+    string_types(ARG(1), ARG(2), (int32_t)ARG(3), ARG(4), false);
+    RET_STD(5, 1);
+}
+
+static void k_GetStringTypeW(void)
+{
+    string_types(ARG(0), ARG(1), (int32_t)ARG(2), ARG(3), true);
+    RET_STD(4, 1);
+}
+
+#define LCMAP_LOWERCASE 0x100u
+#define LCMAP_UPPERCASE 0x200u
+
+static uint32_t map_string(uint32_t flags, uint32_t src, int32_t len, uint32_t dst, uint32_t dstlen, bool wide)
+{
+    if (flags & ~(LCMAP_LOWERCASE | LCMAP_UPPERCASE))
+        fatal("LCMapString with flags 0x%x is not implemented", flags);
+    uint32_t n = 0;
+    if (len < 0) {
+        while (wide ? RW(src + 2 * n) : RB(src + n))
+            n++;
+        n++;
+    } else {
+        n = (uint32_t)len;
+    }
+    if (!dstlen)
+        return n;
+    if (dstlen < n) {
+        win_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+        return 0;
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        unsigned c = wide ? RW(src + 2 * i) : RB(src + i);
+        if (c <= 0xff)
+            c = flags & LCMAP_LOWERCASE ? latin1_lower(c) : flags & LCMAP_UPPERCASE ? latin1_upper(c) : c;
+        if (wide)
+            WW(dst + 2 * i, (uint16_t)c);
+        else
+            WB(dst + i, (uint8_t)c);
+    }
+    return n;
+}
+
+static void k_LCMapStringA(void)
+{
+    RET_STD(6, map_string(ARG(1), ARG(2), (int32_t)ARG(3), ARG(4), ARG(5), false));
+}
+
+static void k_LCMapStringW(void)
+{
+    RET_STD(6, map_string(ARG(1), ARG(2), (int32_t)ARG(3), ARG(4), ARG(5), true));
+}
+
+static void k_GetUserDefaultLCID(void) { RET_STD(0, 0x0407); }   /* de-DE */
+
+/* ---- exceptions: not there yet, so stop with what was thrown ---- */
+
+static void k_RaiseException(void)
+{
+    uint32_t code = ARG(0), nargs = ARG(2), args = ARG(3);
+    if (code == 0xe06d7363 && nargs >= 3) {
+        /* a C++ throw: args are magic, object, ThrowInfo */
+        uint32_t info = RD(args + 8), types = info ? RD(info + 12) : 0;
+        uint32_t first = types && RD(types) ? RD(types + 4) : 0;
+        uint32_t td = first ? RD(first + 4) : 0;
+        fatal("C++ exception thrown from 0x%08x (%s): type %s; SEH dispatch is not implemented yet",
+              RD(ESP), module_name_at(RD(ESP)), td ? gstr(td + 8) : "?");
+    }
+    fatal("RaiseException(0x%08x) from 0x%08x; SEH dispatch is not implemented yet", code, RD(ESP));
+}
+
+static void k_UnhandledExceptionFilter(void) { fatal("UnhandledExceptionFilter called from 0x%08x", RD(ESP)); }
+
+const NativeExport kernel32_exports[] = {
+    {"kernel32", "GetVersion", k_GetVersion},
+    {"kernel32", "GetVersionExA", k_GetVersionExA},
+    {"kernel32", "GetModuleHandleA", k_GetModuleHandleA},
+    {"kernel32", "LoadLibraryA", k_LoadLibraryA},
+    {"kernel32", "FreeLibrary", k_FreeLibrary},
+    {"kernel32", "DisableThreadLibraryCalls", k_DisableThreadLibraryCalls},
+    {"kernel32", "GetProcAddress", k_GetProcAddress},
+    {"kernel32", "GetModuleFileNameA", k_GetModuleFileNameA},
+    {"kernel32", "GetCommandLineA", k_GetCommandLineA},
+    {"kernel32", "GetCommandLineW", k_GetCommandLineW},
+    {"kernel32", "GetStartupInfoA", k_GetStartupInfoA},
+    {"kernel32", "GetStdHandle", k_GetStdHandle},
+    {"kernel32", "GetFileType", k_GetFileType},
+    {"kernel32", "SetHandleCount", k_SetHandleCount},
+    {"kernel32", "GetCurrentProcess", k_GetCurrentProcess},
+    {"kernel32", "GetCurrentThread", k_GetCurrentThread},
+    {"kernel32", "GetCurrentProcessId", k_GetCurrentProcessId},
+    {"kernel32", "GetCurrentThreadId", k_GetCurrentThreadId},
+    {"kernel32", "ExitProcess", k_ExitProcess},
+    {"kernel32", "TerminateProcess", k_TerminateProcess},
+    {"kernel32", "GetLastError", k_GetLastError},
+    {"kernel32", "SetLastError", k_SetLastError},
+    {"kernel32", "SetUnhandledExceptionFilter", k_SetUnhandledExceptionFilter},
+    {"kernel32", "UnhandledExceptionFilter", k_UnhandledExceptionFilter},
+    {"kernel32", "OutputDebugStringA", k_OutputDebugStringA},
+    {"kernel32", "IsBadReadPtr", k_IsBadPtr},
+    {"kernel32", "IsBadWritePtr", k_IsBadPtr},
+    {"kernel32", "IsProcessorFeaturePresent", k_IsProcessorFeaturePresent},
+    {"kernel32", "GetSystemInfo", k_GetSystemInfo},
+    {"kernel32", "GlobalMemoryStatus", k_GlobalMemoryStatus},
+    {"kernel32", "GetEnvironmentVariableA", k_GetEnvironmentVariableA},
+    {"kernel32", "SetEnvironmentVariableA", k_SetEnvironmentVariableA},
+    {"kernel32", "GetEnvironmentStrings", k_GetEnvironmentStrings},
+    {"kernel32", "GetEnvironmentStringsA", k_GetEnvironmentStrings},
+    {"kernel32", "GetEnvironmentStringsW", k_GetEnvironmentStringsW},
+    {"kernel32", "FreeEnvironmentStringsA", k_FreeEnvironmentStrings},
+    {"kernel32", "FreeEnvironmentStringsW", k_FreeEnvironmentStrings},
+    {"kernel32", "GetFileAttributesA", k_GetFileAttributesA},
+    {"kernel32", "SetCurrentDirectoryA", k_SetCurrentDirectoryA},
+    {"kernel32", "CreateFileA", k_CreateFileA},
+    {"kernel32", "ReadFile", k_ReadFile},
+    {"kernel32", "WriteFile", k_WriteFile},
+    {"kernel32", "SetFilePointer", k_SetFilePointer},
+    {"kernel32", "GetFileSize", k_GetFileSize},
+    {"kernel32", "FlushFileBuffers", k_FlushFileBuffers},
+    {"kernel32", "SetEndOfFile", k_SetEndOfFile},
+    {"kernel32", "DeleteFileA", k_DeleteFileA},
+    {"kernel32", "CreateDirectoryA", k_CreateDirectoryA},
+    {"kernel32", "FindFirstFileA", k_FindFirstFileA},
+    {"kernel32", "FindNextFileA", k_FindNextFileA},
+    {"kernel32", "FindClose", k_FindClose},
+    {"kernel32", "GetCurrentDirectoryA", k_GetCurrentDirectoryA},
+    {"kernel32", "VirtualAlloc", k_VirtualAlloc},
+    {"kernel32", "VirtualFree", k_VirtualFree},
+    {"kernel32", "HeapCreate", k_HeapCreate},
+    {"kernel32", "HeapDestroy", k_HeapDestroy},
+    {"kernel32", "GetProcessHeap", k_GetProcessHeap},
+    {"kernel32", "HeapAlloc", k_HeapAlloc},
+    {"kernel32", "HeapFree", k_HeapFree},
+    {"kernel32", "HeapReAlloc", k_HeapReAlloc},
+    {"kernel32", "HeapSize", k_HeapSize},
+    {"kernel32", "HeapValidate", k_HeapValidate},
+    {"kernel32", "TlsAlloc", k_TlsAlloc},
+    {"kernel32", "TlsFree", k_TlsFree},
+    {"kernel32", "TlsGetValue", k_TlsGetValue},
+    {"kernel32", "TlsSetValue", k_TlsSetValue},
+    {"kernel32", "CreateMutexA", k_CreateMutexA},
+    {"kernel32", "OpenMutexA", k_OpenMutexA},
+    {"kernel32", "ReleaseMutex", k_ReleaseMutex},
+    {"kernel32", "CloseHandle", k_CloseHandle},
+    {"kernel32", "WaitForSingleObject", k_WaitForSingleObject},
+    {"kernel32", "InitializeCriticalSection", k_InitializeCriticalSection},
+    {"kernel32", "DeleteCriticalSection", k_CriticalSectionNop},
+    {"kernel32", "EnterCriticalSection", k_CriticalSectionNop},
+    {"kernel32", "LeaveCriticalSection", k_CriticalSectionNop},
+    {"kernel32", "InterlockedIncrement", k_InterlockedIncrement},
+    {"kernel32", "InterlockedDecrement", k_InterlockedDecrement},
+    {"kernel32", "InterlockedExchange", k_InterlockedExchange},
+    {"kernel32", "InterlockedCompareExchange", k_InterlockedCompareExchange},
+    {"kernel32", "GetTickCount", k_GetTickCount},
+    {"kernel32", "QueryPerformanceFrequency", k_QueryPerformanceFrequency},
+    {"kernel32", "QueryPerformanceCounter", k_QueryPerformanceCounter},
+    {"kernel32", "Sleep", k_Sleep},
+    {"kernel32", "GetLocalTime", k_GetLocalTime},
+    {"kernel32", "GetSystemTime", k_GetSystemTime},
+    {"kernel32", "GetSystemTimeAsFileTime", k_GetSystemTimeAsFileTime},
+    {"kernel32", "GetACP", k_GetACP},
+    {"kernel32", "GetOEMCP", k_GetOEMCP},
+    {"kernel32", "GetCPInfo", k_GetCPInfo},
+    {"kernel32", "IsValidCodePage", k_IsValidCodePage},
+    {"kernel32", "MultiByteToWideChar", k_MultiByteToWideChar},
+    {"kernel32", "WideCharToMultiByte", k_WideCharToMultiByte},
+    {"kernel32", "GetStringTypeA", k_GetStringTypeA},
+    {"kernel32", "GetStringTypeW", k_GetStringTypeW},
+    {"kernel32", "LCMapStringA", k_LCMapStringA},
+    {"kernel32", "LCMapStringW", k_LCMapStringW},
+    {"kernel32", "GetUserDefaultLCID", k_GetUserDefaultLCID},
+    {"kernel32", "RaiseException", k_RaiseException},
+    {NULL, NULL, NULL},
+};
+
+static uint32_t guest_wstrdup(const char *s)
+{
+    uint32_t n = (uint32_t)strlen(s) + 1, p = guest_alloc(2 * n);
+    for (uint32_t i = 0; i < n; i++)
+        WW(p + 2 * i, (uint8_t)s[i]);
+    return p;
+}
+
+void kernel32_init(void)
+{
+    start_us = host_time_us();
+    char cmd[300];
+    snprintf(cmd, sizeof cmd, "\"%s\\%s\"", GUEST_ROOT, gen_modules[0].file);
+    for (char *p = cmd; *p; p++)
+        if (*p == '/')
+            *p = '\\';
+    cmdline_a = guest_strdup(cmd);
+    cmdline_w = guest_wstrdup(cmd);
+    /* an empty environment, so nothing of the host's leaks into the game */
+    env_a = guest_alloc(2);
+    env_w = guest_alloc(4);
+}

@@ -86,9 +86,8 @@ static void usage(void)
     exit(1);
 }
 
-/* The log goes to resettlered4.log in the user folder unless --log names
- * a file; the run before stays as resettlered4-previous.log. A game the
- * launcher window started adds to the window's log. */
+/* resettlered4.log in the user folder unless --log names one; the run before is
+ * kept as resettlered4-previous.log, and a launched game appends to the window's. */
 static void open_log(const char *path)
 {
     char previous[1200];
@@ -108,9 +107,7 @@ static void open_log(const char *path)
         snprintf(log_name, sizeof log_name, "%s", path);
     if (!path)
         return;
-    /* emptied, then written in append mode: a game the launcher window
-     * starts adds to the same file, and the window's later lines must go
-     * after the game's, not over them */
+    /* append mode, so the window's later lines go after the game's, not over them */
     FILE *f = fopen(path, "w");
     if (f)
         fclose(f);

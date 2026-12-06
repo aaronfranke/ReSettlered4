@@ -29,11 +29,12 @@ The files linked there are the project memory carried between machines
 - Commit only when the owner asks. Commit messages are one line describing
   the change, with no body and no trailers.
 - Answer in German. Code, comments, docs and commits are in English.
-- Before writing code, comments or docs, load the `antislop` and
-  `antislop-copywriting` skills (mode DURING) if you have them. Comments
-  explain why, not what. No em dashes or en dashes anywhere (text, code,
-  comments, commits): use commas, periods, colons, parentheses or a plain
-  hyphen.
+- In every session, before writing code, comments or docs, load the
+  `antislop`, `antislop-copywriting` and `antislop-code` skills (mode
+  DURING, saved in `%APPDATA%\antislop\settings.json`), again after a
+  compaction. Comments explain why, not what, in a line or two. No em
+  dashes or en dashes anywhere (text, code, comments, commits): use
+  commas, periods, colons, parentheses or a plain hyphen.
 - Product decisions are the owner's: ask them as multiple choice first,
   with a recommendation.
 - Never guess an address or a structure: find it in the binary, write it

@@ -1,8 +1,5 @@
-/* Preferences of the runtime (not of the game): key=value lines in
- * settings.ini in the user folder, read once at start. --set key=value on
- * the command line wins over the file, for tests and quick tries. The
- * patches read their switches here (patchlist.h); the launcher window
- * changes them and keeps the game folder here as text. */
+/* Runtime preferences: key=value lines in settings.ini in the user folder, read
+ * once; --set key=value wins. Patch switches and the launcher's values live here. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -93,8 +90,7 @@ const char *settings_get_str(const char *key)
     return lookup(key);
 }
 
-/* The file is written whole each time; the launcher changes one value per
- * click, and the game never writes it. */
+/* rewritten whole: one value per click, and the game never writes this file */
 void settings_set_str(const char *key, const char *text)
 {
     int i = 0;

@@ -1,14 +1,5 @@
-/* The launcher window's drawing kit (ui.c), in the look of Siedler IV's
- * menus: brown rock behind, moss green stone framed in gold with blue
- * gems at the corners, bronze buttons with a gold rim and white bold
- * lettering. Everything is drawn from noise and shapes here; nothing is
- * taken from the game. Built after ReSettlered II's kit.
- *
- * Pages are drawn anew every frame from the launcher's state, and a button
- * says whether it was clicked as it is drawn. Coordinates are in design
- * pixels of a UI_W x UI_H window, the game's 800x600 menus; the kit scales
- * them to the screen and renders text at the screen's real pixel size, so
- * it stays sharp on high density displays. */
+/* The launcher window's drawing kit (ui.c). Pages are drawn anew each frame and a
+ * button says it was clicked as it is drawn; design pixels of 800x600, scaled. */
 #ifndef S4R_UI_H
 #define S4R_UI_H
 
@@ -85,17 +76,15 @@ float ui_paragraph_height(UiFont f, float w, const char *s);
 /* A picture of the game (ARGB with alpha) as a texture, and drawing one */
 SDL_Texture *ui_texture(const uint32_t *argb, int w, int h);
 void ui_image(SDL_Texture *t, float x, float y, float w, float h);
-/* A button that is one of the game's own pictures: up, or down while
- * pressed, which the game draws a pixel up and to the left; the label in
- * the game's white letters with their shadow. */
+/* One of the game's button pictures: up, or down while pressed, drawn a pixel up
+ * and left as the game does; the label in the game's white letters. */
 bool ui_picture_button(float x, float y, float w, float h, SDL_Texture *up, SDL_Texture *down, const char *label);
 
 /* the logo (assets/icon-256.png, built in), size design pixels square */
 void ui_logo(float x, float y, float size);
 
-/* A panel of moss green stone in a gold frame with a gem at each corner.
- * With a title, a bronze plate on its top edge carries it; returns the y
- * where the inside starts. */
+/* Moss green stone in a gold frame with gems at the corners; a title goes on a
+ * bronze plate on its top edge. Returns the y where the inside starts. */
 float ui_frame(float x, float y, float w, float h, const char *title);
 /* a darker recess in a panel, for text or a list */
 void ui_well(float x, float y, float w, float h);

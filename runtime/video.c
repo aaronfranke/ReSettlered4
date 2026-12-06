@@ -44,9 +44,7 @@ static int window_scale(SDL_DisplayID display, int w, int h)
     return scale;
 }
 
-/* --display N: a test window on another monitor than the one being
- * played on (SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0 in the environment keeps
- * it from taking the focus) */
+/* --display N, for a test window on another monitor than the one being played on */
 static SDL_DisplayID window_display(void)
 {
     if (!opt.display)
@@ -64,9 +62,7 @@ static SDL_DisplayID window_display(void)
     return id;
 }
 
-/* The logo as the window and task bar icon, in all its sizes (assets/,
- * built in by tools/pngtoc.c); the largest comes first, as SDL takes the
- * first one as the icon and the others as its smaller versions. */
+/* the logo in all its sizes, largest first: SDL takes the first as the icon */
 void video_window_icon(SDL_Window *w)
 {
     SDL_Surface *icon = NULL;
@@ -472,11 +468,8 @@ void video_show_cursor(bool show)
         SDL_HideCursor();
 }
 
-/* SDL reports the warp as a motion to the same spot, which becomes the
- * WM_MOUSEMOVE Windows sends after SetCursorPos too. Where the system
- * forbids warping (Wayland) SDL does what it can. Only with the input
- * focus: Windows would move the pointer for a game in the background
- * too, taking it from whatever the player switched to. */
+/* SDL reports the warp as the motion Windows sends after SetCursorPos. Only with
+ * the input focus: Windows would take the pointer from whatever the player switched to. */
 void video_warp_mouse(int x, int y)
 {
     if (!window || !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS))

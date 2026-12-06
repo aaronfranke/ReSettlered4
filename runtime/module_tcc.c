@@ -1,18 +1,5 @@
-/* module.h for the build "make tcc", the program players get: it
- * translates their copy of the game itself and TinyCC compiles the
- * generated sources and the patches into memory at every start, as
- * ReSettlered II's launcher does, so a release carries nothing made from
- * the game (docs/launcher.md).
- *
- * The recompiler is linked in and runs as a process of its own (this
- * program with --translate), since it never frees its memory and a crash
- * in the analysis then ends only that process. The sources go to gen/ in
- * the data folder and stay until the program or S4_Main.exe changes
- * (gen/source.txt). --gen DIR compiles sources made elsewhere instead.
- * TinyCC reads its headers from tcc/ next to the program (the Makefile
- * fills it): include/ (TinyCC's own and runtime/tcclibc), runtime/,
- * patches/, lib/ and the recompiler's config/. The game code reaches the
- * runtime and the C library only through the table below. */
+/* module.h for make tcc, the program players get: it translates their copy itself
+ * (--translate, a child process) and compiles gen/ and the patches with TinyCC. */
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -107,10 +94,8 @@ void module_init(int argc, char **argv)
     exit(0);
 }
 
-/* What the generated sources were made from. A build with uncommitted
- * changes ("+" in its revision) may carry another recompiler under the
- * same name, so it translates again at every start. The game's other
- * modules are checked by the recompiler and, at load, by the runtime. */
+/* What gen/ was made from. A revision with "+" may hide another recompiler under
+ * the same name, so such builds translate at every start. */
 static void source_stamp(const char *game, char *out, size_t n)
 {
     char digest[65] = "none";

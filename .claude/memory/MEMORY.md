@@ -1,6 +1,6 @@
 - [Project overview](project-overview.md): scope and the owner's standing decisions (C recompiler, Make, translate Miles/Bink/CRT, portable, patches)
 - [Technical decisions](technical-decisions.md): fixed module bases, magic import addresses, one global CPU state
-- [antislop always](feedback-antislop.md): load antislop + copywriting before writing code/docs; no em/en dashes
+- [antislop always](feedback-antislop.md): load antislop, copywriting and code (DURING) every session and after compaction; no em/en dashes
 - [one-line commits](feedback-commits.md): commit only when asked, single-line messages
 - [shell eats backslashes](feedback-shell-backslashes.md): use Edit/Write, not Bash heredocs, for text with backslashes
 - [window tests](feedback-window-tests.md): second monitor, no focus, no SendInput while the owner plays

@@ -1,13 +1,5 @@
-/* The launcher window's drawing kit; see ui.h.
- *
- * The fonts come with the program: Liberation Sans, which the runtime has
- * for the game's Arial and which matches the game's white bold menu
- * lettering, and Cinzel's Roman capitals for the title
- * (third_party/cinzel). stb_truetype renders their glyphs into one texture
- * at the screen's pixel size. The rock, the moss, the bronze and the gold
- * are made here from noise in the colours of the game's menus, at the size
- * of its pixels, so they look like its own without taking anything from
- * it. The kit's skeleton (noise, fonts, input, text) is ReSettlered II's. */
+/* The launcher's drawing kit (ui.h). Rock, moss, bronze and gold are made from
+ * noise here; fonts: Liberation Sans (the runtime's Arial) and Cinzel. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,8 +18,7 @@
 
 extern const unsigned char font_sans_regular[], font_sans_bold[], font_cinzel[];
 
-/* Latin-1, and the few characters beyond it that German and English text
- * uses: typographic quotes, the ellipsis, the euro sign, a bullet */
+/* Latin-1 plus the quotes, ellipsis, euro sign and bullet German and English use */
 static const int extras[] = {0x2018, 0x2019, 0x201a, 0x201c, 0x201d, 0x201e, 0x2026, 0x20ac, 0x2022};
 #define NEXTRA ((int)(sizeof extras / sizeof extras[0]))
 #define NGLYPHS (95 + 96 + NEXTRA)
@@ -101,7 +92,6 @@ static void flush(void)
     nquads = 0;
 }
 
-/* ---- textures ---- */
 
 static float lattice(int x, int y, int seed)
 {
@@ -145,9 +135,8 @@ typedef struct {
     float upto;
 } Shade;
 
-/* Blotches of a few colours in given shares: the shares are taken from the
- * noise's own distribution, so they hold. Neighbouring shades blend over
- * a narrow band, which keeps the stone from looking like a map. */
+/* Blotches in given shares, cut at the noise's own quantiles so the shares
+ * hold; neighbouring shades blend over a narrow band. */
 static SDL_Texture *mottled(int w, int h, float grain, const Shade *shades, int n, int seed)
 {
     size_t count = (size_t)w * h;
@@ -191,8 +180,7 @@ out:
 
 static void make_textures(void)
 {
-    /* the cracked brown rock around the game's menu panels, kept dark so
-     * the panel stands out */
+    /* the brown rock around the game's panels, kept dark so the panel stands out */
     static const Shade rock[] = {
         {{0x1c, 0x14, 0x0e, 0xff}, 0.10f}, {{0x2e, 0x22, 0x18, 0xff}, 0.38f},
         {{0x40, 0x31, 0x23, 0xff}, 0.70f}, {{0x55, 0x43, 0x31, 0xff}, 0.92f},
@@ -228,8 +216,7 @@ static void make_textures(void)
     tex_gold = mottled(TEX_W, 64, 3.0f, gold, 5, 37);
 }
 
-/* Packs every font at the current scale, trying larger textures until
- * all glyphs fit. */
+/* packs every font at the current scale, growing the texture until all fit */
 static bool pack_fonts(void)
 {
     for (int size = 512; size <= 4096; size *= 2) {
@@ -290,8 +277,7 @@ static bool pack_fonts(void)
     return false;
 }
 
-/* The design fits the window's pixels, in the middle, should a window
- * manager have made the window another shape. */
+/* the design fits the window's pixels, centred */
 static void rescale(void)
 {
     int pw, ph;
@@ -316,9 +302,8 @@ bool ui_open(const char *title)
         rt_log("SDL_Init: %s", SDL_GetError());
         return false;
     }
-    /* The size in the system's units: on Windows and X11 those are
-     * pixels, so the design grows with the display's scale setting; on
-     * macOS and Wayland the pixel density does it. */
+    /* Window size in system units: pixels on Windows and X11, so it follows the
+     * display scale; macOS and Wayland scale by pixel density. */
     float cs = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
     if (cs <= 0)
         cs = 1;
@@ -328,11 +313,8 @@ bool ui_open(const char *title)
         rt_log("SDL_CreateWindow: %s", SDL_GetError());
         return false;
     }
-    /* On Windows the launcher draws in software, as ReSettlered II's does:
-     * G-Sync's windowed mode takes any window with a Direct3D swap chain
-     * for a game and runs the whole screen at its frame rate, so frames
-     * drawn only on input made the screen flicker. A frame in software
-     * takes a few milliseconds of CPU. */
+    /* Software rendering on Windows: G-Sync runs the whole screen at the frame
+     * rate of any window with a Direct3D swap chain, and this one draws on input. */
     const char *driver = NULL;
 #ifdef _WIN32
     if (!SDL_GetHint(SDL_HINT_RENDER_DRIVER))
@@ -382,7 +364,6 @@ SDL_Window *ui_window(void)
     return window;
 }
 
-/* ---- input ---- */
 
 static void to_design(float wx, float wy, float *x, float *y)
 {
@@ -493,7 +474,6 @@ void ui_disabled(bool on)
     disabled = on;
 }
 
-/* ---- shapes ---- */
 
 /* design rectangle to screen pixels, with edges on whole pixels */
 static SDL_FRect rect(float x, float y, float w, float h)
@@ -552,8 +532,7 @@ static void textured(SDL_Texture *t, SDL_FRect r, float sx, float sy, float tw, 
     SDL_RenderTexture(renderer, t, &src, &r);
 }
 
-/* a raised or sunken edge of t screen pixels: light at the top and left,
- * dark at the bottom and right, or the other way round */
+/* t screen pixels, light at the top and left, or the other way round when sunken */
 static void bevel(SDL_FRect r, float t, UiColor light, UiColor dark, bool sunken)
 {
     UiColor a = sunken ? dark : light, b = sunken ? light : dark;
@@ -563,8 +542,7 @@ static void bevel(SDL_FRect r, float t, UiColor light, UiColor dark, bool sunken
     fill((SDL_FRect){r.x + r.w - t, r.y, t, r.h}, b);
 }
 
-/* a filled circle (screen pixels), its colour from c0 in the middle to c1
- * at the rim */
+/* colour from c0 in the middle to c1 at the rim */
 static void disc(float cx, float cy, float radius, UiColor c0, UiColor c1)
 {
     enum { N = 28 };
@@ -583,8 +561,7 @@ static void disc(float cx, float cy, float radius, UiColor c0, UiColor c1)
     SDL_RenderGeometry(renderer, NULL, v, N + 2, idx, N * 3);
 }
 
-/* the blue gems set into the corners of the game's frames: a gold setting,
- * a deep blue stone, a light catching it at the top left */
+/* the blue gems in the corners of the game's frames */
 static void gem(float x, float y, float size)
 {
     float cx = roundf(ox + x * scale), cy = roundf(oy + y * scale), r = size * scale;
@@ -595,8 +572,7 @@ static void gem(float x, float y, float size)
          (UiColor){0x9c, 0xb8, 0xff, 0x00});
 }
 
-/* A gold band t screen pixels wide around r: a dark line outside, the worn
- * gold, a highlight at its inner top and left, a dark line inside. */
+/* dark line, worn gold lit at its inner top and left, dark line inside */
 static void gold_band(SDL_FRect r, float t, float seed)
 {
     float p = gpx();
@@ -622,7 +598,6 @@ void ui_dim(void)
     fill((SDL_FRect){0, 0, (float)pw, (float)ph}, (UiColor){0, 0, 0, 0xa0});
 }
 
-/* ---- text ---- */
 
 static int utf8_next(const char **p)
 {
@@ -654,9 +629,8 @@ static int glyph(int cp)
     return '?' - 32;
 }
 
-/* One line of text from x (screen pixels) on the baseline base, coloured
- * from c0 at g0 to c1 at g0 + gh. Returns the width in screen pixels;
- * draws nothing when draw is false. */
+/* One line from x on baseline base, coloured c0 at g0 to c1 at g0 + gh;
+ * returns its width in screen pixels and draws only when draw is set. */
 static float run(Font *ft, float x, float base, UiColor c0, UiColor c1, float g0, float gh, const char *s,
                  bool draw)
 {
@@ -733,8 +707,7 @@ float ui_title_width(const char *s)
     return ui_text_width(FONT_TITLE, s);
 }
 
-/* The title in the gold of the game's logo, with a dark outline and a
- * deep shadow so it stands on the stone. */
+/* the gold of the game's logo, with an outline and a shadow to stand on stone */
 void ui_title(float x, float y, const char *s)
 {
     Font *ft = &fonts[FONT_TITLE];
@@ -751,8 +724,8 @@ void ui_title(float x, float y, const char *s)
     run(ft, x0, base, light, deep, g0, gh, s, true);
 }
 
-/* Breaks s into lines of at most w design pixels and draws them, or only
- * counts them. Words longer than a line (paths) break anywhere. */
+/* Lines of at most w design pixels, drawn or only counted; a word longer than
+ * a line (a path) breaks anywhere. */
 static float paragraph(UiFont f, float x, float y, float w, UiColor c, const char *s, bool draw)
 {
     float lh = ui_line_height(f), cy = y;
@@ -812,7 +785,6 @@ float ui_paragraph_height(UiFont f, float w, const char *s)
     return paragraph(f, 0, 0, w, UI_TEXT, s, false);
 }
 
-/* ---- widgets ---- */
 
 static void focus_ring(SDL_FRect r);
 
@@ -947,8 +919,7 @@ bool ui_button(float x, float y, float w, float h, const char *label, UiButtonSt
     if (hover)
         over_button = true;
 
-    /* the game's button: a dark line, a thin gold rim lit at the top and
-     * left, a bronze face, white bold letters; pressed, the rim turns */
+    /* drawn like the game's: thin gold rim lit at the top left, bronze face */
     SDL_FRect r = rect(x, y, w, h);
     float p = gpx();
     fill((SDL_FRect){r.x + 2 * p, r.y + 3 * p, r.w, r.h}, (UiColor){0, 0, 0, 0x60});
@@ -1059,8 +1030,7 @@ void ui_begin(void)
 
 bool ui_end(void)
 {
-    /* a click or key handled in this frame may have changed what the page
-     * shows (a setting's value, another page) after parts of it were drawn */
+    /* input handled this frame may have changed parts already drawn */
     bool again = released || activated >= 0 || nkeys > 0;
     flush();
     if (shot_path[0])

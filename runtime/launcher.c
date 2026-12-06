@@ -1,21 +1,5 @@
-/* The launcher window (docs/launcher.md): what the program for players
- * shows when it is started without a game folder, so players never need
- * the command line. Built after ReSettlered II's.
- *
- * The first start asks for the folder Die Siedler IV is installed in and
- * translates the game into gen/ in the data folder (module_tcc.c); the
- * game stays where it is. Afterwards the main page is laid out like the
- * game's main menu: a panel of moss green stone, the title at the top
- * right and a column of buttons below it, the logo where the game has its
- * figures. Settings, Patches and Tools are pages of their own. The
- * translation runs on a thread while the window shows that it is busy;
- * what goes wrong opens a window that wants an OK.
- *
- * The game runs as a process of its own: this program, started again with
- * the window's options and -g, --gen and --launched. The window hides
- * meanwhile and reads what the game prints, so it can show the runtime's
- * fatal error once the game has ended; the game appends to the same
- * resettlered4.log. */
+/* The launcher window (docs/launcher.md). The game runs as a child process,
+ * this program again with -g, --gen and --launched, and shares the log. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,11 +40,7 @@ static struct {
 
 static bool language_open;
 
-/* The game's own menu pictures (s4pics.c), put together once its folder
- * is known: the main page is the game's main menu without its buttons,
- * the pages below are its empty panel with the title plate, and the
- * buttons are the game's button pictures. Without them the window draws
- * its own look. */
+/* the game's menu pictures (s4pics.c); without them the window draws its own look */
 static struct {
     bool ok;
     SDL_Texture *main, *sub, *button[5][2], *bar[2];
@@ -68,7 +48,6 @@ static struct {
 
 static void load_pictures(void);
 
-/* settings.ini keys of the launcher's own */
 #define SET_LANGUAGE "launcher_language"   /* 1 German, 0 English, unset: the system's */
 #define SET_LOG "log"                      /* 0 normal, 1 detailed (-v for the game) */
 #define SET_GAME_DIR "game_dir"
@@ -111,7 +90,6 @@ static void show_error(const char *text, const char *detail)
     rt_log("launcher: %s %s", text, detail ? detail : "");
 }
 
-/* A folder or file in the system's file manager or viewer */
 static void open_path(const char *path)
 {
     char url[1400] = "file://";
@@ -133,7 +111,6 @@ static void open_path(const char *path)
         show_error(tr(T_ERROR), SDL_GetError());
 }
 
-/* the game's folder holds the executable the configs know */
 static bool is_game(const char *dir)
 {
     char *exe_dir = find_file(dir, "Exe");
@@ -143,8 +120,6 @@ static bool is_game(const char *dir)
     free(exe_dir);
     return ok;
 }
-
-/* ---- work on a thread: the translation ---- */
 
 static struct {
     SDL_Thread *thread;
@@ -193,8 +168,6 @@ static void poll_work(void)
     else if (work.back == PAGE_TOOLS)
         say("%s", tr(T_TRANSLATED));
 }
-
-/* ---- the system's folder dialog ---- */
 
 static struct {
     SDL_Mutex *lock;
@@ -255,8 +228,7 @@ static void poll_dialog(void)
         show_error(text, NULL);
         return;
     }
-    /* another game folder needs its own translation, so it comes now and
-     * not when the player presses Play */
+    /* a new folder needs its own translation: now, not at Play */
     snprintf(game_path, sizeof game_path, "%s", path);
     settings_set_str(SET_GAME_DIR, game_path);
     rt_log("launcher: game folder %s", game_path);
@@ -264,15 +236,8 @@ static void poll_dialog(void)
     translate(false, PAGE_MAIN);
 }
 
-/* ---- test scripts ----
- * --script FILE, times in seconds from the start:
- *   2.0 click 160 200    a click at design pixels of the 800x600 window
- *   2.5 key Tab          a key, by SDL's name for it
- *   3.0 choose PATH      the answer to the next folder dialog, which then
- *                        does not open
- *   4.0 shot FILE        the next frame as a BMP file
- *   9.0 quit
- * With SDL_VIDEO_DRIVER=offscreen no window appears on the screen. */
+/* --script FILE: "SECONDS click X Y", "key NAME", "choose PATH" (answers the
+ * next folder dialog), "shot FILE.bmp" or "quit", a step per line. */
 
 typedef struct {
     double t;
@@ -324,8 +289,6 @@ static bool run_script(void)
     }
     return true;
 }
-
-/* ---- the game ---- */
 
 static struct {
     SDL_Process *proc;
@@ -435,8 +398,6 @@ static void play(void)
         translate(true, PAGE_MAIN);
 }
 
-/* ---- the game's pictures ---- */
-
 static void free_pictures(void)
 {
     SDL_Texture **all[] = {&pics.main, &pics.sub, &pics.bar[0], &pics.bar[1]};
@@ -470,12 +431,8 @@ static SDL_Texture *picture_texture(int index)
     return t;
 }
 
-/* The pictures of Gfx/0.gfx and where the game puts them, measured on its
- * own main menu (docs/game-notes.md, Menu pictures): the rock frame (53)
- * under the main menu's panel (44) or the empty panel of the other pages
- * (42), the gems, leaves, vine and mushrooms over them, the game's logo
- * (131) on the main menu, a gem in each oval of the title plate and a
- * daisy on the other pages. */
+/* Picture numbers and positions as measured on the game's own menus
+ * (docs/game-notes.md, Menu pictures). */
 static void load_pictures(void)
 {
     free_pictures();
@@ -512,8 +469,6 @@ static void load_pictures(void)
         free_pictures();
     }
 }
-
-/* ---- the pages ---- */
 
 static bool busy(void)
 {
@@ -557,7 +512,6 @@ static void language_window(void)
         language_open = false;
 }
 
-/* the first start's logo and name above its window */
 static void header(void)
 {
     ui_logo(46, 22, 104);
@@ -603,17 +557,14 @@ static void page_translate(void)
     ui_progress(x, y + 16, w, 26, -1);
 }
 
-/* The main page as the game's main menu: one panel, the title at the top
- * right, the column of buttons below it (the game's are 160 wide and 35
- * apart from y 135), the logo on the left where the game has its figures. */
+/* the drawn main page, for when the game's pictures cannot be read */
 #define COL_X 552.f
 #define COL_Y 150.f
 #define COL_W 170.f
 #define COL_H 28.f
 #define COL_STEP 38.f
 
-/* The game's main menu with its button pictures where the game has its
- * buttons: 161 by 30 from 550,135, 35 apart, Quit in the place of Exit. */
+/* the game's buttons are 161x30 from 550,135, 35 apart; Quit takes Exit's place */
 static void page_main_game(bool *quit)
 {
     ui_image(pics.main, 0, 0, UI_W, UI_H);
@@ -675,8 +626,6 @@ static void page_main(bool *quit)
     version_line(28, UI_H - 26);
 }
 
-/* The pages below: a panel with the title on its plate, a text, a column of
- * buttons in the middle and Back at the foot. */
 #define SUB_X 100.f
 #define SUB_Y 56.f
 #define SUB_W 600.f
@@ -690,7 +639,6 @@ static float sub_y;
 static void sub_page(Text title, const char *text)
 {
     if (pics.ok) {
-        /* the game's panel; the title on its plate */
         ui_image(pics.sub, 0, 0, UI_W, UI_H);
         const char *t = tr(title);
         ui_text(FONT_PAGE, (UI_W - ui_text_width(FONT_PAGE, t)) / 2, 45, UI_TEXT, t);
@@ -743,8 +691,7 @@ static void page_settings(void)
     back_button();
 }
 
-/* The comfort patches of runtime/patchlist.h: a tick each with a line on
- * what it does; the technical ones are under Settings. */
+/* the technical patches are under Settings */
 static void page_patches(void)
 {
     sub_page(T_PATCHES, tr(T_PATCHES_TEXT));
@@ -790,7 +737,6 @@ static void page_tools(void)
     back_button();
 }
 
-/* the window that wants an OK, above whatever page is shown */
 static void draw_modal(void)
 {
     ui_dim();

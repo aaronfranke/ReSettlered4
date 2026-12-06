@@ -1,15 +1,5 @@
-/* The menu pictures of the player's copy, for the launcher window
- * (docs/game-notes.md, Menu pictures). Nothing of them comes with the
- * program: they are read from the game folder each time the window opens.
- *
- * The pictures are in Gfx/0.gfx; where each starts and which palette it
- * uses say 0.gil and 0.pil, the palettes are in 0.pa6 (RGB565), and those
- * three lie in gfx.lib, the archive the game falls back to for files
- * missing from Gfx/. A picture has a 12-byte head (width, height, a type
- * at byte 8) and then either raw palette indexes (type 0x20, the big
- * backgrounds) or packed ones (type 1: 0x00 n is n transparent pixels,
- * 0x01 n n shadow pixels, 0x01 0x00 the end, the rest transparent; any
- * other byte is a palette index). */
+/* The menu pictures of the player's copy, read each time the window opens;
+ * the formats are in docs/game-notes.md, Menu pictures. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,11 +15,7 @@ static uint32_t gil_n, pil_n, pa6_n;
 static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 
-/* A file of gfx.lib (S4_Main 0x59cf60): the directory's offset is the
- * file's last word; there a head of six words (size, version 0x1000, the
- * sizes and counts of the folder and file name blocks), the two blocks of
- * names, then 24 bytes per file: offset, stored size, size, folder, flags
- * at 0x10 (bit 0: packed, which the files here never are) and a checksum. */
+/* a file of gfx.lib, read as S4_Main 0x59cf60 does; only unpacked ones */
 static uint8_t *lib_file(FILE *f, const char *name, uint32_t *size)
 {
     uint8_t w[24];
@@ -107,8 +93,7 @@ static uint32_t argb(uint16_t v)
     return 0xff000000u | (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
 }
 
-/* the colours where the game draws other pictures: magenta, and white on
- * the panels of the pages */
+/* where the game draws other pictures: magenta, and white on the page panels */
 #define KEY_MAGENTA 0xf81f
 #define KEY_WHITE 0xffff
 
@@ -142,6 +127,7 @@ bool picture_load(int index, Picture *p)
             p->argb[i] = v == KEY_MAGENTA || v == KEY_WHITE ? 0 : argb(v);
         }
     } else {
+        /* 00 n: n transparent, 01 n: n shadow, 01 00: the end, else a palette index */
         size_t i = 0, k = 0;
         while (k < len && i < raw) {
             uint8_t b = src[k++];

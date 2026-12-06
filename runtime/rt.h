@@ -201,6 +201,8 @@ void video_present_rgb565(uint32_t pixels, int pitch, int w, int h);
 /* window events into USER32's queue; called while the game reads it */
 void video_pump(void);
 void video_show_cursor(bool show);
+/* SetCursorPos: the host pointer to a display mode pixel */
+void video_warp_mouse(int x, int y);
 /* --screenshot: the last frame as a BMP file (at exit and on a stop) */
 void video_save_screenshot(void);
 /* --click MS:X,Y: a scripted left click for tests, in display mode pixels */

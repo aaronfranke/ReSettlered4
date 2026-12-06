@@ -28,7 +28,7 @@ the menus) is nearly done.
 Everything is committed and pushed to `main`: milestone 1 in `b3f4466`,
 milestones 2 and 3 (up to the main menu) in `8b95617`, the SDL3 header
 fallback for Linux in `e3205eb`, mouse and keyboard input in `a8ad77c`.
-The map start (patches, recompiler fixes, the work since `a8ad77c`) is
+the map start (patches, recompiler fixes) in `92bf4b9`. Later work is
 committed only if the owner asked for it after this was written: check
 `git status`. Commit only when
 the owner asks; one-line message, no body, no trailers.
@@ -191,7 +191,12 @@ afterwards.
 
 ## Next, in order
 
-1. **Play on the map.** Windowed run into the map (see the click chain in
+1. **Play on the map.** The owner played into a map: scrolling with
+   the right button slid on by itself. Fixed by making `SetCursorPos`
+   move the host pointer (`video_warp_mouse`); waiting for the owner's
+   test. Known limit: at a window scale of 2 or more, host motions
+   smaller than one game pixel are lost, so very slow drags may not
+   scroll. Windowed run into the map (see the click chain in
    `docs/development.md`), then scroll, select settlers, build. Mouse
    input is in place; keyboard is implemented but untested. Watch for
    new stops (DirectDraw paths of the game screen, GDI, timing).

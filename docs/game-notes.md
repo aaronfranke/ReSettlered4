@@ -283,7 +283,13 @@ DirectDraw's exclusive fullscreen mode (`SetCooperativeLevel(hwnd,
 0x11)`, then `SetDisplayMode`) makes the window cover the screen and
 shows it, and mouse messages go to the visible window under the pointer.
 `EventEngine`'s window procedure asks `GetKeyState` for each mouse
-message (0x18401199). In the first run the window
+message (0x18401199).
+
+Scrolling with the right button held (around 0x4c7c70): the game calls
+`IGfxEngine::FixCursor`, puts the pointer in the middle of the screen
+with `SetCursorPos` (0x4c7d52) and from then on scrolls by how far the
+pointer moved from there each frame, putting it back each time. So
+`SetCursorPos` must move the real pointer. In the first run the window
 was 1280x1024, while `GfxEngine` then set up an 800x600 exclusive mode
 for the menu ("GUI only mode").
 
@@ -523,7 +529,10 @@ the DirectDraw surface.
 - Which `DSOUND` function is ordinal 2 for this import, and does Miles or
   `SoundEngine` call it?
 - The game logs "Handle internal error in InputProcessor" twice right
-  after a map starts. What does it mean, and does it matter?
+  after a map starts. The text (0x650db4) comes from `f_004aac60`, a
+  virtual method's default that logs and returns false (not handled),
+  so probably an input processor gets an event it leaves to others.
+  Does the original log it too?
 - The main menu shows English labels although the runtime reports a
   German locale and the game logs language 1. Where do the menu labels
   come from?

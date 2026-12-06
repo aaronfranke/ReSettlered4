@@ -764,13 +764,17 @@ static void u_GetCursorPos(void)
     RET_STD(1, 1);
 }
 
-/* The host pointer stays where the player put it; the game's position
- * moves, and the next host motion takes over again. */
+/* Moves the host pointer too, as Windows moves the real one: the game
+ * scrolls while the right button is held by putting the pointer back in
+ * the middle of the screen every frame (0x4c7d52) and reading how far it
+ * moved since. A position kept only in here made every host motion
+ * report the old distance again, and the map slid on and on. */
 static void u_SetCursorPos(void)
 {
     cursor_x = (int32_t)ARG(0);
     cursor_y = (int32_t)ARG(1);
     clamp_cursor();
+    video_warp_mouse(cursor_x, cursor_y);
     RET_STD(2, 1);
 }
 

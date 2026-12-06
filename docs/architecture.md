@@ -259,7 +259,8 @@ codes and scan codes, typed text `WM_CHAR` in code page 1252; they go to
 the main window, since the game's window is never activated.
 `GetKeyState` and `GetAsyncKeyState` read one key table that the mouse
 buttons share. `GetCursorPos`, `SetCursorPos` and `ClipCursor` work on
-the pointer position, and `ShowCursor`/`SetCursor` show or hide the host
+the pointer position (`SetCursorPos` also moves the host pointer, which
+the game's right-button scrolling relies on), and `ShowCursor`/`SetCursor` show or hide the host
 pointer. In a headless run there is no input except `--click`;
 `GetMessageA` with nothing to wait for stops loudly.
 

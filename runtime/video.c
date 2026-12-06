@@ -233,6 +233,18 @@ void video_show_cursor(bool show)
         SDL_HideCursor();
 }
 
+/* SDL reports the warp as a motion to the same spot, which becomes the
+ * WM_MOUSEMOVE Windows sends after SetCursorPos too. Where the system
+ * forbids warping (Wayland) SDL does what it can. */
+void video_warp_mouse(int x, int y)
+{
+    if (!window)
+        return;
+    float wx, wy;
+    if (SDL_RenderCoordinatesToWindow(renderer, (float)x + 0.5f, (float)y + 0.5f, &wx, &wy))
+        SDL_WarpMouseInWindow(window, wx, wy);
+}
+
 void video_pump(void)
 {
     /* the game pumps its queue every frame, so a test run ends here */

@@ -28,7 +28,7 @@ both, so the two cannot disagree).
 
 | Module | Base | Size | Coverage |
 |---|---|---|---|
-| `S4_Main.exe` | 0x00400000 | 0x636000 (no relocations, cannot move) | 90.1% |
+| `S4_Main.exe` | 0x00400000 | 0x636000 (no relocations, cannot move) | 90.3% |
 | `BB_Support.dll` | 0x18000000 | 0x9000 | 98.7% |
 | `EventEngine.dll` | 0x18400000 | 0x6000 | 97.4% |
 | `GuiEngine2.dll` | 0x18800000 | 0x13000 | 90.8% |
@@ -37,17 +37,17 @@ both, so the two cannot disagree).
 | `VideoEngine.dll` | 0x19400000 | 0x5000 | 91.0% |
 | `EconomyAI.dll` | 0x19800000 | 0x1c000 | 83.5% |
 | `MapAccess.dll` | 0x19c00000 | 0xc000 | 51.4% |
-| `S4_BBGCClient.dll` | 0x1a400000 | 0x16000 | 79.2% |
+| `S4_BBGCClient.dll` | 0x1a400000 | 0x16000 | 79.1% |
 | `MapGenerator.dll` | 0x1a800000 | 0x12000 | 97.2% |
-| `RTComp.dll` | 0x10000000 | 0x1e000 | 85.0% |
+| `RTComp.dll` | 0x10000000 | 0x1e000 | 84.9% |
 | `Utility.dll` | 0x10020000 (relocated) | 0x19000 | 96.6% |
 | `SaveGameAccess.dll` | 0x1ac00000 | 0xb000 | 49.2% |
-| `mss32.dll` | 0x21100000 | 0x5e000 | 88.1% |
-| `mssv29.asi` | 0x26400000 | 0x2c000 | 84.0% |
-| `mssv12.asi` | 0x26600000 | 0x27000 | 93.0% |
-| `mp3dec.asi` | 0x26f00000 | 0x2a000 | 48.1% |
-| `binkw32.dll` | 0x30000000 | 0x6c000 | 96.5% |
-| `MSVCRT.DLL` | 0x78000000 | 0x44000 | 99.1% |
+| `mss32.dll` | 0x21100000 | 0x5e000 | 94.7% |
+| `mssv29.asi` | 0x26400000 | 0x2c000 | 93.4% |
+| `mssv12.asi` | 0x26600000 | 0x27000 | 93.1% |
+| `mp3dec.asi` | 0x26f00000 | 0x2a000 | 93.9% |
+| `binkw32.dll` | 0x30000000 | 0x6c000 | 96.6% |
+| `MSVCRT.DLL` | 0x78000000 | 0x44000 | 99.2% |
 | `MSVCIRT.DLL` | 0x780a0000 | 0x12000 | 100% |
 | `MSVCP60.DLL` | 0x780c0000 | 0x61000 | 100% |
 
@@ -220,8 +220,17 @@ DirectDraw 7 (`ddraw.c`) keeps RGB565 surfaces in guest memory and shows
 whatever reaches the primary surface. Direct3D 7 (`d3d.c`) has a HAL
 device with the caps and texture formats GfxEngine's capability check
 asks for (`game-notes.md`, Graphics start); it draws nothing yet.
-DirectSound (`dsound.c`) reports no sound device until guest threads
-exist (see Threads).
+DirectSound (`dsound.c`) is a software device: buffers live in guest
+memory, so `Lock` returns pointers into them, and it reports no hardware
+buffers and no 3D, so Miles mixes in software into one streaming
+secondary buffer. `audio.c` opens one SDL audio stream (48 kHz, stereo,
+float); on SDL's audio thread the playing buffers are resampled
+(linear), scaled by volume and pan, and summed, and their play cursors
+move by what SDL took, so the cursor Miles polls is where the host
+really is. The mixer reads only under `audio_lock` (the stream's lock),
+which the guest side also takes to change a buffer. Headless runs use
+SDL's dummy driver, which consumes sound at the real rate, and `--wav`
+writes a copy of the output for checking.
 
 ### Picture and text
 
@@ -348,6 +357,7 @@ runnable thread a host timer sets `rt_yield_pending` every 4 ms, and
 `YIELD_CHECK` at the generated code's loop back-edges switches there;
 that is safe because the guest's registers live in `cpu`. Switching
 stores the running thread's state and loads the next one's. Alone, the
-main thread pays nothing (measured: same frame rate as before). Until
-DirectSound is real, no thread is started (Miles starts its mixer only
-with a sound device).
+main thread pays nothing (measured: same frame rate as before). In a
+game, Miles' mixer thread and its stream thread run next to the main
+thread, and Bink starts two threads per video; the frame rate stays
+the same (about 70 fps at 1280x1024).

@@ -14,7 +14,7 @@ Standing decisions by the owner:
 - Runs on Windows, Linux and macOS (Windows and Linux first); Android only when the owner asks. Patches and mods must be possible, as in ReSettlered II.
 - Software renderer first: a switchable patch turns LandscapeHardware/ObjectHardware off so the game's own software path draws. Then, right after sound, the game's Direct3D 7 path on the graphics card (SDL_GPU): the target is 120 to 144 fps at modern resolutions, which the per-pixel software renderer cannot reach. Editor and multiplayer later.
 - Text: GDI fonts are rendered from a bundled Liberation Sans (metric-compatible with Arial, SIL OFL) with stb_truetype, the same on every OS.
-- Sound comes through cooperative guest threads (coroutines switched at Sleep, waits, the message queue, timers), so Miles stays recompiled; until then DirectSound reports no device.
+- Sound comes through cooperative guest threads (coroutines switched at Sleep, waits, the message queue, timers), so Miles stays recompiled; DirectSound is a software device mixed on SDL audio (works since 2026-12-06: effects, music, Bink videos; real device untested).
 - Language: from the host locale, overridable on the command line, English as fallback.
 - Compiling in releases: the launcher starts the game with TinyCC (seconds), while a bundled optimising compiler builds the fast version in the background, cached per game version. Measured: TinyCC draws about 4x slower than gcc. Runtime and patches must keep compiling with both (`make tcc`). The final compiler choice waits for the hardware renderer; a hybrid (only hot code optimised) measured 51 of 75 fps at 13 s of gcc.
 

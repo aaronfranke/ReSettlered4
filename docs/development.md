@@ -68,16 +68,21 @@ build/resettlered4 -g orig --headless --user-dir SCRATCH/user
 |---|---|
 | `-g DIR` | the game's install folder (holding `Exe/`, `Gfx/`, ...) |
 | `--user-dir DIR` | where everything the game writes goes; default: the system's per-user data folder (`%APPDATA%\ReSettlered4` on Windows), none when headless |
-| `--headless` | no window, no sound |
+| `--headless` | no window; sound goes to SDL's dummy driver, which plays nothing at the real rate |
 | `--log FILE` | also write the log to a file |
 | `--screenshot F` | write the last frame to `F` (BMP) at exit and on a stop |
 | `--exit-after MS` | leave after `MS` milliseconds; with `--screenshot` a test of what the game shows |
 | `--click MS:X,Y` | left click at `X,Y` (display mode pixels) after `MS` milliseconds; repeatable, works headless |
 | `--type MS:TEXT` | type `TEXT` after `MS` milliseconds as key presses and `WM_CHAR`; `|` is Enter; repeatable |
+| `--wav FILE` | also write the sound output to `FILE` (WAV, 48 kHz, 16-bit stereo), to check sound in headless runs |
 | `--fps` | log the frames shown per second every five seconds |
 | `--profile MS:FILE` | from `MS` milliseconds on, sample which game function runs every millisecond; the report (per module, top functions) goes to `FILE` at exit (give a Windows path on Windows) |
 | `--gen DIR` | `make tcc` build: the generated sources to compile (default `gen`) |
 | `--set KEY=N` | a runtime setting or patch switch (`runtime/patchlist.h`) over `settings.ini` in the user folder; repeatable |
+
+The logo videos and the intro play first; a left click skips each one,
+so the chains below start with `--click 3000:300,300 --click 5000:300,300
+--click 7000:300,300`.
 
 A free game on the first map, headless:
 `--click 22000:630,254 --click 27000:550,420 --click 33000:700,548 --click 40000:700,548 --click 47000:700,548 --exit-after 120000`

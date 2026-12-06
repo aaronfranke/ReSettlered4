@@ -58,13 +58,14 @@ static void usage(void)
             "  -g DIR          the game's install folder, holding Exe/ and Gfx/ (default: .)\n"
             "  --user-dir DIR  folder for saved games and settings (default: the system's\n"
             "                  per-user data folder, none when headless)\n"
-            "  --headless      no window, no sound\n"
+            "  --headless      no window, and sound plays to nowhere\n"
             "  --log FILE      also write the log to FILE\n"
             "  --screenshot F  write the last frame to F (BMP) at exit and on a stop\n"
             "  --exit-after MS leave after MS milliseconds (for tests)\n"
             "  --click MS:X,Y  left click at X,Y after MS milliseconds (for tests, repeatable)\n"
             "  --type MS:TEXT  type TEXT after MS milliseconds, '|' is Enter (for tests, repeatable)\n"
-            "  --set KEY=N     a runtime setting or patch switch, over settings.ini (repeatable)\n"
+            "  --wav FILE      also write the sound to FILE (WAV, for tests)\n"
+            "  --set KEY=N    a runtime setting or patch switch, over settings.ini (repeatable)\n"
             "  -v              log every native call\n");
     exit(1);
 }
@@ -102,6 +103,8 @@ int main(int argc, char **argv)
             if (!colon)
                 usage();
             profile_start((unsigned)strtoul(argv[i], NULL, 10), colon + 1);
+        } else if (!strcmp(a, "--wav") && i + 1 < argc) {
+            opt.wav = argv[++i];
         } else if (!strcmp(a, "--fps")) {
             opt.fps = true;
         } else if (!strcmp(a, "--set") && i + 1 < argc)

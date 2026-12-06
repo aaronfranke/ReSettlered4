@@ -811,8 +811,17 @@ static Timer timers[MAX_TIMERS];
 static void u_SetTimer(void)
 {
     uint32_t hwnd = ARG(0), id = ARG(1), ms = ARG(2), proc = ARG(3);
-    if (!hwnd)
-        fatal("SetTimer without a window, called from 0x%08x", RD(ESP));
+    static uint32_t next_thread_timer = 0x7000;
+    if (!hwnd) {
+        /* a thread timer: Windows picks the id, and proc gets WM_TIMER
+         * through DispatchMessage as with a window's (Miles uses one).
+         * There is one message queue for all guest threads, so it fires
+         * for whichever thread reads the queue, which is the main thread. */
+        if (!proc)
+            fatal("SetTimer without a window or a TimerProc, called from 0x%08x", RD(ESP));
+        if (!id)
+            id = next_thread_timer++;
+    }
     int free_slot = -1;
     for (int i = 0; i < MAX_TIMERS; i++) {
         if (timers[i].used && timers[i].hwnd == hwnd && timers[i].id == id) {

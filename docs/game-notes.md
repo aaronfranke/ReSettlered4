@@ -361,7 +361,38 @@ a table of function pointers built in code (for example 0x26f01c10 at
 0x26f0173c). Miles then finds the game window (`GetTopWindow`,
 `GetWindowThreadProcessId`, `GetWindowLongA(GWL_HINSTANCE)`, 0x21101ced)
 and calls `DirectSoundCreate` through `GetProcAddress` (0x2111114c). If
-that fails the game goes on without sound.
+that fails the game goes on without sound, and skips the videos too.
+
+With a device, Miles asks `IDirectSound::GetCaps` (0x211111f3), sets the
+cooperative level (0x21111249), creates the primary buffer (0x211112e8)
+and plays it, then creates one streaming secondary buffer (0x21111d4d:
+22050 Hz, 16 bit, stereo, 69120 bytes, flags 0x180e0, that is volume,
+pan, frequency, global focus and `GETCURRENTPOSITION2`). After that it
+starts:
+
+- a thread timer, `SetTimer(NULL, 0, 50, 0x211129c0)` at 0x21113ab8;
+  its WM_TIMER reaches the proc through the main thread's message loop;
+- its mixer thread at 0x211015b0 (`CreateThread` at 0x211019d7), which
+  names itself with the debugger exception 0x406d1388 (`RaiseException`
+  at 0x2110104d, filter at 0x21101055 continues execution) and then
+  polls `GetCurrentPosition` and refills the buffer with `Lock`/`Unlock`;
+- a second thread at 0x2111c5d0 when the first stream (music) opens.
+
+Miles' hand-written mixer calls through a table in its code section as
+`call cs:[eax*4+0x2113cdea]` (0x2113d189). `mp3dec.asi` has 3DNow!
+versions of its transforms (for example 0x26f09efc, starting with
+`femms`) next to the x87 ones; the cpuid the runtime reports has no
+extended leaves, so they never run. The FPU exception helpers linked
+into the codecs use `fwait` and `xlat` a few instructions after
+`fstsw` (`mssv29.asi` 0x26418d63).
+
+`SoundEngine` asks `mixerGetNumDevs` (0x1900409f) and drives the Windows
+mixer's wave volume only when there is one; the runtime reports none.
+Miles opens the microphone with `waveInOpen` (0x2112e308) for the voice
+chat; the runtime reports no recording device.
+
+Bink (`binkw32.dll`) plays each video with two threads at 0x30014800,
+created suspended and resumed. Its sound goes through Miles.
 
 #### Loading the data
 
@@ -525,9 +556,9 @@ buffer (`RenderToSurface`). Videos: `Video\BB_Logo.bik`, `Intro.bik`,
 
 The game modules themselves start no threads; `S4_BBGCClient.dll` (the
 long-gone Blue Byte Game Channel client, Winsock) does. `mss32.dll` and
-`binkw32.dll` create threads and use mutexes and events: Miles mixes in a
-thread of its own (`CreateThread`) and also has a `waveOut` path.
-Single-player therefore needs threads only inside the middleware.
+`binkw32.dll` create threads and use mutexes and events (see Sound
+start). Single-player therefore needs threads only inside the
+middleware.
 
 ## Data files
 
@@ -560,8 +591,8 @@ the DirectDraw surface.
 - Does the GOG `S4_Main.exe` still check for a CD, and where?
 - Which DirectDraw interfaces and surface formats does the software path
   actually use (DirectDraw 1, or `IDirectDraw7` through `QueryInterface`)?
-- Which `DSOUND` function is ordinal 2 for this import, and does Miles or
-  `SoundEngine` call it?
+- `SoundEngine` imports `DSOUND` ordinal 2 (`DirectSoundEnumerateA`).
+  No run so far calls it; when?
 - The game logs "Handle internal error in InputProcessor" twice right
   after a map starts. The text (0x650db4) comes from `f_004aac60`, a
   virtual method's default that logs and returns false (not handled),

@@ -15,8 +15,8 @@ and mods on top of the original game.
 Early. The game and all its DLLs are translated. It starts, its menus
 work with the mouse, and a free game on a single-player map starts and
 runs, drawn by the game's own software renderer (milestone 4 of
-[docs/roadmap.md](docs/roadmap.md)). No sound yet, and playing has not
-been tried beyond the start.
+[docs/roadmap.md](docs/roadmap.md)). Sound effects, music and the Bink
+videos play. Saving, loading and campaign missions work.
 
 ## You need
 

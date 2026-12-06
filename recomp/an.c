@@ -20,17 +20,24 @@ static const char *const JCC[] = {"jo", "jno", "jb", "jae", "je", "jne", "jbe", 
                                   "jp", "jnp", "jl", "jge", "jle", "jg", NULL};
 static const char *const LOOPS[] = {"loop", "loope", "loopne", "jecxz", "jcxz", NULL};
 /* Instructions VC6 never emits and the shipped libraries do not use where
- * a speculative entry point is checked. Hitting one there means data. */
+ * a speculative entry point is checked. Hitting one there means data.
+ * femms is not among them: mp3dec.asi has 3DNow! versions of its
+ * transforms next to the x87 ones. They decode, become rt_unimpl, and
+ * never run, since the cpuid the runtime reports has no 3DNow!. */
 static const char *const JUNK[] = {"arpl", "bound", "into", "insb", "insw", "insd", "outsb", "outsw",
-                                   "outsd", "clts", "salc", "int1", "icebp", "ud2", "fisttp", "femms",
+                                   "outsd", "clts", "salc", "int1", "icebp", "ud2", "fisttp",
                                    "sldt", "sidt", "aaa", "aas", "daa", "das", "xlatb", "hlt",
                                    "cmc", "lds", "les", "lfs", "lgs", "lss", "verr", "lar", "lsl",
                                    "in", "out", "cli", "sti", "iretd", "iret", "retf", "ljmp", "lcall",
                                    "enter", "int", "wait", NULL};
 
 /* Imports that never return: the analysis must not decode the bytes after
- * a call to them, which are often padding or the next function. */
-static const char *const NORETURN_IMPORTS[] = {"ExitProcess", "ExitThread", "RaiseException", "_exit", "exit",
+ * a call to them, which are often padding or the next function.
+ * RaiseException is not one: it returns when a handler continues the
+ * exception (Miles names its threads with the debugger exception
+ * 0x406d1388 and goes on), and the SDK does not declare it noreturn, so
+ * the compiler always put real code after the call. */
+static const char *const NORETURN_IMPORTS[] = {"ExitProcess", "ExitThread", "_exit", "exit",
                                                "abort", "_CxxThrowException", "longjmp", "_amsg_exit",
                                                "FatalAppExitA", "?terminate@@YAXXZ", NULL};
 
@@ -368,28 +375,57 @@ static bool bad_abs(const Analyzer *an, const Insn *ins)
     return false;
 }
 
+/* Is there an x87 instruction among the n instructions that run straight
+ * into addr? */
+static bool after_x87(const Analyzer *an, const Explore *x, uint32_t addr, int n)
+{
+    while (n-- > 0) {
+        const Insn *p = NULL;
+        for (uint32_t k = 1; k < 16 && !p; k++) {
+            const Insn *q = known(an, x, addr - k);
+            if (q && INSN_END(q) == addr)
+                p = q;
+        }
+        if (!p)
+            return false;
+        if (p->mn[0] == 'f')
+            return true;
+        addr = p->addr;
+    }
+    return false;
+}
+
 static bool looks_junk(const Analyzer *an, const Explore *x, const Insn *ins)
 {
     /* wait belongs to x87 code: fstcw and fstsw are wait plus the store,
      * and the CRT's FPU exception helpers (statically linked into the
-     * Miles plugins) put a wait after a store to raise what is pending.
-     * A wait with no x87 instruction on either side stays suspicious. */
+     * Miles plugins) put a wait a few instructions after a store to raise
+     * what is pending, then classify the status word with xlat through a
+     * table. A wait or xlat far from any x87 instruction stays suspicious. */
     if (!strcmp(ins->mn, "wait")) {
         uint8_t next;
         if (img_bytes(&an->img, ins->addr + 1, &next, 1) == 1 && ((next >= 0xd8 && next <= 0xdf) || next == 0x9b))
             return false;
-        for (uint32_t k = 1; k < 16; k++) {
-            const Insn *p = known(an, x, ins->addr - k);
-            if (p && INSN_END(p) == ins->addr && (p->mn[0] == 'f' || !strcmp(p->mn, "wait")))
-                return false;
-        }
+        if (after_x87(an, x, ins->addr, 4))
+            return false;
     }
+    if (!strcmp(ins->mn, "xlatb") && after_x87(an, x, ins->addr, 10))
+        return false;
     if (in_list(JUNK, ins->mn))
         return true;
     if (ins->mn[0] == '.' || !strcmp(ins->mn, "(bad)"))
         return true;
     if (ins->ad16)
         return true;
+    if (ins->segovr && !strcmp(ins->segovr, "cs")) {
+        /* hand-written Miles mixer code calls through a table in its code
+         * section as cs:[eax*4+table]; cs is flat like ds, so the prefix
+         * changes nothing. Elsewhere it is a sign of decoding data. */
+        for (int i = 0; i < ins->nops; i++)
+            if (ins->ops[i].kind == OP_MEM && img_has(&an->img, ins->ops[i].disp))
+                return false;
+        return true;
+    }
     if (ins->segovr && strcmp(ins->segovr, "fs"))
         return true;
     return false;

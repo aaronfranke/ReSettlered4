@@ -42,6 +42,7 @@ typedef struct {
     unsigned exit_after_ms;     /* tests: leave after this long, 0 never */
     const char *gen_dir;        /* make tcc: the generated sources to compile */
     bool fps;                   /* log the frames shown per second */
+    const char *wav;            /* tests: a copy of the sound output */
     int verbose;
 } Options;
 extern Options opt;
@@ -215,6 +216,12 @@ uint32_t com_new(uint32_t vtable, uint32_t index);
 void com_free(uint32_t obj);
 #define COM_INDEX(obj) RD((obj) + 4)
 bool guid_is(uint32_t guid, const uint8_t want[16]);
+
+/* ---- audio.c: the sound on the host ---- */
+#define AUDIO_RATE 48000
+bool audio_open(void (*mix)(float *out, int frames));
+void audio_lock(void);
+void audio_unlock(void);
 
 /* ---- video.c: the picture on the host ---- */
 void video_set_mode(int w, int h);

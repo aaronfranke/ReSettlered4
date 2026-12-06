@@ -108,7 +108,7 @@ static void s_RaiseException(void)
     ESP = disp - 16;
     LOGV("RaiseException(0x%08x) from 0x%08x", code, ret);
     for (uint32_t frame = chain_head(); frame != CHAIN_END; frame = RD(frame)) {
-        if (frame < ESP || frame > STACK_TOP)
+        if (frame < ESP || frame > RD(current_teb() + 4))      /* the thread's stack base */
             fatal("SEH chain broken at 0x%08x while dispatching 0x%08x", frame, code);
         uint32_t result;
         if (!call_handler(frame, record, ctx, disp, &result))

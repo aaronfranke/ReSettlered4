@@ -33,7 +33,7 @@ Direct3D 7 device that passes GfxEngine's capability check, `GDI32`
 bitmaps, DCs and text (Liberation Sans for Arial), read-only file
 mappings, the Miles plugins and the game's other DLLs loaded on demand.
 
-Reached: the game runs its start-up, sound start (without a device),
+Reached: the game runs its start-up, sound start,
 loads its graphics and shows the main menu, rendered frame after frame
 in its main loop (`docs/game-notes.md`, Start-up, steps 1 to 16).
 
@@ -100,15 +100,22 @@ renderer (milestone 7): with it the expensive pixel work moves to the
 graphics card, and TinyCC or a small hybrid may be enough. Built with
 milestone 10.
 
-## 6. Sound, music and video
+## 6. Sound, music and video: done (real device untested)
 
 1. Cooperative guest threads (owner's decision): own CPU state and guest
-   stack per thread, switched where Windows would block or wait. Built
-   (`runtime/thread.c`); first real use comes with DirectSound.
-2. DirectSound and `waveOut` on SDL audio, so Miles plays sound effects.
-3. Music: `mp3dec.asi` (48% covered) through Miles.
-4. Bink videos (`VideoEngine.dll`, `binkw32.dll`): logo, intro, campaign
-   videos.
+   stack per thread, switched where Windows would block or wait. Done
+   (`runtime/thread.c`).
+2. DirectSound on SDL audio (`runtime/win32/dsound.c`, `runtime/audio.c`).
+   Done: Miles mixes effects and music into it from its own thread.
+3. Music: `mp3dec.asi` through Miles. Done: the menu music matches
+   ffmpeg's decode of the same file (correlation 1.0000).
+4. Bink videos (`VideoEngine.dll`, `binkw32.dll`): done for the logos and
+   the intro; their sound matches ffmpeg's decode (correlation 0.9996).
+   Campaign videos not tried yet.
+
+Not tested: sound on a real device (only SDL's dummy driver and the
+`--wav` copy), and whether the in-game volume options work (the game
+finds no Windows mixer, see `docs/game-notes.md`, Sound start).
 
 ## 7. Hardware renderer
 
@@ -158,10 +165,7 @@ LAN games over the game's own Winsock code, if the owner wants them.
   functions; `gen/analysis.log` lists the gaps.
 - Code page 1252 is treated as Latin-1 (0x80 to 0x9f differ), except in
   GDI text.
-- No threads; critical sections do nothing. No sound: DirectSound reports
-  no device.
-- `mp3dec.asi` (the music decoder) is only 48% covered, so music will
-  find missing code.
+- Microphone input (multiplayer voice chat) reports no device.
 - Direct3D 7 has a device but draws nothing; any drawing call stops
   (the software-rendering patch keeps the game off it).
 - The menu shows English labels although the game is told German; not

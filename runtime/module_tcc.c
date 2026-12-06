@@ -36,7 +36,7 @@ static const struct {
     S(cpu) S(rt_shadow) S(rt_shadow_top) S(rt_yield_pending) S(rt_yield)
     S(rt_bad_jump) S(rt_bad_ret) S(rt_call) S(rt_div0) S(rt_fallthrough) S(rt_in8) S(rt_in16) S(rt_in32)
     S(rt_int) S(rt_jump) S(rt_load_seg) S(rt_noreturn) S(rt_out8) S(rt_out16) S(rt_out32)
-    S(rt_ret_mismatch) S(rt_special)
+    S(rt_ret_mismatch) S(rt_special) S(rt_unimpl)
     /* runtime, for the patches */
     S(mod_note_replace) S(mod_register) S(rt_log) S(host_time_us) S(settings_get) S(fatal)
     /* C library, as declared in runtime/tcclibc */

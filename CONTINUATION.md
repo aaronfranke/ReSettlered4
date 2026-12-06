@@ -8,14 +8,18 @@ Delete this file when its points live in the docs.
 ## State in one paragraph
 
 The whole game is translated (22 modules) and runs natively **into a
-map**: start-up, GfxEngine's Direct3D capability check, Miles without a
-sound device, the main menu, then by mouse Single Player, Map Settings,
+map**: start-up, GfxEngine's Direct3D capability check, Miles with
+DirectSound on SDL audio, the logo and intro videos (a click skips
+each), the main menu with music, then by mouse Single Player, Map Settings,
 Game Settings and the briefing, and the free game on "Aeneas" starts and
 runs, drawn by the game's own software renderer at 1280x1024 (the
 switchable patch `software_render`, on by default). Checked by
 screenshots at each step, headless with scripted clicks (`--click`):
-landscape, buildings, settlers and the side panel look right. **Not
-tested:** playing (scrolling, selecting, building), keyboard input
+landscape, buildings, settlers and the side panel look right. The owner
+has played free games and campaign missions; saving and loading work.
+Sound was checked with `--wav`: video sound and menu music match
+ffmpeg's decodes of the same files. **Not tested:** sound on a real
+device (headless runs use SDL's dummy driver), keyboard input
 (implemented: virtual keys, `WM_CHAR`), a windowed run into the map, a
 full Linux build (recompiler and runtime objects compile there, the
 program has not been linked or run).
@@ -146,7 +150,9 @@ far:
 | `runtime/win32/com.c` | COM objects in guest memory |
 | `runtime/win32/ddraw.c` | DirectDraw 7: surfaces, flip chains, blits, color keys, clipper, caps, display modes, surface DCs |
 | `runtime/win32/d3d.c` | Direct3D 7 HAL device: caps and texture formats for the capability check; draws nothing |
-| `runtime/win32/dsound.c` | `DirectSoundCreate` fails with `DSERR_NODRIVER` (no guest threads yet) |
+| `runtime/win32/dsound.c` | DirectSound in software: buffers in guest memory, mixed on SDL's audio thread |
+| `runtime/audio.c` | the SDL audio stream (48 kHz stereo float), `audio_lock`, `--wav` |
+| `runtime/thread.c` | cooperative guest threads |
 | `runtime/win32/seh.c`, `advapi32.c`, `dbghelp.c`, `version.c`, `winmm.c`, `native.c` | SEH, registry in memory, debug help, version resources, timers, export tables |
 | `tools/bin2c.c` | builds the two Liberation Sans faces into the program |
 
@@ -159,7 +165,11 @@ flags live across a jump into another function (`entrylive_arr` in
 `recomp/codegen.c`). The last two fixed a real bug: the string fragment
 "ATE" (0x00455441) had split `f_00455420` between `cmp` and `jae`, the
 `cmp` was dropped, and the game said "No more settler allowed!" and
-crashed while loading the map.
+crashed while loading the map. For sound: `RaiseException` is no longer
+treated as noreturn (it returns when a handler continues); `wait` and
+`xlatb` are accepted a few instructions after x87 code; `femms` is no
+longer junk (3DNow! paths in `mp3dec.asi`, never run); `cs:` on a memory
+operand inside the image is accepted (Miles' mixer call table).
 
 Patches: `runtime/mod.h`, `mod.c`, `settings.c`, `patchlist.h`,
 `patches/s4/render.c`, addresses in `patches/s4/gog/addr.h` (see
@@ -185,7 +195,8 @@ afterwards.
   all `ANTIALIASED_QUALITY`.
 - Miles: plugins `mp3dec.asi`, `mssv12.asi`, `mssv29.asi` loaded by
   `LoadLibraryA` at 0x2112599a; `DirectSoundCreate` at 0x2111114c;
-  mixing thread via `CreateThread`.
+  mixer thread at 0x211015b0, a 50 ms thread timer, a stream thread at
+  0x2111c5d0 (details in game-notes, Sound start).
 - The game believes it is installed in `C:\Settlers4` and runs in
   `C:\Settlers4\Exe`.
 
@@ -223,12 +234,11 @@ for the compiler decision, then threads and sound.
    `module_tcc.c` skipped the GfxEngine files and `tcc_add_symbol`-ed
    their 435 functions from gcc objects linked into the program; calls
    between modules go through the function table, so that is enough.
-6. **Sound.** Cooperative guest threads are built (`runtime/thread.c`,
-   fibers or ucontext, `docs/architecture.md`, Threads), not yet tried
-   with a second thread. Next: DirectSound on SDL audio (primary and
-   secondary buffers, `Lock`/`Unlock`, `GetCurrentPosition` from what SDL
-   consumed), so Miles starts its mixer thread; then sound effects, music
-   (`mp3dec.asi` 48% covered), Bink videos.
+6. **Sound: done** (not yet heard on a real device). DirectSound on SDL
+   audio, Miles' threads, music, Bink videos with sound. Frame rate
+   unchanged (about 70 fps at 1280x1024 in a game). Left: campaign
+   videos not tried; the in-game volume options are untested (the game
+   finds no Windows mixer).
 
 After sound, by the owner's decision: the hardware renderer (roadmap 7,
 the game's Direct3D 7 path on the graphics card, for 120 to 144 Hz), then
@@ -238,10 +248,10 @@ ReSettlered II's), releases with a launcher, maybe multiplayer.
 ## Known gaps
 
 - Coverage below 90%: `MapAccess.dll` 51%, `SaveGameAccess.dll` 49%,
-  `mp3dec.asi` 48%, `S4_BBGCClient.dll` 79%, `EconomyAI.dll` 84%
+  `S4_BBGCClient.dll` 79%, `EconomyAI.dll` 84%
   (full table in `docs/architecture.md`).
 - Direct3D draws nothing; any drawing method stops with its name.
-- No sound, keyboard untested, critical sections do nothing.
+- Keyboard untested. No microphone (voice chat reports no device).
 - `Gfx\0.p24` (the 4444 palette) is missing in the GOG copy; the game
   logs it and goes on.
 
@@ -272,8 +282,8 @@ ReSettlered II's), releases with a launcher, maybe multiplayer.
 - Patches and mods must stay possible: every function has a weak alias.
 - Text: bundled Liberation Sans for Arial, rendered with stb_truetype,
   the same on every OS.
-- Sound: cooperative guest threads; until then DirectSound reports no
-  device.
+- Sound: cooperative guest threads, DirectSound mixed in software on
+  SDL audio. The game does not touch the Windows mixer (system volume).
 - Rendering: the game's software path first, through a switchable patch;
   an own Direct3D 7 rasterizer may follow.
 - Language: host locale, command-line override, English fallback.

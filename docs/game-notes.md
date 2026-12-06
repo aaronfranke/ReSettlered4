@@ -674,6 +674,73 @@ off, by logging every Direct3D call while drawing nothing (2026-12-06):
 (`GetGuiSurfaceDC`/`ReleaseGuiSurfaceDC` in `GfxEngine`). So GDI text
 rendering into a surface is needed early, for the menus.
 
+## Menu pictures
+
+Found for the launcher window (2026-12-06), which draws its pages from
+these files of the player's copy (`runtime/s4pics.c`).
+
+**The archives.** `gfx.lib` and `game.lib` in the game's root hold files
+the game opens when they are missing from their folder (it tries
+`Gfx\0.gil` first, then the archive). S4_Main reads the directory at
+0x59cf60: `SetFilePointer` to the end minus 4 gives the directory's
+offset (the file's last word); there a head of six words: a size, the
+version 0x1000 (checked at 0x59d14a, else error 7), the size and count of
+the folder name block, the size and count of the file name block; then
+the folder names, the file names (NUL-terminated) and 24 bytes per file:
+offset, stored size, size, folder (16 bits), 16 bits, flags (bit 0:
+packed, bit 1: a pass of 0x59e910 first) and a checksum over the stored
+bytes (0x59ea20). A file is read at 0x59db70; packed ones go through
+0x59dd00 to an adaptive Huffman and LZ decoder (class from 0x5a0c10,
+decoding at 0x5a0ce0, 64 KiB window, symbols below 0x100 literal, 0x110
+rebuilding the tables). `gfx.lib` (272 files, folder `Gfx`) holds the
+`.gil`, `.pil`, `.pa5`, `.pa6` and other index files, none packed;
+`game.lib` holds `Config`, `GameData`, `Menu` (the GUI sets,
+`GUISetStartscreens.DAT` and others), `Script` and `Txt`, all packed.
+
+**Pictures.** `Gfx\<n>.gfx` with `<n>.gil` (where each picture starts)
+and `<n>.pil` (the offset of its palette in `<n>.pa6`, RGB565, or `.pa5`
+for 555). The four files start with the same 20-byte head (first word
+0x8003); the tables are 32-bit words from byte 0x14. A picture has a
+12-byte head: width and height (16 bits each), and at byte 8 its type:
+- 0x20, raw: width times height palette indexes. GuiEngine2 draws these
+  with 0x18802150 (args: source, source pitch, source x and y, width,
+  height, target, target pitch, target x and y, palette), called from
+  0x18803e7e in 0x18803c70, which tests the type at 0x18803dbd. The menu
+  backgrounds are raw.
+- 1, packed: `00 n` is n transparent pixels, `01 n` n shadow pixels,
+  `01 00` the end (the rest of the picture transparent), any other byte a
+  palette index. The decoder was not located; the rule is checked on all
+  306 packed pictures of `0.gfx` (each ends exactly at the next one), and
+  the logo, gems, leaves, vine, mushrooms and buttons decoded by it match
+  the game's own main menu pixel for pixel (opaque pixels).
+The colour 0xf81f (magenta) marks where the game draws other pictures
+over a background; the panel of the pages (42) uses white (0xffff) for
+the same.
+
+Found by trapping the first write into the menu's GUI surface (its pages
+made read-only after `Lock`): GuiEngine2 wrote it from `Gfx\0.gfx` +
+0x33ac7b with a palette in `gfx.lib` (`0.pa6` + 0x1014), which is picture
+44 of `0.gil`.
+
+**The menus in `0.gfx`** (picture numbers; positions on the 800x600
+screen, measured on the game's own menus):
+- 53: the rock frame with a magenta window; 44: the main menu's panel
+  with the figures (magenta where decorations go); 42: the empty panel
+  of the other screens with its title plate; 36 to 56: the other screen
+  backgrounds, 49 plain rock.
+- Decorations: 190 gem at 10,19; 185 gem at 769,18; 187 leaves at 607,0;
+  191 vine at 729,212; 189 grass at 0,470; 188 mushrooms at 0,524. On
+  the other screens also 184 gems at 554,4 (and at 213,4 a gem not found
+  exactly; the launcher puts 184 there too), 192 daisy at 735,486, 193 at
+  711,579.
+- 131: the game's logo, at 553,43 on the main menu.
+- Main menu buttons: 161 by 30 at x 550, y 135 + 35 i; each button its
+  own picture with its pressed one after it, drawn a pixel up and left
+  (194/195 at the first row, 196/197 at the third, 198, 200, 202, 204,
+  206, 208 below). The labels are GDI text over them.
+- Wooden bars of the other screens: 151 to 166 (271 by 30) and 167 to
+  182 (251 by 30), in pairs as the buttons.
+
 ## Sound and video path
 
 `SoundEngine.dll` uses 47 `AIL_*` functions of `mss32.dll`, the `WINMM`

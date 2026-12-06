@@ -278,7 +278,11 @@ Now (owner, 2026-12-06): the launcher and the installer, pulled forward
 like ReSettlered II's, in the look of Siedler IV; plan, decisions and
 state in docs/launcher.md. Done: step 1, the program translates the copy
 itself; step 2, the launcher window (runtime/launcher.c, ui.c; logo and
-icons with IV from tools/logo.py). Next: step 3, the Windows installer
+icons with IV from tools/logo.py), whose pages are the game's own menus
+read from the player's copy once the folder is known (runtime/s4pics.c;
+formats, picture numbers and positions in docs/game-notes.md, Menu
+pictures; found with a temporary write trap on the GUI surface, now
+removed). Next: step 3, the Windows installer
 (Inno Setup like ReSettlered II's packaging/windows/installer.iss, with
 the pictures tools/logo.py already writes) and a zip, then CI. Saved
 games already go to the user folder (SDL_GetPrefPath: %APPDATA%,

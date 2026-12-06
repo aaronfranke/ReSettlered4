@@ -56,6 +56,18 @@ static struct {
 
 static bool language_open;
 
+/* The game's own menu pictures (s4pics.c), put together once its folder
+ * is known: the main page is the game's main menu without its buttons,
+ * the pages below are its empty panel with the title plate, and the
+ * buttons are the game's button pictures. Without them the window draws
+ * its own look. */
+static struct {
+    bool ok;
+    SDL_Texture *main, *sub, *button[5][2], *bar[2];
+} pics;
+
+static void load_pictures(void);
+
 /* settings.ini keys of the launcher's own */
 #define SET_LANGUAGE "launcher_language"   /* 1 German, 0 English, unset: the system's */
 #define SET_LOG "log"                      /* 0 normal, 1 detailed (-v for the game) */
@@ -248,6 +260,7 @@ static void poll_dialog(void)
     snprintf(game_path, sizeof game_path, "%s", path);
     settings_set_str(SET_GAME_DIR, game_path);
     rt_log("launcher: game folder %s", game_path);
+    load_pictures();
     translate(false, PAGE_MAIN);
 }
 
@@ -422,6 +435,84 @@ static void play(void)
         translate(true, PAGE_MAIN);
 }
 
+/* ---- the game's pictures ---- */
+
+static void free_pictures(void)
+{
+    SDL_Texture **all[] = {&pics.main, &pics.sub, &pics.bar[0], &pics.bar[1]};
+    for (size_t i = 0; i < sizeof all / sizeof *all; i++)
+        if (*all[i])
+            SDL_DestroyTexture(*all[i]);
+    for (int i = 0; i < 5; i++)
+        for (int k = 0; k < 2; k++)
+            if (pics.button[i][k])
+                SDL_DestroyTexture(pics.button[i][k]);
+    memset(&pics, 0, sizeof pics);
+}
+
+static bool layer(Picture *base, int index, int x, int y)
+{
+    Picture p;
+    if (!picture_load(index, &p))
+        return false;
+    picture_draw(base, &p, x, y);
+    picture_free(&p);
+    return true;
+}
+
+static SDL_Texture *picture_texture(int index)
+{
+    Picture p;
+    if (!picture_load(index, &p))
+        return NULL;
+    SDL_Texture *t = ui_texture(p.argb, p.w, p.h);
+    picture_free(&p);
+    return t;
+}
+
+/* The pictures of Gfx/0.gfx and where the game puts them, measured on its
+ * own main menu (docs/game-notes.md, Menu pictures): the rock frame (53)
+ * under the main menu's panel (44) or the empty panel of the other pages
+ * (42), the gems, leaves, vine and mushrooms over them, the game's logo
+ * (131) on the main menu, a gem in each oval of the title plate and a
+ * daisy on the other pages. */
+static void load_pictures(void)
+{
+    free_pictures();
+    if (!game_path[0] || !pictures_open(game_path))
+        return;
+    static const struct {
+        int index, x, y;
+    } decor[] = {{185, 769, 18}, {187, 607, 0}, {188, 0, 524}, {189, 0, 470}, {190, 10, 19}, {191, 729, 212}};
+    Picture main_pic = {0}, sub_pic = {0};
+    bool ok = picture_load(53, &main_pic) && picture_load(53, &sub_pic) && main_pic.w == UI_W && main_pic.h == UI_H &&
+              layer(&main_pic, 44, 0, 0) && layer(&main_pic, 131, 553, 43) && layer(&sub_pic, 42, 0, 0) &&
+              layer(&sub_pic, 184, 213, 4) && layer(&sub_pic, 184, 554, 4) && layer(&sub_pic, 192, 735, 486) &&
+              layer(&sub_pic, 193, 711, 579);
+    for (size_t i = 0; ok && i < sizeof decor / sizeof *decor; i++)
+        ok = layer(&main_pic, decor[i].index, decor[i].x, decor[i].y) &&
+             layer(&sub_pic, decor[i].index, decor[i].x, decor[i].y);
+    if (ok) {
+        pics.main = ui_texture(main_pic.argb, main_pic.w, main_pic.h);
+        pics.sub = ui_texture(sub_pic.argb, sub_pic.w, sub_pic.h);
+    }
+    picture_free(&main_pic);
+    picture_free(&sub_pic);
+    /* the main menu's buttons, each with its pressed picture after it */
+    static const int buttons[5] = {194, 196, 198, 200, 208};
+    for (int i = 0; i < 5; i++)
+        for (int k = 0; k < 2; k++)
+            ok = ok && (pics.button[i][k] = picture_texture(buttons[i] + k));
+    /* the wooden bars of the game's other pages */
+    ok = ok && (pics.bar[0] = picture_texture(151)) && (pics.bar[1] = picture_texture(152));
+    pictures_close();
+    pics.ok = ok && pics.main && pics.sub;
+    if (!pics.ok) {
+        rt_log("launcher: the game's menu pictures are not complete, drawing my own");
+        free_pictures();
+    }
+}
+
 /* ---- the pages ---- */
 
 static bool busy(void)
@@ -503,6 +594,8 @@ static void page_translate(void)
 {
     if (first_start)
         header();
+    else if (pics.ok)
+        ui_image(pics.main, 0, 0, UI_W, UI_H);
     float y = first_start ? ui_frame(WIN_X, WIN_Y, WIN_W, WIN_H, tr(T_TRANSLATE_TITLE))
                           : ui_frame(110, 170, 580, 250, tr(T_TRANSLATE_TITLE));
     float x = first_start ? IN_X : 144, w = first_start ? IN_W : 512;
@@ -519,8 +612,39 @@ static void page_translate(void)
 #define COL_H 28.f
 #define COL_STEP 38.f
 
+/* The game's main menu with its button pictures where the game has its
+ * buttons: 161 by 30 from 550,135, 35 apart, Quit in the place of Exit. */
+static void page_main_game(bool *quit)
+{
+    ui_image(pics.main, 0, 0, UI_W, UI_H);
+    static const Text labels[5] = {T_PLAY, T_SETTINGS, T_PATCHES, T_TOOLS, T_QUIT};
+    static const int rows[5] = {0, 1, 2, 3, 9};
+    bool b = busy();
+    for (int i = 0; i < 5; i++) {
+        bool hit = ui_picture_button(550, 135 + 35 * rows[i], 161, 30, pics.button[i][0], pics.button[i][1],
+                                     tr(labels[i]));
+        hit = hit || (i == 0 && ui_key(SDLK_RETURN)) || (i == 4 && ui_key(SDLK_ESCAPE));
+        if (!hit || b)
+            continue;
+        status[0] = 0;
+        if (i == 0)
+            play();
+        else if (i == 4)
+            *quit = true;
+        else
+            page = i == 1 ? PAGE_SETTINGS : i == 2 ? PAGE_PATCHES : PAGE_TOOLS;
+    }
+    show_status(548, 135 + 35 * 4 + 12, 168);
+    /* where the game writes its copyright line */
+    version_line(175, 583);
+}
+
 static void page_main(bool *quit)
 {
+    if (pics.ok) {
+        page_main_game(quit);
+        return;
+    }
     ui_frame(20, 16, UI_W - 40, UI_H - 50, NULL);
     float tw = ui_title_width("ReSettlered IV");
     ui_title(UI_W - 48 - tw, 40, "ReSettlered IV");
@@ -565,22 +689,38 @@ static float sub_y;
 
 static void sub_page(Text title, const char *text)
 {
+    if (pics.ok) {
+        /* the game's panel; the title on its plate */
+        ui_image(pics.sub, 0, 0, UI_W, UI_H);
+        const char *t = tr(title);
+        ui_text(FONT_PAGE, (UI_W - ui_text_width(FONT_PAGE, t)) / 2, 45, UI_TEXT, t);
+        sub_y = 112 + ui_paragraph(FONT_BODY, 90, 112, UI_W - 180, UI_TEXT, text) + 18;
+        return;
+    }
     float y = ui_frame(SUB_X, SUB_Y, SUB_W, SUB_H, tr(title));
     sub_y = y + 6 + ui_paragraph(FONT_BODY, SUB_X + 40, y, SUB_W - 80, UI_TEXT, text) + 14;
 }
 
 static bool sub_button(const char *label)
 {
-    bool hit = ui_button(SUB_BTN_X, sub_y, SUB_BTN_W, 30, label, BUTTON_BRONZE) && !busy();
+    bool hit = (pics.ok ? ui_picture_button((UI_W - 271) / 2, sub_y, 271, 30, pics.bar[0], pics.bar[1], label)
+                        : ui_button(SUB_BTN_X, sub_y, SUB_BTN_W, 30, label, BUTTON_BRONZE)) &&
+               !busy();
     sub_y += SUB_STEP;
     return hit;
 }
 
 static void back_button(void)
 {
-    show_status(SUB_X + 40, SUB_Y + SUB_H - 110, SUB_W - 80);
-    if ((ui_button(SUB_X + (SUB_W - 220) / 2, SUB_Y + SUB_H - 30 - 32, 220, 32, tr(T_BACK), BUTTON_RED) ||
-         ui_key(SDLK_ESCAPE)) && !busy()) {
+    bool hit;
+    if (pics.ok) {
+        show_status(90, 440, UI_W - 180);
+        hit = ui_picture_button((UI_W - 271) / 2, 492, 271, 30, pics.bar[0], pics.bar[1], tr(T_BACK));
+    } else {
+        show_status(SUB_X + 40, SUB_Y + SUB_H - 110, SUB_W - 80);
+        hit = ui_button(SUB_X + (SUB_W - 220) / 2, SUB_Y + SUB_H - 30 - 32, 220, 32, tr(T_BACK), BUTTON_RED);
+    }
+    if ((hit || ui_key(SDLK_ESCAPE)) && !busy()) {
         status[0] = 0;
         page = PAGE_MAIN;
     }
@@ -608,7 +748,7 @@ static void page_settings(void)
 static void page_patches(void)
 {
     sub_page(T_PATCHES, tr(T_PATCHES_TEXT));
-    float x = SUB_X + 50, w = SUB_W - 100, y = sub_y;
+    float x = pics.ok ? 100 : SUB_X + 50, w = pics.ok ? UI_W - 200 : SUB_W - 100, y = sub_y;
     ui_gold(FONT_PAGE, x, y, tr(T_GROUP_COMFORT));
     y += ui_line_height(FONT_PAGE) + 10;
     static const struct {
@@ -694,6 +834,8 @@ int launcher_run(int argc, char **argv)
     dialog.lock = SDL_CreateMutex();
     if (!ui_open("ReSettlered IV"))
         fatal("cannot open the launcher window: %s", SDL_GetError());
+    if (!first_start)
+        load_pictures();
     rt_log("launcher: data folder %s, %s", data_dir, first_start ? "no game folder yet" : game_path);
     if (opt.script)
         load_script(opt.script);
@@ -737,6 +879,7 @@ int launcher_run(int argc, char **argv)
         SDL_KillProcess(child.proc, false);
     if (work.thread)
         SDL_WaitThread(work.thread, NULL);
+    free_pictures();
     ui_close();
     return 0;
 }

@@ -126,6 +126,20 @@ Nothing derived from the game is distributed, as with the repository.
      README): ReSettlered II's R with IV in place of II (owner,
      2026-12-06). The windows of the launcher and the game have it as
      their icon, the Windows program as its icon in Explorer.
+   - With the game folder known, the pages are the game's own menus
+     (owner, 2026-12-06: as ReSettlered II rebuilds its game's menus
+     from the copy): the window reads `Gfx/0.gfx` and its index and
+     palette files from `gfx.lib` of the player's copy each time it opens
+     (`runtime/s4pics.c`, formats in docs/game-notes.md, Menu pictures)
+     and puts the pictures together as the game does. The main page is
+     the game's main menu: rock frame, panel with the figures, the game's
+     logo, gems, leaves, vine and mushrooms, with Play, Settings,
+     Patches and Tools on the game's button pictures where its first four
+     buttons are and Quit where its Exit is, and the version line where
+     it writes its copyright. Settings, Patches and Tools are the game's
+     empty panel with the title on its plate, the same size as the main
+     page, with the game's wooden bars as buttons. When the pictures
+     cannot be read, the pages keep the drawn look described above.
 3. **Packages and CI**: Windows installer and zip first.
 5. **The optimising compiler in the background** (roadmap 5).
 6. **Updates** from the GitHub releases, as in ReSettlered II.

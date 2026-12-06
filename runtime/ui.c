@@ -814,6 +814,55 @@ float ui_paragraph_height(UiFont f, float w, const char *s)
 
 /* ---- widgets ---- */
 
+static void focus_ring(SDL_FRect r);
+
+SDL_Texture *ui_texture(const uint32_t *argb, int w, int h)
+{
+    SDL_Texture *t = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, w, h);
+    if (t) {
+        SDL_UpdateTexture(t, NULL, argb, w * 4);
+        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
+    }
+    return t;
+}
+
+void ui_image(SDL_Texture *t, float x, float y, float w, float h)
+{
+    if (!t)
+        return;
+    flush();
+    SDL_FRect r = rect(x, y, w, h);
+    SDL_RenderTexture(renderer, t, NULL, &r);
+}
+
+bool ui_picture_button(float x, float y, float w, float h, SDL_Texture *up, SDL_Texture *down, const char *label)
+{
+#define IN(px, py) ((px) >= x && (px) < x + w && (py) >= y && (py) < y + h)
+    bool dead = blocked || disabled;
+    int id = dead ? -1 : nbuttons++;
+    bool hover = !dead && IN(mouse_x, mouse_y);
+    bool pressed = hover && held && IN(down_x, down_y);
+    bool hit = !dead && ((released && IN(down_x, down_y) && IN(up_x, up_y)) || activated == id);
+#undef IN
+    if (hover)
+        over_button = true;
+    float push = pressed ? -1 : 0;
+    ui_image(pressed && down ? down : up, x + push, y + push, w, h);
+    SDL_FRect r = rect(x + push, y + push, w, h);
+    if (hover && !pressed)
+        fill(inset(r, gpx()), (UiColor){0xff, 0xf0, 0xb0, 0x26});
+    if (disabled)
+        fill(r, (UiColor){0x30, 0x30, 0x30, 0x90});
+    Font *ft = &fonts[FONT_BUTTON];
+    float tw = run(ft, 0, 0, UI_TEXT, UI_TEXT, 0, 1, label, false);
+    float tx = roundf(r.x + (r.w - tw) / 2), base = roundf(r.y + r.h / 2 + ft->size * scale * 0.36f);
+    shadowed(ft, tx, base, disabled ? UI_MUTED : UI_TEXT, disabled ? UI_MUTED : UI_TEXT, 0, 1, label);
+    if (show_focus && focus == id)
+        focus_ring(r);
+    return hit;
+}
+
 void ui_logo(float x, float y, float size)
 {
     if (!logo)

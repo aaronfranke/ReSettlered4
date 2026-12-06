@@ -82,6 +82,14 @@ float ui_title_width(const char *s);
 float ui_paragraph(UiFont f, float x, float y, float w, UiColor c, const char *s);
 float ui_paragraph_height(UiFont f, float w, const char *s);
 
+/* A picture of the game (ARGB with alpha) as a texture, and drawing one */
+SDL_Texture *ui_texture(const uint32_t *argb, int w, int h);
+void ui_image(SDL_Texture *t, float x, float y, float w, float h);
+/* A button that is one of the game's own pictures: up, or down while
+ * pressed, which the game draws a pixel up and to the left; the label in
+ * the game's white letters with their shadow. */
+bool ui_picture_button(float x, float y, float w, float h, SDL_Texture *up, SDL_Texture *down, const char *label);
+
 /* the logo (assets/icon-256.png, built in), size design pixels square */
 void ui_logo(float x, float y, float size);
 

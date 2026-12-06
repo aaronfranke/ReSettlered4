@@ -6,6 +6,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /* launcher_de.c, launcher_en.c: the window's texts, UTF-8, in the language
  * of the system (German or English) or the one chosen in the window */
@@ -59,6 +60,18 @@ typedef enum {
 
 extern const char *const launcher_de[T_COUNT], *const launcher_en[T_COUNT];
 const char *tr(Text t);
+
+/* s4pics.c: the menu pictures of the player's copy (docs/game-notes.md,
+ * Menu pictures), as ARGB with alpha 0 where the game draws other pictures */
+typedef struct {
+    int w, h;
+    uint32_t *argb;
+} Picture;
+bool pictures_open(const char *game_dir);
+void pictures_close(void);
+bool picture_load(int index, Picture *p);
+void picture_free(Picture *p);
+void picture_draw(Picture *p, const Picture *q, int x, int y);
 
 /* The window: returns the program's exit code once the player quits. */
 int launcher_run(int argc, char **argv);

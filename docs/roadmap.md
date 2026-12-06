@@ -103,7 +103,8 @@ milestone 10.
 ## 6. Sound, music and video
 
 1. Cooperative guest threads (owner's decision): own CPU state and guest
-   stack per thread, switched where Windows would block or wait.
+   stack per thread, switched where Windows would block or wait. Built
+   (`runtime/thread.c`); first real use comes with DirectSound.
 2. DirectSound and `waveOut` on SDL audio, so Miles plays sound effects.
 3. Music: `mp3dec.asi` (48% covered) through Miles.
 4. Bink videos (`VideoEngine.dll`, `binkw32.dll`): logo, intro, campaign

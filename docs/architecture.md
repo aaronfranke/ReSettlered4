@@ -332,10 +332,22 @@ the original function.
 
 ### Threads
 
-None yet. Miles (`mss32.dll`), Bink and the Game Channel client create
-threads (see `game-notes.md`). The owner's decision: cooperative guest
-threads, each with its own CPU state and guest stack, run as coroutines
-on the one host thread and switched where Windows would block or wait
-(`Sleep`, `WaitForSingleObject`, the message queue, timers). Until then
-DirectSound reports no device, and Miles and the game run without
-sound.
+Cooperative guest threads (`thread.c`, the owner's decision): each guest
+thread runs on a host coroutine of the one host thread (`host.h`:
+Windows fibers, `ucontext` elsewhere), with its own CPU state, shadow
+stack (`rt_shadow` is a pointer the switch swaps), guest stack and TEB
+(SEH chain, TLS slots, last error; `current_teb()` follows the FS base).
+Only one runs at a time, so neither guest memory nor the runtime needs
+locks, and SDL stays on its thread.
+
+A thread gives way in `thread_wait()`: `Sleep`, waits for events,
+mutexes and threads (`WaitForSingleObject`, `WaitForMultipleObjects`), a
+critical section another thread holds (its state lives in the guest's
+`RTL_CRITICAL_SECTION`), and every `PeekMessageA`. With more than one
+runnable thread a host timer sets `rt_yield_pending` every 4 ms, and
+`YIELD_CHECK` at the generated code's loop back-edges switches there;
+that is safe because the guest's registers live in `cpu`. Switching
+stores the running thread's state and loads the next one's. Alone, the
+main thread pays nothing (measured: same frame rate as before). Until
+DirectSound is real, no thread is started (Miles starts its mixer only
+with a sound device).

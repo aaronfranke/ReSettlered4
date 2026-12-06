@@ -163,7 +163,8 @@ void rt_yield(void);
  * rt_ret_mismatch() either runs the code at that address as a
  * continuation or tells the caller to return so an outer frame can take
  * over. */
-extern RT_DATA uint32_t rt_shadow[];
+/* the running guest thread's shadow stack (thread.c swaps it) */
+extern RT_DATA uint32_t *rt_shadow;
 extern RT_DATA uint32_t rt_shadow_top;
 #define SHADOW_MAX (1u << 20)
 int rt_ret_mismatch(uint32_t expected, uint32_t site);

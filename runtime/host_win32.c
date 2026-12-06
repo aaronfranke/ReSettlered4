@@ -60,6 +60,46 @@ bool host_thread(void *(*fn)(void *), uint64_t stack_size)
     return true;
 }
 
+/* Coroutines are Windows fibers. FIBER_FLAG_FLOAT_SWITCH keeps the x87
+ * and SSE state per fiber, which the C code of each guest thread uses. */
+struct HostCoro {
+    void *fiber;
+    void (*fn)(void *);
+    void *arg;
+};
+
+HostCoro *host_coro_main(void)
+{
+    static HostCoro main_coro;
+    main_coro.fiber = ConvertThreadToFiberEx(NULL, FIBER_FLAG_FLOAT_SWITCH);
+    return main_coro.fiber ? &main_coro : NULL;
+}
+
+static VOID CALLBACK coro_entry(LPVOID p)
+{
+    HostCoro *c = p;
+    c->fn(c->arg);
+    ExitProcess(3);             /* fn must not return: the fiber has no caller */
+}
+
+HostCoro *host_coro_new(void (*fn)(void *), void *arg, uint64_t stack_size)
+{
+    HostCoro *c = HeapAlloc(GetProcessHeap(), 0, sizeof *c);
+    if (!c)
+        return NULL;
+    c->fn = fn;
+    c->arg = arg;
+    /* the stack is reserved, 64 KiB committed: pages come as it grows */
+    c->fiber = CreateFiberEx(64 * 1024, (SIZE_T)stack_size, FIBER_FLAG_FLOAT_SWITCH, coro_entry, c);
+    if (!c->fiber) {
+        HeapFree(GetProcessHeap(), 0, c);
+        return NULL;
+    }
+    return c;
+}
+
+void host_coro_switch(HostCoro *to) { SwitchToFiber(to->fiber); }
+
 static void (*fault_report)(uint64_t, int);
 
 static int fault_signal(DWORD code)

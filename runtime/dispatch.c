@@ -7,7 +7,8 @@
 #include "rt.h"
 
 CPU cpu;
-uint32_t rt_shadow[SHADOW_MAX];
+static uint32_t main_shadow[SHADOW_MAX];
+uint32_t *rt_shadow = main_shadow;
 uint32_t rt_shadow_top;
 volatile int rt_yield_pending;
 
@@ -187,11 +188,6 @@ uint32_t rt_special(uint32_t site, const char *what, uint32_t arg)
         return 0;
     }
     fatal("instruction %s at 0x%08x is not supported", what, site);
-}
-
-void rt_yield(void)
-{
-    rt_yield_pending = 0;
 }
 
 void print_backtrace(void)

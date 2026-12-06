@@ -22,9 +22,9 @@
 
 #define STD_HANDLE_BASE 0x10u   /* stdin, stdout, stderr: 0x10, 0x14, 0x18 */
 
-uint32_t current_teb(void) { return TEB_ADDR; }
-uint32_t win_last_error(void) { return RD(TEB_ADDR + 0x34); }
-void win_set_last_error(uint32_t e) { WD(TEB_ADDR + 0x34, e); }
+uint32_t current_teb(void) { return cpu.sbase[SEG_FS]; }
+uint32_t win_last_error(void) { return RD(current_teb() + 0x34); }
+void win_set_last_error(uint32_t e) { WD(current_teb() + 0x34, e); }
 
 static uint32_t env_a, env_w, cmdline_a, cmdline_w;
 static uint32_t exception_filter;
@@ -198,7 +198,7 @@ static void k_SetHandleCount(void) { RET_STD(1, ARG(0)); }
 static void k_GetCurrentProcess(void) { RET_STD(0, 0xffffffffu); }
 static void k_GetCurrentThread(void) { RET_STD(0, 0xfffffffeu); }
 static void k_GetCurrentProcessId(void) { RET_STD(0, 1); }
-static void k_GetCurrentThreadId(void) { RET_STD(0, 1); }
+static void k_GetCurrentThreadId(void) { RET_STD(0, thread_current_id()); }
 
 /* The priority is remembered and has no effect: the game raises it around
  * its CPU clock measurement and restores it afterwards. */
@@ -501,7 +501,7 @@ static void k_TlsAlloc(void)
     for (uint32_t i = 0; i < 64; i++)
         if (!(tls_used >> i & 1)) {
             tls_used |= 1ull << i;
-            WD(TEB_ADDR + TLS_SLOTS + 4 * i, 0);
+            WD(current_teb() + TLS_SLOTS + 4 * i, 0);
             RET_STD(0, i);
             return;
         }
@@ -525,14 +525,14 @@ static void k_TlsGetValue(void)
         return;
     }
     win_set_last_error(0);
-    RET_STD(1, RD(TEB_ADDR + TLS_SLOTS + 4 * i));
+    RET_STD(1, RD(current_teb() + TLS_SLOTS + 4 * i));
 }
 
 static void k_TlsSetValue(void)
 {
     uint32_t i = ARG(0);
     if (i < 64)
-        WD(TEB_ADDR + TLS_SLOTS + 4 * i, ARG(1));
+        WD(current_teb() + TLS_SLOTS + 4 * i, ARG(1));
     RET_STD(2, i < 64);
 }
 
@@ -542,13 +542,16 @@ static void k_TlsSetValue(void)
  * single-instance check. */
 #define HANDLE_BASE 0x100u
 #define MAX_HANDLES 1024
-enum { H_FREE, H_MUTEX, H_FILE, H_FIND, H_PROCESS, H_THREAD, H_SNAPSHOT, H_MAPPING };
+enum { H_FREE, H_MUTEX, H_FILE, H_FIND, H_PROCESS, H_THREAD, H_SNAPSHOT, H_MAPPING, H_EVENT };
 typedef struct {
     int type;
     char *name;
     FILE *f;                    /* H_FILE, H_MAPPING (its own stream) */
     char *host;                 /* H_FILE: host path */
     uint32_t size;              /* H_MAPPING */
+    int thread;                 /* H_THREAD: index in thread.c */
+    bool manual, signaled;      /* H_EVENT */
+    uint32_t owner, count;      /* H_MUTEX: owning thread id and recursion */
     char **found;               /* H_FIND: matching names, host spelling */
     size_t nfound, next;
     char *dir;                  /* H_FIND: guest directory of the pattern */
@@ -603,7 +606,12 @@ static void k_CreateMutexA(void)
     uint32_t name = ARG(2);
     const char *n = name ? gstr(name) : NULL;
     win_set_last_error(named_object(H_MUTEX, n) ? 183 : 0);   /* ERROR_ALREADY_EXISTS */
-    RET_STD(3, handle_new(H_MUTEX, n));
+    uint32_t h = handle_new(H_MUTEX, n);
+    if (ARG(1)) {
+        handle_get(h)->owner = thread_current_id();
+        handle_get(h)->count = 1;
+    }
+    RET_STD(3, h);
 }
 
 static void k_OpenMutexA(void)
@@ -617,7 +625,196 @@ static void k_OpenMutexA(void)
     RET_STD(3, handle_new(H_MUTEX, n));
 }
 
-static void k_ReleaseMutex(void) { RET_STD(1, handle_get(ARG(0)) != NULL); }
+static void k_ReleaseMutex(void)
+{
+    KObject *o = handle_get(ARG(0));
+    if (!o || o->type != H_MUTEX || o->owner != thread_current_id()) {
+        win_set_last_error(288);    /* ERROR_NOT_OWNER */
+        RET_STD(1, 0);
+        return;
+    }
+    if (!--o->count)
+        o->owner = 0;
+    RET_STD(1, 1);
+}
+
+/* ---- threads, events and waits (thread.c runs the threads) ---- */
+
+/* the thread a handle names: the pseudo handle -2 is the running one */
+static int thread_of(uint32_t h, const char *fn)
+{
+    if (h == 0xfffffffeu)
+        return thread_by_id(thread_current_id());
+    KObject *o = handle_get(h);
+    if (!o || o->type != H_THREAD)
+        fatal("%s of 0x%08x, not a thread, called from 0x%08x", fn, h, RD(ESP));
+    return o->thread;
+}
+
+/* CreateThread(security, stack size, start, param, flags, id *) */
+static void k_CreateThread(void)
+{
+    uint32_t flags = ARG(4), idp = ARG(5), id;
+    if (flags & ~(uint32_t)(0x4 | 0x10000))     /* CREATE_SUSPENDED, STACK_SIZE_PARAM_IS_A_RESERVATION */
+        fatal("CreateThread with flags 0x%x, called from 0x%08x", flags, RD(ESP));
+    int i = thread_create(ARG(2), ARG(3), ARG(1), flags & 0x4, &id);
+    uint32_t h = handle_new(H_THREAD, NULL);
+    handle_get(h)->thread = i;
+    if (idp)
+        WD(idp, id);
+    RET_STD(6, h);
+}
+
+static void k_ExitThread(void) { thread_exit(ARG(0)); }
+
+static void k_GetExitCodeThread(void)
+{
+    uint32_t code;
+    bool done = thread_done(thread_of(ARG(0), "GetExitCodeThread"), &code);
+    WD(ARG(1), done ? code : 259);  /* STILL_ACTIVE */
+    RET_STD(2, 1);
+}
+
+static void k_ResumeThread(void) { RET_STD(1, (uint32_t)thread_suspend(thread_of(ARG(0), "ResumeThread"), -1)); }
+static void k_SuspendThread(void) { RET_STD(1, (uint32_t)thread_suspend(thread_of(ARG(0), "SuspendThread"), 1)); }
+
+/* CreateEventA(security, manual reset, initially signaled, name) */
+static void k_CreateEventA(void)
+{
+    if (ARG(3))
+        fatal("CreateEventA with a name (\"%s\"), called from 0x%08x", gstr(ARG(3)), RD(ESP));
+    uint32_t h = handle_new(H_EVENT, NULL);
+    handle_get(h)->manual = ARG(1) != 0;
+    handle_get(h)->signaled = ARG(2) != 0;
+    RET_STD(4, h);
+}
+
+static KObject *event_of(uint32_t h, const char *fn)
+{
+    KObject *o = handle_get(h);
+    if (!o || o->type != H_EVENT)
+        fatal("%s of 0x%08x, not an event, called from 0x%08x", fn, h, RD(ESP));
+    return o;
+}
+
+static void k_SetEvent(void)
+{
+    event_of(ARG(0), "SetEvent")->signaled = true;
+    RET_STD(1, 1);
+}
+
+static void k_ResetEvent(void)
+{
+    event_of(ARG(0), "ResetEvent")->signaled = false;
+    RET_STD(1, 1);
+}
+
+/* whether a wait on the object would succeed now */
+static bool object_ready(uint32_t h)
+{
+    KObject *o = handle_get(h);
+    if (!o && h != 0xfffffffeu)
+        fatal("wait on unknown handle 0x%x", h);
+    switch (o ? o->type : H_THREAD) {
+    case H_EVENT: return o->signaled;
+    case H_MUTEX: return !o->owner || o->owner == thread_current_id();
+    case H_THREAD: return thread_done(o ? o->thread : thread_by_id(thread_current_id()), NULL);
+    default: fatal("wait on handle 0x%x of type %d", h, o->type);
+    }
+}
+
+/* what a successful wait does to the object */
+static void object_take(uint32_t h)
+{
+    KObject *o = handle_get(h);
+    if (!o)
+        return;
+    if (o->type == H_EVENT && !o->manual)
+        o->signaled = false;
+    else if (o->type == H_MUTEX) {
+        o->owner = thread_current_id();
+        o->count++;
+    }
+}
+
+typedef struct {
+    uint32_t handles, n;
+    bool all;
+} WaitSet;
+
+static bool wait_ready(void *ctx)
+{
+    WaitSet *w = ctx;
+    uint32_t ready = 0;
+    for (uint32_t i = 0; i < w->n; i++)
+        ready += object_ready(RD(w->handles + 4 * i));
+    return w->all ? ready == w->n : ready > 0;
+}
+
+static uint64_t wait_deadline(uint32_t ms) { return ms == 0xffffffffu ? 0 : host_time_us() + (uint64_t)ms * 1000 + (ms == 0); }
+
+/* WAIT_OBJECT_0 + index, or WAIT_TIMEOUT (0x102) */
+static uint32_t wait_objects(uint32_t handles, uint32_t n, bool all, uint32_t ms)
+{
+    WaitSet w = {handles, n, all};
+    if (!wait_ready(&w) && (ms == 0 || !thread_wait(wait_deadline(ms), wait_ready, &w)))
+        return 0x102;
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t h = RD(handles + 4 * i);
+        if (object_ready(h)) {
+            object_take(h);
+            if (!all)
+                return i;
+        }
+    }
+    return 0;
+}
+
+static void k_WaitForSingleObject(void)
+{
+    /* the handle is the argument on the guest stack: a one-element array */
+    RET_STD(2, wait_objects(ESP + 4, 1, false, ARG(1)));
+}
+
+/* WaitForMultipleObjects(count, handles, wait all, ms) */
+static void k_WaitForMultipleObjects(void)
+{
+    RET_STD(4, wait_objects(ARG(1), ARG(0), ARG(2) != 0, ARG(3)));
+}
+
+/* Critical sections keep their state in the guest's RTL_CRITICAL_SECTION:
+ * LockCount at +4, RecursionCount at +8, OwningThread at +12. Only a
+ * thread that gave way inside one can make another wait here. */
+static bool cs_free(void *ctx) { return RD((uint32_t)(uintptr_t)ctx + 12) == 0; }
+
+static void k_EnterCriticalSection(void)
+{
+    uint32_t cs = ARG(0), me = thread_current_id();
+    if (RD(cs + 12) != me) {
+        if (RD(cs + 12))
+            thread_wait(0, cs_free, (void *)(uintptr_t)cs);
+        WD(cs + 12, me);
+        WD(cs + 8, 0);
+    }
+    WD(cs + 8, RD(cs + 8) + 1);
+    WD(cs + 4, RD(cs + 8) - 1);
+    RET_STD(1, 0);
+}
+
+static void k_LeaveCriticalSection(void)
+{
+    uint32_t cs = ARG(0);
+    if (RD(cs + 12) != thread_current_id() || !RD(cs + 8))
+        fatal("LeaveCriticalSection of 0x%08x not held by this thread, called from 0x%08x", cs, RD(ESP));
+    WD(cs + 8, RD(cs + 8) - 1);
+    if (!RD(cs + 8)) {
+        WD(cs + 12, 0);
+        WD(cs + 4, 0xffffffffu);
+    } else {
+        WD(cs + 4, RD(cs + 8) - 1);
+    }
+    RET_STD(1, 0);
+}
 
 static void k_CloseHandle(void)
 {
@@ -641,8 +838,10 @@ static void k_DuplicateHandle(void)
     uint32_t h;
     if (src == 0xffffffffu)
         h = handle_new(H_PROCESS, NULL);
-    else if (src == 0xfffffffeu)
+    else if (src == 0xfffffffeu) {
         h = handle_new(H_THREAD, NULL);
+        handle_get(h)->thread = thread_by_id(thread_current_id());
+    }
     else if (handle_get(src) && handle_get(src)->type == H_MUTEX)
         h = handle_new(H_MUTEX, handle_get(src)->name);
     else
@@ -692,14 +891,6 @@ static void k_Module32First(void)
 }
 
 static void k_Module32Next(void) { module_entry(); }
-
-static void k_WaitForSingleObject(void)
-{
-    KObject *o = handle_get(ARG(0));
-    if (!o)
-        fatal("WaitForSingleObject on unknown handle 0x%x from 0x%08x", ARG(0), RD(ESP));
-    RET_STD(2, 0);              /* WAIT_OBJECT_0: one thread owns everything */
-}
 
 static void k_InitializeCriticalSection(void)
 {
@@ -1120,9 +1311,14 @@ static void k_QueryPerformanceCounter(void)
     RET_STD(1, 1);
 }
 
+/* Sleep(ms): the other guest threads run meanwhile; Sleep(0) gives way */
 static void k_Sleep(void)
 {
-    host_sleep_us((uint64_t)ARG(0) * 1000);
+    uint32_t ms = ARG(0);
+    if (ms == 0)
+        thread_yield();
+    else
+        thread_wait(ms == 0xffffffffu ? 0 : host_time_us() + (uint64_t)ms * 1000, NULL, NULL);
     RET_STD(1, 0);
 }
 
@@ -1523,8 +1719,17 @@ const NativeExport kernel32_exports[] = {
     {"kernel32", "Module32Next", k_Module32Next},
     {"kernel32", "InitializeCriticalSection", k_InitializeCriticalSection},
     {"kernel32", "DeleteCriticalSection", k_CriticalSectionNop},
-    {"kernel32", "EnterCriticalSection", k_CriticalSectionNop},
-    {"kernel32", "LeaveCriticalSection", k_CriticalSectionNop},
+    {"kernel32", "EnterCriticalSection", k_EnterCriticalSection},
+    {"kernel32", "LeaveCriticalSection", k_LeaveCriticalSection},
+    {"kernel32", "CreateThread", k_CreateThread},
+    {"kernel32", "ExitThread", k_ExitThread},
+    {"kernel32", "GetExitCodeThread", k_GetExitCodeThread},
+    {"kernel32", "ResumeThread", k_ResumeThread},
+    {"kernel32", "SuspendThread", k_SuspendThread},
+    {"kernel32", "CreateEventA", k_CreateEventA},
+    {"kernel32", "SetEvent", k_SetEvent},
+    {"kernel32", "ResetEvent", k_ResetEvent},
+    {"kernel32", "WaitForMultipleObjects", k_WaitForMultipleObjects},
     {"kernel32", "InterlockedIncrement", k_InterlockedIncrement},
     {"kernel32", "InterlockedDecrement", k_InterlockedDecrement},
     {"kernel32", "InterlockedExchange", k_InterlockedExchange},

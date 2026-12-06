@@ -902,6 +902,9 @@ static void put_msg(uint32_t p, const Msg *m)
 static void u_PeekMessageA(void)
 {
     Msg m;
+    /* the game polls the queue every frame: the moment for the other guest
+     * threads (Miles' mixer) to run */
+    thread_yield();
     bool got = take(&m, ARG(1), ARG(2), ARG(3), ARG(4) & 1);    /* PM_REMOVE */
     if (got)
         put_msg(ARG(0), &m);
@@ -913,11 +916,14 @@ static void u_GetMessageA(void)
 {
     Msg m;
     while (!take(&m, ARG(1), ARG(2), ARG(3), true)) {
+        /* the other guest threads run while this one waits; host input
+         * comes through take() */
         int t = next_timer();
-        if (t < 0)
+        if (t < 0 && opt.headless)
             fatal("GetMessageA waits for input, but this run has no window to give any "
                   "(called from 0x%08x)", RD(ESP));
-        host_sleep_until_us(timers[t].due_us);
+        uint64_t soon = host_time_us() + 10000;
+        thread_wait(t >= 0 && timers[t].due_us < soon ? timers[t].due_us : soon, NULL, NULL);
     }
     put_msg(ARG(0), &m);
     RET_STD(4, m.msg != WM_QUIT);

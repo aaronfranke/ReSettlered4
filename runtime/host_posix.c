@@ -2,7 +2,9 @@
 #define _GNU_SOURCE
 #include <pthread.h>
 #include <signal.h>
+#include <stdlib.h>
 #include <string.h>
+#include <ucontext.h>
 #include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
@@ -48,6 +50,54 @@ bool host_thread(void *(*fn)(void *), uint64_t stack_size)
     pthread_attr_setstacksize(&attr, stack_size);
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
     return pthread_create(&th, &attr, fn, NULL) == 0;
+}
+
+/* Coroutines are ucontext contexts with mmap'd stacks (deprecated on
+ * macOS, but still working there). */
+struct HostCoro {
+    ucontext_t ctx;
+    void (*fn)(void *);
+    void *arg;
+};
+
+static HostCoro *coro_current;
+
+HostCoro *host_coro_main(void)
+{
+    static HostCoro main_coro;
+    coro_current = &main_coro;
+    return &main_coro;
+}
+
+static void coro_entry(void)
+{
+    coro_current->fn(coro_current->arg);
+    _exit(3);                   /* fn must not return */
+}
+
+HostCoro *host_coro_new(void (*fn)(void *), void *arg, uint64_t stack_size)
+{
+    HostCoro *c = calloc(1, sizeof *c);
+    void *stack = mmap(NULL, stack_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
+    if (!c || stack == MAP_FAILED) {
+        free(c);
+        return NULL;
+    }
+    c->fn = fn;
+    c->arg = arg;
+    getcontext(&c->ctx);
+    c->ctx.uc_stack.ss_sp = stack;
+    c->ctx.uc_stack.ss_size = stack_size;
+    c->ctx.uc_link = NULL;
+    makecontext(&c->ctx, coro_entry, 0);
+    return c;
+}
+
+void host_coro_switch(HostCoro *to)
+{
+    HostCoro *from = coro_current;
+    coro_current = to;
+    swapcontext(&from->ctx, &to->ctx);
 }
 
 static void (*fault_report)(uint64_t, int);

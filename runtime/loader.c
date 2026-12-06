@@ -248,18 +248,25 @@ static void bind_imports(const LoadedModule *m)
 
 /* The thread information block fs points at, and the process block it
  * links to: what the CRT start-up and SEH use. */
+/* the thread information block of a guest thread, committed memory */
+void teb_init(uint32_t teb, uint32_t stack_lo, uint32_t stack_hi, uint32_t thread_id)
+{
+    WD(teb + 0x00, 0xffffffffu);                /* end of the SEH chain */
+    WD(teb + 0x04, stack_hi);
+    WD(teb + 0x08, stack_lo);
+    WD(teb + 0x18, teb);
+    WD(teb + 0x20, 1);                          /* process id */
+    WD(teb + 0x24, thread_id);
+    WD(teb + 0x30, PEB_ADDR);
+}
+
 static void make_teb(void)
 {
     mem_commit(TEB_ADDR, 0x2000);
-    WD(TEB_ADDR + 0x00, 0xffffffffu);           /* end of the SEH chain */
-    WD(TEB_ADDR + 0x04, STACK_TOP);
-    WD(TEB_ADDR + 0x08, STACK_TOP - STACK_SIZE);
-    WD(TEB_ADDR + 0x18, TEB_ADDR);
-    WD(TEB_ADDR + 0x20, 1);                     /* process id */
-    WD(TEB_ADDR + 0x24, 1);                     /* thread id */
-    WD(TEB_ADDR + 0x30, PEB_ADDR);
+    teb_init(TEB_ADDR, STACK_TOP - STACK_SIZE, STACK_TOP, 1);
     WD(PEB_ADDR + 0x08, gen_modules[0].base);   /* ImageBaseAddress */
     cpu.sbase[SEG_FS] = TEB_ADDR;
+    threads_init(TEB_ADDR);
 }
 
 void load_modules(void)

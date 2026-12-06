@@ -98,6 +98,21 @@ uint32_t resolve_import(const char *dll, const char *name, uint16_t ordinal);
  * language is taken. */
 uint32_t module_resource(uint32_t hmodule, uint32_t type, uint32_t name, uint32_t *size);
 void run_dll_mains(void);
+void teb_init(uint32_t teb, uint32_t stack_lo, uint32_t stack_hi, uint32_t thread_id);
+
+/* thread.c: cooperative guest threads */
+void threads_init(uint32_t main_teb);
+uint32_t thread_current_id(void);
+/* Block the running thread until ready(ctx) holds or the host_time_us()
+ * deadline passes (0: none), letting the other threads run; with neither,
+ * only give way once. True if ready held (or there was no condition). */
+bool thread_wait(uint64_t deadline_us, bool (*ready)(void *ctx), void *ctx);
+void thread_yield(void);
+int thread_create(uint32_t start, uint32_t param, uint32_t stack_size, bool suspended, uint32_t *id_out);
+_Noreturn void thread_exit(uint32_t code);
+int thread_by_id(uint32_t id);
+bool thread_done(int index, uint32_t *exit_code);
+int thread_suspend(int index, int delta);
 /* settings.c, mod.c */
 void settings_load(void);
 void settings_override(const char *key_value);

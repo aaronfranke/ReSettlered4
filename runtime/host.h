@@ -21,4 +21,14 @@ void host_sleep_us(uint64_t us);
 /* Sleep until an absolute host_time_us() deadline. */
 void host_sleep_until_us(uint64_t deadline);
 
+/* Coroutines on the calling host thread, one per guest thread (thread.c):
+ * each has its own host stack, and switching saves the host registers.
+ * host_coro_main() turns the running thread into the first one;
+ * host_coro_new() starts fn(arg) on a stack of stack_size bytes at the
+ * first switch to it. fn must never return. */
+typedef struct HostCoro HostCoro;
+HostCoro *host_coro_main(void);
+HostCoro *host_coro_new(void (*fn)(void *), void *arg, uint64_t stack_size);
+void host_coro_switch(HostCoro *to);
+
 #endif

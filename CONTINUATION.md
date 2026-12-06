@@ -223,9 +223,12 @@ for the compiler decision, then threads and sound.
    `module_tcc.c` skipped the GfxEngine files and `tcc_add_symbol`-ed
    their 435 functions from gcc objects linked into the program; calls
    between modules go through the function table, so that is enough.
-6. **Cooperative guest threads**, DirectSound and `waveOut` on SDL
-   audio, Miles sound effects, music (`mp3dec.asi` 48% covered), Bink
-   videos.
+6. **Sound.** Cooperative guest threads are built (`runtime/thread.c`,
+   fibers or ucontext, `docs/architecture.md`, Threads), not yet tried
+   with a second thread. Next: DirectSound on SDL audio (primary and
+   secondary buffers, `Lock`/`Unlock`, `GetCurrentPosition` from what SDL
+   consumed), so Miles starts its mixer thread; then sound effects, music
+   (`mp3dec.asi` 48% covered), Bink videos.
 
 After sound, by the owner's decision: the hardware renderer (roadmap 7,
 the game's Direct3D 7 path on the graphics card, for 120 to 144 Hz), then

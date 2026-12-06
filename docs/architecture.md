@@ -26,32 +26,32 @@ the generated code holds final absolute addresses; the runtime applies the
 same relocation when it maps the player's file (`common/pe.c` is shared by
 both, so the two cannot disagree).
 
-| Module | Base | Size | Coverage |
-|---|---|---|---|
-| `S4_Main.exe` | 0x00400000 | 0x636000 (no relocations, cannot move) | 90.3% |
-| `BB_Support.dll` | 0x18000000 | 0x9000 | 98.7% |
-| `EventEngine.dll` | 0x18400000 | 0x6000 | 97.4% |
-| `GuiEngine2.dll` | 0x18800000 | 0x13000 | 90.8% |
-| `GfxEngine.dll` | 0x18c00000 | 0xc6000 | 96.1% |
-| `SoundEngine.dll` | 0x19000000 | 0x9000 | 97.3% |
-| `VideoEngine.dll` | 0x19400000 | 0x5000 | 91.0% |
-| `EconomyAI.dll` | 0x19800000 | 0x1c000 | 83.5% |
-| `MapAccess.dll` | 0x19c00000 | 0xc000 | 51.4% |
-| `S4_BBGCClient.dll` | 0x1a400000 | 0x16000 | 79.1% |
-| `MapGenerator.dll` | 0x1a800000 | 0x12000 | 97.2% |
-| `RTComp.dll` | 0x10000000 | 0x1e000 | 84.9% |
-| `Utility.dll` | 0x10020000 (relocated) | 0x19000 | 96.6% |
-| `SaveGameAccess.dll` | 0x1ac00000 | 0xb000 | 49.2% |
-| `mss32.dll` | 0x21100000 | 0x5e000 | 94.7% |
-| `mssv29.asi` | 0x26400000 | 0x2c000 | 93.4% |
-| `mssv12.asi` | 0x26600000 | 0x27000 | 93.1% |
-| `mp3dec.asi` | 0x26f00000 | 0x2a000 | 93.9% |
-| `binkw32.dll` | 0x30000000 | 0x6c000 | 96.6% |
-| `MSVCRT.DLL` | 0x78000000 | 0x44000 | 99.2% |
-| `MSVCIRT.DLL` | 0x780a0000 | 0x12000 | 100% |
-| `MSVCP60.DLL` | 0x780c0000 | 0x61000 | 100% |
+| Module | Base | Size |
+|---|---|---|
+| `S4_Main.exe` | 0x00400000 | 0x636000 (no relocations, cannot move) |
+| `BB_Support.dll` | 0x18000000 | 0x9000 |
+| `EventEngine.dll` | 0x18400000 | 0x6000 |
+| `GuiEngine2.dll` | 0x18800000 | 0x13000 |
+| `GfxEngine.dll` | 0x18c00000 | 0xc6000 |
+| `SoundEngine.dll` | 0x19000000 | 0x9000 |
+| `VideoEngine.dll` | 0x19400000 | 0x5000 |
+| `EconomyAI.dll` | 0x19800000 | 0x1c000 |
+| `MapAccess.dll` | 0x19c00000 | 0xc000 |
+| `S4_BBGCClient.dll` | 0x1a400000 | 0x16000 |
+| `MapGenerator.dll` | 0x1a800000 | 0x12000 |
+| `RTComp.dll` | 0x10000000 | 0x1e000 |
+| `Utility.dll` | 0x10020000 (relocated) | 0x19000 |
+| `SaveGameAccess.dll` | 0x1ac00000 | 0xb000 |
+| `mss32.dll` | 0x21100000 | 0x5e000 |
+| `mssv29.asi` | 0x26400000 | 0x2c000 |
+| `mssv12.asi` | 0x26600000 | 0x27000 |
+| `mp3dec.asi` | 0x26f00000 | 0x2a000 |
+| `binkw32.dll` | 0x30000000 | 0x6c000 |
+| `MSVCRT.DLL` | 0x78000000 | 0x44000 |
+| `MSVCIRT.DLL` | 0x780a0000 | 0x12000 |
+| `MSVCP60.DLL` | 0x780c0000 | 0x61000 |
 
-Coverage is the share of code bytes the analysis reached. All bases are
+How much of each module is translated: [coverage.md](coverage.md). All bases are
 the preferred ones except `Utility.dll`'s, which wants the same base as
 `RTComp.dll` and moves to the next free slot, as Windows would move it.
 
@@ -122,7 +122,7 @@ Output in `gen/`: `funcs.h`, `code_NNN.c` (150 functions per file),
 sha256, base, size, entry of each module), `analysis.log` (rejected
 candidates with the reason, and every gap of 16 bytes or more in the code
 that the analysis did not reach). The recompiler prints the coverage per
-module (table above).
+module (collected in `coverage.md`).
 
 ## The runtime (`runtime/`)
 

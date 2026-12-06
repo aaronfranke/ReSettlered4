@@ -100,7 +100,7 @@ renderer (milestone 7): with it the expensive pixel work moves to the
 graphics card, and TinyCC or a small hybrid may be enough. Built with
 milestone 10.
 
-## 6. Sound, music and video: done (real device untested)
+## 6. Sound, music and video: done
 
 1. Cooperative guest threads (owner's decision): own CPU state and guest
    stack per thread, switched where Windows would block or wait. Done
@@ -113,9 +113,9 @@ milestone 10.
    the intro; their sound matches ffmpeg's decode (correlation 0.9996).
    Campaign videos not tried yet.
 
-Not tested: sound on a real device (only SDL's dummy driver and the
-`--wav` copy), and whether the in-game volume options work (the game
-finds no Windows mixer, see `docs/game-notes.md`, Sound start).
+The owner heard it on a real device, and the volume sliders work
+although the game finds no Windows mixer (`docs/game-notes.md`, Sound
+start); they react late.
 
 ## 7. Hardware renderer
 
@@ -159,13 +159,17 @@ LAN games over the game's own Winsock code, if the owner wants them.
 
 ## Known gaps
 
-- 9.9% of `S4_Main.exe`'s code bytes are not reached by the analysis,
+- 9.7% of `S4_Main.exe`'s code bytes are not reached by the analysis,
   and about half of `MapAccess.dll`'s (coverage per module in
-  `docs/architecture.md`). Some is data in `.text`, some unreferenced
+  `docs/coverage.md`). Some is data in `.text`, some unreferenced
   functions; `gen/analysis.log` lists the gaps.
 - Code page 1252 is treated as Latin-1 (0x80 to 0x9f differ), except in
   GDI text.
 - Microphone input (multiplayer voice chat) reports no device.
+- The volume sliders in the options work but react late (owner,
+  2026-12-06). Not looked into; a guess is that Miles mixes far ahead
+  into its 0.78 s secondary buffer, which a frame rate change would not
+  fix.
 - Direct3D 7 has a device but draws nothing; any drawing call stops
   (the software-rendering patch keeps the game off it).
 - The menu shows English labels although the game is told German; not

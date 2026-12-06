@@ -18,8 +18,8 @@ screenshots at each step, headless with scripted clicks (`--click`):
 landscape, buildings, settlers and the side panel look right. The owner
 has played free games and campaign missions; saving and loading work.
 Sound was checked with `--wav`: video sound and menu music match
-ffmpeg's decodes of the same files. **Not tested:** sound on a real
-device (headless runs use SDL's dummy driver), keyboard input
+ffmpeg's decodes of the same files. The owner heard sound,
+music and videos on a real device. **Not tested:** keyboard input
 (implemented: virtual keys, `WM_CHAR`), a windowed run into the map, a
 full Linux build (recompiler and runtime objects compile there, the
 program has not been linked or run).
@@ -104,7 +104,7 @@ far:
    `grep -l "/\* 18c10369:" gen/*.c`, then read the lines around it
    (`grep "/\*"` gives the disassembly only). Strings and tables come
    from the PE file with `pefile` (`pe.get_memory_mapped_image()`, base
-   from the module table in `docs/architecture.md`).
+   from the module table in `docs/coverage.md`).
 3. Find out what the game expects, write it into `docs/game-notes.md`
    with addresses, then implement exactly that in `runtime/win32/`.
    Unknown flags or modes stop with `fatal()` instead of being guessed.
@@ -234,11 +234,11 @@ for the compiler decision, then threads and sound.
    `module_tcc.c` skipped the GfxEngine files and `tcc_add_symbol`-ed
    their 435 functions from gcc objects linked into the program; calls
    between modules go through the function table, so that is enough.
-6. **Sound: done** (not yet heard on a real device). DirectSound on SDL
+6. **Sound: done.** DirectSound on SDL
    audio, Miles' threads, music, Bink videos with sound. Frame rate
    unchanged (about 70 fps at 1280x1024 in a game). Left: campaign
-   videos not tried; the in-game volume options are untested (the game
-   finds no Windows mixer).
+   videos not tried. The owner heard it on a real device; the volume
+   sliders work but react late (roadmap, Known gaps).
 
 After sound, by the owner's decision: the hardware renderer (roadmap 7,
 the game's Direct3D 7 path on the graphics card, for 120 to 144 Hz), then
@@ -249,7 +249,7 @@ ReSettlered II's), releases with a launcher, maybe multiplayer.
 
 - Coverage below 90%: `MapAccess.dll` 51%, `SaveGameAccess.dll` 49%,
   `S4_BBGCClient.dll` 79%, `EconomyAI.dll` 84%
-  (full table in `docs/architecture.md`).
+  (full table in `docs/coverage.md`).
 - Direct3D draws nothing; any drawing method stops with its name.
 - Keyboard untested. No microphone (voice chat reports no device).
 - `Gfx\0.p24` (the 4444 palette) is missing in the GOG copy; the game

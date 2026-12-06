@@ -285,13 +285,39 @@ shows it, and mouse messages go to the visible window under the pointer.
 `EventEngine`'s window procedure asks `GetKeyState` for each mouse
 message (0x18401199).
 
-Scrolling with the right button held (around 0x4c7c70): the game calls
-`IGfxEngine::FixCursor`, puts the pointer in the middle of the screen
-with `SetCursorPos` (0x4c7d52) and from then on scrolls by how far the
-pointer moved from there each frame, putting it back each time. So
-`SetCursorPos` must move the real pointer. In the first run the window
-was 1280x1024, while `GfxEngine` then set up an 800x600 exclusive mode
-for the menu ("GUI only mode").
+Scrolling with the right button held, in the map's input handler (a
+large function around 0x4c7c70 to 0x4ca47d, cases by event):
+
+1. The button press stores the press point from the event's `lParam`
+   in `[ebx+0x98]`, `[ebx+0x9c]` (0x4c8648) after `SetCapture` (0x4c8620).
+2. Mouse moves while the button is held first pass the test at
+   0x4c8287: dragging may scroll only when `BorderScroll` (value at
+   0x7b8e38) is off, or the game is not fullscreen (`Fullscreen`, value at
+   0x7b8d98); else the move is ignored. Allowed, it goes on at 0x4c829b.
+3. Once the pointer is more than 4 pixels from the press point in x or y
+   (0x4c82b8, 0x4c82cc), scrolling starts: `IGfxEngine::FixCursor`,
+   the pointer to the middle of the screen (half of `GetOutputWidth` and
+   `GetOutputHeight`, `ClientToScreen`, `SetCursorPos` at 0x4c836d).
+4. From then on every frame scrolls by how far the pointer moved from
+   the middle and puts it back (`SetCursorPos` at 0x4c840f). So
+   `SetCursorPos` must move the real pointer.
+5. Released before the 4 pixels, the press counts as a right click.
+
+The runtime's window counts as fullscreen to the game (`Fullscreen = 1`),
+so with border scrolling switched on in the options, dragging did
+nothing; the `drag_scroll` patch sends step 2 on to 0x4c829b (a hook).
+
+Mouse and key events go through a state machine (`f_0059bab0`, this in
+ECX, the event code and a pointer to its parameter on the stack):
+`f_0059b9f0` looks up the transition for the current state (`[this+8]`)
+and the event; without one, or with one whose handler is entry 0, the
+handler table's entry 0 runs, `f_004aac60` (set up at 0x4aa683), which
+logs "Handle internal error in InputProcessor" (text at 0x650db4) and
+reports the event as not handled. Event codes seen: 0x192, 0x1ac, 0x1cc
+(twice right after a map starts, without a transition: the two messages
+every map start logs), 0x1dd, 0x1e0 (a right click the current state does
+not take), 0x1e2. The transitions are set up from 0x4a9a58 on (calls of
+`f_0059ba60`, four constants each, one of them the event code).
 
 #### Graphics start
 
@@ -635,11 +661,6 @@ the DirectDraw surface.
   actually use (DirectDraw 1, or `IDirectDraw7` through `QueryInterface`)?
 - `SoundEngine` imports `DSOUND` ordinal 2 (`DirectSoundEnumerateA`).
   No run so far calls it; when?
-- The game logs "Handle internal error in InputProcessor" twice right
-  after a map starts. The text (0x650db4) comes from `f_004aac60`, a
-  virtual method's default that logs and returns false (not handled),
-  so probably an input processor gets an event it leaves to others.
-  Does the original log it too?
 - The main menu shows English labels although the runtime reports a
   German locale and the game logs language 1. Where do the menu labels
   come from?

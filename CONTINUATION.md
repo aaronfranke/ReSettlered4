@@ -249,11 +249,16 @@ DirectDraw and Direct3D paragraphs; `runtime/gpu.c`). The default is
 still the software path, and its renderer is the plain SDL one again
 (the GPU renderer only with `software_render` off). Not tested: a
 window on the GPU path, Vulkan and Metal, campaign maps, scrolling and
-zooming there. The owner reported (2026-12-06) that the map no longer
-scrolls in their build; their build was the working tree with the GPU
-renderer always on, now limited to the Direct3D path. Ask whether it
-scrolls again; if not, find since which commit. Then, by the owner's
-order: a whole game,
+zooming there. The map that "no longer scrolled" (owner, 2026-12-06)
+was the original's rule: with BorderScroll on in the options and the
+game fullscreen, right-button dragging is off (docs/game-notes.md,
+Scrolling). Reproduced in a window with real input sent by SendInput
+(a PowerShell script in the session scratchpad: start the game, wait for
+the map, find its window by process, click to focus, drag; the INPUT
+struct is 40 bytes on x64) and with a copy of the owner's settings; fixed
+by the `drag_scroll` patch on a new patch hook (`MOD_HOOK`, config
+`"hooks"`, docs/architecture.md, Patches), owner's decision. `--drag`
+tests dragging headless. Then, by the owner's order: a whole game,
 a whole game, ReSettlered features (Patches page, camera patch like
 ReSettlered II's), releases with a launcher, maybe multiplayer.
 

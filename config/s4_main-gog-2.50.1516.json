@@ -4,5 +4,8 @@
     "module": "S4_Main.exe 2.50.1516 from the GOG Gold edition; no relocations, fixed at 0x400000"
   },
   "extra_entries": [],
-  "noreturn": []
+  "noreturn": [],
+  "hooks": [
+    {"at": "0x4c8287", "targets": ["0x4c829b"], "why": "patches/s4/scroll.c: right-button drag scrolling also with BorderScroll on"}
+  ]
 }

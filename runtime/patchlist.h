@@ -8,6 +8,7 @@
 
 typedef enum {
     P_SOFTWARE_RENDER,
+    P_DRAG_SCROLL,
     P_COUNT
 } PatchId;
 
@@ -17,9 +18,12 @@ typedef struct {
 } PatchDef;
 
 static const PatchDef patch_defs[P_COUNT] = {
-    /* the game's own software renderer for landscape and objects, since
-     * the runtime's Direct3D draws nothing yet (patches/s4/render.c) */
+    /* the game's own software renderer for landscape and objects; off,
+     * the Direct3D path draws on the graphics card (patches/s4/render.c) */
     [P_SOFTWARE_RENDER] = {"software_render", 1},
+    /* scrolling by dragging with the right button also when scrolling at
+     * the screen border is on (patches/s4/scroll.c) */
+    [P_DRAG_SCROLL] = {"drag_scroll", 1},
 };
 
 static inline int patch_get(PatchId p) { return settings_get(patch_defs[p].key, patch_defs[p].fallback); }

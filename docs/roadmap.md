@@ -42,7 +42,10 @@ in its main loop (`docs/game-notes.md`, Start-up, steps 1 to 16).
 Done: mouse and keyboard reach the game's window; right-button scrolling
 as in the original; the patch infrastructure and the switchable
 software-rendering patch; a free game starts from the menus and is
-playable (tested by the owner).
+playable (tested by the owner). Later: patch hooks inside functions
+(`MOD_HOOK`, config `"hooks"`) and the `drag_scroll` patch, since the
+game turns right-button dragging off in fullscreen when border scrolling
+is on, and the runtime's window counts as fullscreen.
 
 Done since: saving and loading (fixed by two analysis fixes, see
 `docs/architecture.md`); the first missions of the peoples' campaigns,

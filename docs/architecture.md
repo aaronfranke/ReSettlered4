@@ -353,9 +353,20 @@ puts on the include path. Each patch is a switch in
 `--set key=value` (`settings.c`); a patch that is off falls through to
 the original function.
 
+For a change inside a function, `MOD_HOOK(addr)` runs before the game's
+instruction at `addr` with the registers as they are there. A module's
+config lists the place under `"hooks"` together with the addresses the
+hook may send the game on to; the recompiler then emits a call to
+`mod_hook` before that instruction and a `goto` for each target (an
+unlisted target stops with `rt_bad_hook`), and writes the list of places
+into `functable.c`, so `mod.c` refuses a hook no config prepared. A
+target is entered without the flags the skipped path set, so targets are
+chosen where the code sets its own.
+
 | Patch | Key | Default | What |
 |---|---|---|---|
 | `render.c` | `software_render` | on | GfxEngine is started (`InitEngine`, `RebuildRenderEnvironment`) with the LandscapeHardware and ObjectHardware flags cleared, so the game draws with its own software renderer; the settings stay untouched |
+| `scroll.c` | `drag_scroll` | on | dragging with the right button scrolls also when scrolling at the screen border is on, which the game otherwise allows only outside fullscreen (a hook at 0x4c8287) |
 
 ### Threads
 

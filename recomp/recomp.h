@@ -169,6 +169,9 @@ typedef struct {
     Map noreturn;
     Map *tables;
     Map bodies;
+    /* patch hooks from the config: instruction address -> U32Vec of the
+     * addresses a hook may continue at; hooks_done: emitted */
+    Map hooks, hooks_done;
 } Program;
 
 void prog_init(Program *p, Analyzer *an, const uint32_t *noreturn, size_t nnoreturn);

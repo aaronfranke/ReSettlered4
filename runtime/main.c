@@ -63,7 +63,9 @@ static void usage(void)
             "  --screenshot F  write the last frame to F (BMP) at exit and on a stop\n"
             "  --exit-after MS leave after MS milliseconds (for tests)\n"
             "  --click MS:X,Y  left click at X,Y after MS milliseconds (for tests, repeatable)\n"
-            "  --type MS:TEXT  type TEXT after MS milliseconds, '|' is Enter (for tests, repeatable)\n"
+            "  --drag MS:X,Y:DX,DY  hold the right button at X,Y and move by DX,DY every 16 ms\n"
+            "                  for a second (for tests, repeatable)\n"
+            "  --type MS:TEXT type TEXT after MS milliseconds, '|' is Enter (for tests, repeatable)\n"
             "  --wav FILE      also write the sound to FILE (WAV, for tests)\n"
             "  --set KEY=N    a runtime setting or patch switch, over settings.ini (repeatable)\n"
             "  -v              log every native call\n");
@@ -91,6 +93,12 @@ int main(int argc, char **argv)
             if (sscanf(argv[++i], "%u:%d,%d", &ms, &x, &y) != 3)
                 usage();
             video_add_click(ms, x, y);
+        } else if (!strcmp(a, "--drag") && i + 1 < argc) {
+            unsigned ms;
+            int x, y, dx, dy;
+            if (sscanf(argv[++i], "%u:%d,%d:%d,%d", &ms, &x, &y, &dx, &dy) != 5)
+                usage();
+            video_add_drag(ms, x, y, dx, dy);
         } else if (!strcmp(a, "--type") && i + 1 < argc) {
             char *colon = strchr(argv[++i], ':');
             if (!colon)

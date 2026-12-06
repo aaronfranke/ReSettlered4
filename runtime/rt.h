@@ -209,6 +209,7 @@ void window_char(uint8_t c);
 bool window_cover_screen(uint32_t hwnd, int w, int h);
 void window_mouse_button(int button, bool down);
 bool window_mouse_down(int button);
+void window_cursor(int *x, int *y);
 extern const NativeExport dbghelp_exports[];
 
 /* ---- win32/com.c: COM objects in guest memory ---- */
@@ -268,6 +269,7 @@ void video_save_screenshot(void);
 char *video_pref_path(void);
 /* --click MS:X,Y: a scripted left click for tests, in display mode pixels */
 void video_add_click(unsigned ms, int x, int y);
+void video_add_drag(unsigned ms, int x, int y, int dx, int dy);
 /* --type MS:TEXT: scripted typing for tests, '|' is Enter */
 void video_add_typing(unsigned ms, const char *text);
 

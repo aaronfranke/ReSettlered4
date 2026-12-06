@@ -38,6 +38,21 @@ void mod_note_replace(uint32_t addr, GuestFn fn, const char *file, int line);
     { mod_note_replace(0x##addr##u, f_##addr, __FILE__, __LINE__); } \
     void f_##addr(void)
 
+/* Run code before the game's instruction at an address (8 hex digits)
+ * that a config lists under "hooks", with the registers as they are
+ * there. The hook returns 0 for the game to go on with that instruction,
+ * or one of the targets the config lists for it to continue there; any
+ * other address stops. Several patches may hook one place: the first that
+ * returns a target wins. */
+typedef uint32_t (*HookFn)(void);
+void mod_note_hook(uint32_t addr, HookFn fn, const char *file, int line);
+#define MOD_HOOK(addr) MOD_HOOK_(addr)
+#define MOD_HOOK_(addr) \
+    static uint32_t mod_hook_##addr(void); \
+    __attribute__((constructor)) static void mod_note_hook_##addr(void) \
+    { mod_note_hook(0x##addr##u, mod_hook_##addr, __FILE__, __LINE__); } \
+    static uint32_t mod_hook_##addr(void)
+
 /* Run the original with the current registers and stack; code after it
  * still runs, and the game's caller sees the original's return. */
 #define MOD_ORIGINAL(addr) MOD_ORIGINAL_(addr)

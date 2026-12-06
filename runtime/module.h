@@ -26,6 +26,9 @@ extern const FuncEntry gen_functable_def[];
 extern const size_t gen_nfuncs_def;
 extern const ModuleInfo gen_modules_def[];
 extern const size_t gen_nmodules_def;
+/* the instructions the configs put a patch hook before ("hooks") */
+extern const uint32_t gen_hooks_def[];
+extern const size_t gen_nhooks_def;
 
 /* The same tables as the runtime sees them, set by module_load: from the
  * linked gen/ (module_static.c) or from the code TinyCC compiled at start
@@ -34,6 +37,8 @@ extern const FuncEntry *gen_functable;
 extern size_t gen_nfuncs;
 extern const ModuleInfo *gen_modules;
 extern size_t gen_nmodules;
+extern const uint32_t *gen_hooks;
+extern size_t gen_nhooks;
 void module_load(void);
 
 #endif

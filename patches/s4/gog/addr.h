@@ -12,4 +12,11 @@
 #define FN_GFX_INIT_ENGINE 18c05220
 #define FN_GFX_REBUILD_RENDER 18c05cd0
 
+/* the right-button drag in the map's input handler: the test whether
+ * dragging may scroll (BorderScroll off, or not fullscreen) and the place
+ * where dragging goes on when it may; a hook in
+ * config/s4_main-gog-2.50.1516.json */
+#define HOOK_DRAG_SCROLL_TEST 004c8287
+#define DRAG_SCROLL_ALLOWED 0x4c829bu
+
 #endif

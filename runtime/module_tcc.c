@@ -26,6 +26,8 @@ const FuncEntry *gen_functable;
 size_t gen_nfuncs;
 const ModuleInfo *gen_modules;
 size_t gen_nmodules;
+const uint32_t *gen_hooks;
+size_t gen_nhooks;
 
 #define S(name) {#name, (const void *)&name},
 static const struct {
@@ -37,6 +39,7 @@ static const struct {
     S(rt_bad_jump) S(rt_bad_ret) S(rt_call) S(rt_div0) S(rt_fallthrough) S(rt_in8) S(rt_in16) S(rt_in32)
     S(rt_int) S(rt_jump) S(rt_load_seg) S(rt_noreturn) S(rt_out8) S(rt_out16) S(rt_out32)
     S(rt_ret_mismatch) S(rt_special) S(rt_unimpl)
+    S(mod_hook) S(rt_bad_hook) S(mod_note_hook)
     /* runtime, for the patches */
     S(mod_note_replace) S(mod_register) S(rt_log) S(host_time_us) S(settings_get) S(fatal)
     /* C library, as declared in runtime/tcclibc */
@@ -127,13 +130,17 @@ void module_load(void)
     const size_t *nf = tcc_get_symbol(s, "gen_nfuncs_def");
     const ModuleInfo *mt = tcc_get_symbol(s, "gen_modules_def");
     const size_t *nm = tcc_get_symbol(s, "gen_nmodules_def");
-    if (!run_ctors || !ft || !nf || !mt || !nm)
+    const uint32_t *hk = tcc_get_symbol(s, "gen_hooks_def");
+    const size_t *nh = tcc_get_symbol(s, "gen_nhooks_def");
+    if (!run_ctors || !ft || !nf || !mt || !nm || !hk || !nh)
         fatal("the code TinyCC compiled from %s lacks its tables", gen);
     run_ctors();
     gen_functable = ft;
     gen_nfuncs = *nf;
     gen_modules = mt;
     gen_nmodules = *nm;
+    gen_hooks = hk;
+    gen_nhooks = *nh;
     /* the state stays alive: the code TinyCC made lives in it */
     rt_log("TinyCC compiled %s in %llu ms", gen, (unsigned long long)((host_time_us() - t0) / 1000));
 }

@@ -136,6 +136,9 @@ void rt_jump(uint32_t target, uint32_t site);   /* indirect tail jump */
 void rt_bad_ret(uint32_t expected, uint32_t site);
 void rt_bad_jump(uint32_t site, uint32_t target);
 void rt_unimpl(uint32_t site, const char *text);
+/* a patch hook (runtime/mod.h): 0 to go on, else where to continue */
+uint32_t mod_hook(uint32_t site);
+_Noreturn void rt_bad_hook(uint32_t site, uint32_t target);
 void rt_fallthrough(uint32_t site);
 void rt_noreturn(uint32_t site);
 void rt_int(uint32_t n, uint32_t site);

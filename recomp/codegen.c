@@ -1862,6 +1862,22 @@ char *prog_generate(Program *p, uint32_t entry, int *unimpl)
         e->out = NULL;
         e->nout = e->capout = 0;
         e->err = NULL;
+        const U32Vec *hook = map_get(&p->hooks, a);
+        if (hook) {
+            /* A patch hook (runtime/mod.h, MOD_HOOK): the patch may send
+             * the game on at one of the config's targets instead of here.
+             * A target is entered without the flags this path set, so it
+             * must set its own before reading any; the config's targets
+             * are chosen that way. */
+            emit(e, af("    { uint32_t t_ = mod_hook(0x%xu);", a));
+            for (size_t i = 0; i < hook->n; i++) {
+                if (body_index(b, hook->v[i]) < 0)
+                    rc_fatal("hook at 0x%x: target 0x%x is not in function 0x%x", a, hook->v[i], entry);
+                emit(e, af("      if (t_ == 0x%xu) goto %s;", hook->v[i], label(e, hook->v[i])));
+            }
+            emit(e, af("      if (t_) rt_bad_hook(0x%xu, t_); }", a));
+            SET_ADD(&p->hooks_done, a);
+        }
         insn(e, ins, b->live_out[k]);
         if (e->err) {
             e->nout = 0;

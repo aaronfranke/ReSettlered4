@@ -740,6 +740,12 @@ static void u_ReleaseCapture(void)
     RET_STD(0, 1);
 }
 
+void window_cursor(int *x, int *y)
+{
+    *x = cursor_x;
+    *y = cursor_y;
+}
+
 bool window_mouse_down(int button) { return button >= 0 && button <= 2 && (buttons & (button == 2 ? 0x10u : 1u << button)); }
 
 static void u_SetCursor(void)

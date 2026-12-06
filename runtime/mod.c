@@ -1,7 +1,9 @@
 /* Patches and mods: registration, and the check that every replacement
- * names a real function start and won over the weak alias at link time
- * (a misspelt address would otherwise just never run). */
+ * names a real function start and won over the weak alias at link time,
+ * and that every hook names a place the configs prepared (a misspelt
+ * address would otherwise just never run). */
 #include "mod.h"
+#include "module.h"
 
 static Mod *mods;
 
@@ -15,6 +17,41 @@ typedef struct {
 #define MAX_REPLACES 256
 static Replace replaces[MAX_REPLACES];
 static int nreplaces;
+
+typedef struct {
+    uint32_t addr;
+    HookFn fn;
+    const char *file;
+    int line;
+} Hook;
+
+#define MAX_HOOKS 64
+static Hook hooks[MAX_HOOKS];
+static int nhooks;
+
+void mod_note_hook(uint32_t addr, HookFn fn, const char *file, int line)
+{
+    if (nhooks == MAX_HOOKS)
+        fatal("more than %d patch hooks", MAX_HOOKS);
+    hooks[nhooks++] = (Hook){addr, fn, file, line};
+}
+
+/* the generated code at a hook site: hooks are few, so a scan will do */
+uint32_t mod_hook(uint32_t site)
+{
+    for (int i = 0; i < nhooks; i++)
+        if (hooks[i].addr == site) {
+            uint32_t t = hooks[i].fn();
+            if (t)
+                return t;
+        }
+    return 0;
+}
+
+_Noreturn void rt_bad_hook(uint32_t site, uint32_t target)
+{
+    fatal("the patch hook at 0x%08x sent the game to 0x%08x, which its config does not list", site, target);
+}
 
 void mod_register(Mod *m)
 {
@@ -39,6 +76,14 @@ void mods_init(void)
         if (f != r->fn)
             fatal("%s:%d replaces 0x%08x, but the game still calls the original (not linked in?)", r->file, r->line,
                   r->addr);
+    }
+    for (int i = 0; i < nhooks; i++) {
+        size_t k = 0;
+        while (k < gen_nhooks && gen_hooks[k] != hooks[i].addr)
+            k++;
+        if (k == gen_nhooks)
+            fatal("%s:%d hooks 0x%08x, which no config lists under \"hooks\"", hooks[i].file, hooks[i].line,
+                  hooks[i].addr);
     }
     for (Mod *m = mods; m; m = m->next) {
         rt_log("patch %s", m->name);

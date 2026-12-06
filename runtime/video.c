@@ -249,8 +249,51 @@ void video_add_click(unsigned ms, int x, int y)
     clicks[nclicks++] = (Click){ms, x, y, 0};
 }
 
+/* Scripted right-button drags (--drag MS:X,Y:DX,DY), for testing
+ * scrolling headless: press at X,Y, move the pointer by DX,DY every 16 ms
+ * for a second, from wherever the game last put it, then release. */
+typedef struct {
+    unsigned ms;
+    int x, y, dx, dy, stage;    /* 0 waiting, 1 held, 2 done */
+    uint64_t last;
+} Drag;
+
+static Drag drags[MAX_CLICKS];
+static int ndrags;
+
+void video_add_drag(unsigned ms, int x, int y, int dx, int dy)
+{
+    if (ndrags == MAX_CLICKS)
+        fatal("more than %d --drag options", MAX_CLICKS);
+    drags[ndrags++] = (Drag){ms, x, y, dx, dy, 0, 0};
+}
+
+static void run_drags(void)
+{
+    uint64_t now = SDL_GetTicks();
+    for (int i = 0; i < ndrags; i++) {
+        Drag *d = &drags[i];
+        if (d->stage == 0 && now >= d->ms) {
+            rt_log("--drag %u:%d,%d:%d,%d", d->ms, d->x, d->y, d->dx, d->dy);
+            window_mouse_move(d->x, d->y);
+            window_mouse_button(1, true);
+            d->stage = 1;
+            d->last = now;
+        } else if (d->stage == 1 && now >= d->ms + 1000) {
+            window_mouse_button(1, false);
+            d->stage = 2;
+        } else if (d->stage == 1 && now >= d->last + 16) {
+            int cx, cy;
+            window_cursor(&cx, &cy);
+            window_mouse_move(cx + d->dx, cy + d->dy);
+            d->last = now;
+        }
+    }
+}
+
 static void run_clicks(void)
 {
+    run_drags();
     uint64_t now = SDL_GetTicks();
     for (int i = 0; i < nclicks; i++) {
         Click *c = &clicks[i];

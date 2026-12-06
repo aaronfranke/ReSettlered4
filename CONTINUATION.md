@@ -21,17 +21,9 @@ the menus) has started.
 
 ## Git: what is committed
 
-Only milestone 1 is committed (`b3f4466`, "Recompiler and headless
-runtime: S4_Main, MSVCRT and MSVCP60 run up to WinMain's Version.txt
-check"). **Everything since is uncommitted** and exists only in the
-working tree of the machine it was written on: milestones 2 and 3, about
-25 changed and 35 new files (all `config/*.json` except the first three,
-`runtime/video.c`, `runtime/mmx.h`, most of `runtime/win32/`,
-`third_party/stb/`, `third_party/liberation-fonts/`, `tools/bin2c.c`,
-plus changes to the recompiler, loader, docs and memory). To continue on
-another machine the owner has to have it committed and pushed first.
-Commit only when the owner asks; one-line message, no body, no
-trailers.
+Everything is committed and pushed to `main`: milestone 1 in `b3f4466`,
+milestones 2 and 3 (up to the main menu) in `8b95617`. Commit only when
+the owner asks; one-line message, no body, no trailers.
 
 ## Setting up a machine
 

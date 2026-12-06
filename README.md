@@ -39,6 +39,6 @@ build/resettlered4 -g orig --headless --user-dir /tmp/s4user
 
 ## Third-party code
 
-Capstone (BSD), stb_truetype (public domain or MIT) and the Liberation
-Sans font (SIL Open Font License 1.1), each with its license in
-`third_party/`.
+Capstone (BSD), stb_truetype (public domain or MIT), the Liberation
+Sans font (SIL Open Font License 1.1) and SDL3's public headers (zlib),
+each with its license in `third_party/`.

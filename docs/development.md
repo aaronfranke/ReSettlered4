@@ -20,12 +20,17 @@ $env:MSYSTEM = "UCRT64"
 C:\msys64\usr\bin\bash.exe -lc "cd /c/path/to/checkout && make -j"
 ```
 
-**Linux**: gcc or clang, make, pkg-config, SDL3's development package,
-Python 3. (The runtime builds on Linux by design; it has not been built
-there yet.)
+**Linux**: gcc or clang, make, SDL3 3.4.20 or newer, Python 3. With
+pkg-config and SDL3's development package the build takes SDL from
+there. Without them (Fedora Atomic and other systems with a read-only
+`/usr` usually have only the library) it falls back to the headers in
+`third_party/SDL3` and links the installed `libSDL3.so.0`. The
+recompiler and the runtime compile on Linux; the whole program has not
+been linked or run there yet.
 
 Third-party code in `third_party/`: Capstone (the recompiler's
-disassembler), stb_truetype and Liberation Sans (the runtime's text).
+disassembler), stb_truetype and Liberation Sans (the runtime's text),
+SDL3's public headers (the Linux fallback above).
 `tools/bin2c.c` builds the fonts into the program.
 
 Point `orig` in the checkout at the installed game. git ignores `orig*`.

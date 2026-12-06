@@ -14,7 +14,8 @@ slideshow skipped, then the menu drawn frame after frame in the main
 loop and shown in an SDL3 window. Checked by screenshot (background, ten
 buttons with labels, copyright and version line, colours right). Tested
 headless and windowed for a few seconds each. **Not tested:** clicking
-in the menu, keyboard, a Linux build.
+in the menu, keyboard, a full Linux build (recompiler and runtime
+objects compile there, the program has not been linked or run).
 
 Milestones 1 to 3 of `docs/roadmap.md` are done, milestone 4 (input and
 the menus) has started.
@@ -22,7 +23,8 @@ the menus) has started.
 ## Git: what is committed
 
 Everything is committed and pushed to `main`: milestone 1 in `b3f4466`,
-milestones 2 and 3 (up to the main menu) in `8b95617`. Commit only when
+milestones 2 and 3 (up to the main menu) in `8b95617`, the SDL3 header
+fallback for Linux in the commit after `7de476e`. Commit only when
 the owner asks; one-line message, no body, no trailers.
 
 ## Setting up a machine
@@ -30,8 +32,10 @@ the owner asks; one-line message, no body, no trailers.
 1. Clone `git@github.com:fthomys/ReSettlered4.git`.
 2. Windows: MSYS2 with, in the UCRT64 shell,
    `pacman -S --needed make git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-python`.
-   Linux: gcc or clang, make, pkg-config, SDL3 development package,
-   Python 3 (never built there yet).
+   Linux: gcc or clang, make, SDL3 3.4.20 or newer, Python 3. The
+   development package is optional: without it the build uses the
+   headers in `third_party/SDL3` and the installed `libSDL3.so.0`.
+   Recompiler and runtime compile there; never linked or run.
 3. For analysis scripts: `pip install pefile capstone pillow` (Pillow
    turns the BMP screenshots into PNG for viewing).
 4. Link the installed GOG game as `orig` in the checkout:

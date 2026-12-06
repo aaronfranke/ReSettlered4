@@ -42,11 +42,21 @@ CS_FLAGS := -DCAPSTONE_HAS_X86 -DCAPSTONE_USE_SYS_DYN_MEM -Ithird_party/capstone
 
 # ---- runtime ----
 # SDL3 from pkg-config (MSYS2: mingw-w64-ucrt-x86_64-sdl3; Linux: the
-# distribution's SDL3 development package)
+# distribution's SDL3 development package). Systems with a read-only /usr
+# (Fedora Atomic and similar) often have only the runtime library: then
+# the bundled headers and that library do, as long as the library is not
+# older than the headers (3.4.20).
 SDL_CFLAGS := $(shell pkg-config --cflags sdl3 2>/dev/null)
 SDL_LIBS := $(shell pkg-config --libs sdl3 2>/dev/null)
 ifeq ($(strip $(SDL_LIBS)),)
-$(error SDL3 not found: pkg-config --libs sdl3 printed nothing)
+SDL_SO := $(if $(WINDOWS),,$(firstword $(wildcard /usr/lib64/libSDL3.so.0 \
+    /usr/lib/x86_64-linux-gnu/libSDL3.so.0 /usr/lib/aarch64-linux-gnu/libSDL3.so.0 \
+    /usr/lib/libSDL3.so.0)))
+ifeq ($(SDL_SO),)
+$(error SDL3 not found: pkg-config has no sdl3 and no libSDL3.so.0 is installed)
+endif
+SDL_CFLAGS := -Ithird_party/SDL3/include
+SDL_LIBS := $(SDL_SO)
 endif
 RT_SRCS := $(wildcard runtime/*.c runtime/win32/*.c) common/pe.c common/sha256.c
 ifdef WINDOWS

@@ -74,6 +74,9 @@ build/resettlered4 -g orig --headless --user-dir SCRATCH/user
 | `--exit-after MS` | leave after `MS` milliseconds; with `--screenshot` a test of what the game shows |
 | `--click MS:X,Y` | left click at `X,Y` (display mode pixels) after `MS` milliseconds; repeatable, works headless |
 | `--type MS:TEXT` | type `TEXT` after `MS` milliseconds as key presses and `WM_CHAR`; `|` is Enter; repeatable |
+| `--fps` | log the frames shown per second every five seconds |
+| `--profile MS:FILE` | from `MS` milliseconds on, sample which game function runs every millisecond; the report (per module, top functions) goes to `FILE` at exit (give a Windows path on Windows) |
+| `--gen DIR` | `make tcc` build: the generated sources to compile (default `gen`) |
 | `--set KEY=N` | a runtime setting or patch switch (`runtime/patchlist.h`) over `settings.ini` in the user folder; repeatable |
 
 A free game on the first map, headless:

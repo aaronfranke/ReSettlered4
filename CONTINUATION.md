@@ -215,6 +215,14 @@ for the compiler decision, then threads and sound.
    releases start with TinyCC and build the fast version with a bundled
    optimising compiler in the background, cached (roadmap 5 and 9). Keep
    `make tcc` building: runtime and patches must compile with both.
+   Then measured: the time is GfxEngine's software renderer. gcc 75 fps,
+   TinyCC 14, hybrid (GfxEngine by gcc, rest TinyCC) 51 fps at 13 s of
+   gcc. Proposal to the owner: compile only hot code (GfxEngine plus a
+   "hot list" of S4_Main functions in the config) optimised, the rest with
+   TinyCC. The experiment's pieces were in the scratch folder only:
+   `module_tcc.c` skipped the GfxEngine files and `tcc_add_symbol`-ed
+   their 435 functions from gcc objects linked into the program; calls
+   between modules go through the function table, so that is enough.
 6. **Cooperative guest threads**, DirectSound and `waveOut` on SDL
    audio, Miles sound effects, music (`mp3dec.asi` 48% covered), Bink
    videos.

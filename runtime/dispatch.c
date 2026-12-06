@@ -26,7 +26,7 @@ GuestFn find_function(uint32_t addr)
 
 /* The translated function that contains addr, if any: helps tell a jump
  * into the middle of known code from a jump into unknown code. */
-static uint32_t function_before(uint32_t addr)
+uint32_t function_before(uint32_t addr)
 {
     size_t lo = 0, hi = gen_nfuncs;
     while (lo < hi) {

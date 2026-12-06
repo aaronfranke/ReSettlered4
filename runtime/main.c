@@ -97,6 +97,13 @@ int main(int argc, char **argv)
             video_add_typing((unsigned)strtoul(argv[i], NULL, 10), colon + 1);
         } else if (!strcmp(a, "--gen") && i + 1 < argc) {
             opt.gen_dir = argv[++i];
+        } else if (!strcmp(a, "--profile") && i + 1 < argc) {
+            char *colon = strchr(argv[++i], ':');
+            if (!colon)
+                usage();
+            profile_start((unsigned)strtoul(argv[i], NULL, 10), colon + 1);
+        } else if (!strcmp(a, "--fps")) {
+            opt.fps = true;
         } else if (!strcmp(a, "--set") && i + 1 < argc)
             settings_override(argv[++i]);
         else if (!strcmp(a, "--log") && i + 1 < argc)

@@ -66,6 +66,19 @@ void video_present_rgb565(uint32_t pixels, int pitch, int w, int h)
         last_h = h;
     }
     last_saved = false;
+    if (opt.fps) {
+        /* frames shown per five seconds, for comparing builds */
+        static uint64_t since;
+        static int frames;
+        uint64_t now = SDL_GetTicks();
+        if (!since)
+            since = now;
+        if (++frames, now - since >= 5000) {
+            rt_log("fps %.1f (%dx%d)", frames * 1000.0 / (double)(now - since), w, h);
+            since = now;
+            frames = 0;
+        }
+    }
     for (int y = 0; y < h; y++)
         memcpy(last_frame + (size_t)y * w, MEM + pixels + (uint32_t)(y * pitch), (size_t)w * 2);
     if (!renderer)

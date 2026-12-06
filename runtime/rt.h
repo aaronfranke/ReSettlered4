@@ -41,6 +41,7 @@ typedef struct {
     const char *screenshot;     /* BMP file for the last frame */
     unsigned exit_after_ms;     /* tests: leave after this long, 0 never */
     const char *gen_dir;        /* make tcc: the generated sources to compile */
+    bool fps;                   /* log the frames shown per second */
     int verbose;
 } Options;
 extern Options opt;
@@ -124,6 +125,11 @@ bool vfs_delete(const char *guest);
 
 /* ---- dispatch.c ---- */
 GuestFn find_function(uint32_t addr);
+/* the start of the translated function at or below addr, 0 if none */
+uint32_t function_before(uint32_t addr);
+/* --profile MS:FILE (profile.c): from MS milliseconds on, sample which
+ * function runs; the report goes to FILE at exit */
+void profile_start(unsigned from_ms, const char *path);
 /* Call guest code at target with the arguments already pushed. False when
  * it did not return but transferred control to an outer guest frame (a
  * catch block resuming its function): the caller must then return at once,

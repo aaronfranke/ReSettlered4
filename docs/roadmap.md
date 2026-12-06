@@ -78,6 +78,18 @@ with it. Drawing a frame of the free game "Aeneas" at 1280x1024
 (`-O1`) and about 50 ms with TinyCC: 4.3 times slower, at most about 20
 frames per second on a fast desktop, before the simulation.
 
+Measured further (`--profile`, `--fps`, same map, same machine): in the
+gcc build 83% of the game's time goes to `GfxEngine.dll`'s software
+renderer, two thirds of it to three functions (0x18c17350, 0x18c1d060,
+0x18c2f639); S4_Main takes under 5%. Frames per second at 1280x1024:
+gcc about 75, TinyCC about 14, and a hybrid with only GfxEngine's code
+(4.8 MB of 89 MB, about 13 s at `-O1`) compiled by gcc and the rest by
+TinyCC about 51. A hybrid that also takes the few dozen hot S4_Main
+functions from a list (0x426d90, 0x402dd0, 0x586160, 0x5194b0, ...)
+should come close to gcc at a similar compile time. A full `-O1` build of
+`gen/` costs about 5.5 minutes of CPU time (under a minute on 16
+threads, 1.5 to 2 minutes on 4 cores); the largest file alone 11 s.
+
 Owner's decision: the launcher starts the game at once with TinyCC, and
 an optimising compiler shipped with it (clang or gcc) builds the fast
 version in the background, once per game version, cached in the user

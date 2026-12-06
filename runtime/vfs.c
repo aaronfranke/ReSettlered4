@@ -123,7 +123,12 @@ static void make_dirs(char *path)
 bool vfs_write_path(const char *guest, char *host, size_t n)
 {
     char rel[600];
-    if (!opt.user_dir || !guest_rel(guest, rel, sizeof rel))
+    if (!opt.user_dir) {
+        /* only a headless run without --user-dir gets here (main.c) */
+        rt_log("cannot write %s: no user folder (--user-dir)", guest);
+        return false;
+    }
+    if (!guest_rel(guest, rel, sizeof rel))
         return false;
     match_path(opt.user_dir, rel, host, n);
     make_dirs(host);

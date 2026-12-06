@@ -198,11 +198,12 @@ for the compiler decision, then threads and sound.
 1. Saving and loading: **fixed** (MSVCRT's `memmove` negative jump
    table, calls to noreturn import thunks). Test chains in
    `docs/development.md`.
-2. **Campaigns said "reinstall the game"** (owner's report, older
-   build). Not reproducible now: the first missions of the peoples'
-   campaigns, Add On and Mission CD start. Ask the owner to retest; if it
-   comes back, it is probably the installation check
-   (`docs/game-notes.md`, Saving, loading, campaigns).
+2. Campaigns said "reinstall the game" (owner's report): **fixed**. The
+   owner runs `make run`, which gave no `--user-dir`; the campaign start
+   copies `Gfx\35.*` to `Gfx\1.*` and failed without a user folder. A
+   windowed run without `--user-dir` now uses the system's per-user
+   folder (`%APPDATA%\ReSettlered4`). Waiting for the owner's test (not
+   testable here without touching the owner's real data).
 3. The other menu screens, a campaign mission to its end, keyboard in a
    game.
 4. Language from the host locale, `--lang`-style override, English

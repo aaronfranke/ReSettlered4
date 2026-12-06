@@ -424,7 +424,12 @@ Campaigns: Single Player has the three peoples (Romans, Vikings,
 Mayans, three campaigns each, later ones locked) and the Dark Tribe (12
 missions); the main menu's "Add On" and "Mission CD" have campaigns of
 their own (Trojans, Romans, ...). Campaign maps are
-`Map\Campaign\<kind><n>.map` (`mcd2_roman%01i.map` and similar), the
+`Map\Campaign\<kind><n>.map` (`mcd2_roman%01i.map` and similar). Before
+a campaign mission the game copies the graphics set of the campaign's
+people over the active one with `CopyFileA` (`Gfx\35.gfx`, `.gil`,
+`.p24`..`.p46`, `.pi2`, `.pi4` to `Gfx\1.*`); if that fails it says "It
+was not possible to start the game. You may have to reinstall THE
+SETTLERS IV." The
 briefing music `Snd\Campaign\roman01.mp3` and similar.
 
 The game has an installation check: `CInstallationInfo` (vtable
@@ -557,9 +562,6 @@ the DirectDraw surface.
   actually use (DirectDraw 1, or `IDirectDraw7` through `QueryInterface`)?
 - Which `DSOUND` function is ordinal 2 for this import, and does Miles or
   `SoundEngine` call it?
-- The owner saw a message asking to reinstall the game when starting a
-  campaign, with an earlier build. Is it the installation check above,
-  and what triggers it?
 - The game logs "Handle internal error in InputProcessor" twice right
   after a map starts. The text (0x650db4) comes from `f_004aac60`, a
   virtual method's default that logs and returns false (not handled),

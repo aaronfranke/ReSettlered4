@@ -205,6 +205,10 @@ void video_show_cursor(bool show);
 void video_warp_mouse(int x, int y);
 /* --screenshot: the last frame as a BMP file (at exit and on a stop) */
 void video_save_screenshot(void);
+/* the system's folder for per-user data of ReSettlered IV, without a
+ * trailing separator (%APPDATA%/ReSettlered4, ~/.local/share/ReSettlered4,
+ * ~/Library/Application Support/ReSettlered4) */
+char *video_pref_path(void);
 /* --click MS:X,Y: a scripted left click for tests, in display mode pixels */
 void video_add_click(unsigned ms, int x, int y);
 /* --type MS:TEXT: scripted typing for tests, '|' is Enter */

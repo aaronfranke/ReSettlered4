@@ -296,7 +296,11 @@ The game believes it is installed at `C:\Settlers4` and starts in
 `C:\Settlers4\Exe`. `vfs.c` maps paths below that root to the player's
 game folder for reading and to the user folder (`--user-dir`) for
 everything written; a file the game opens for writing is copied into the
-user folder first. Names match case-insensitively on every host. Paths
+user folder first. Without `--user-dir` a windowed run uses the system's
+per-user data folder (`SDL_GetPrefPath`: `%APPDATA%\ReSettlered4`,
+`~/.local/share/ReSettlered4`, `~/Library/Application
+Support/ReSettlered4`); a headless run without it has no user folder, and
+every write fails with a log line. Names match case-insensitively on every host. Paths
 outside the root do not exist. The runtime never writes to the game
 folder.
 

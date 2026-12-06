@@ -340,6 +340,17 @@ void video_pump(void)
     }
 }
 
+char *video_pref_path(void)
+{
+    char *p = SDL_GetPrefPath("", "ReSettlered4");
+    if (!p)
+        fatal("no folder for user data: %s; give one with --user-dir", SDL_GetError());
+    size_t n = strlen(p);
+    while (n > 1 && (p[n - 1] == '/' || p[n - 1] == '\\'))
+        p[--n] = 0;
+    return p;
+}
+
 /* 24-bit bottom-up BMP: no library needed, and every viewer opens it */
 void video_save_screenshot(void)
 {

@@ -66,7 +66,7 @@ build/resettlered4 -g orig --headless --user-dir SCRATCH/user
 | Option | Meaning |
 |---|---|
 | `-g DIR` | the game's install folder (holding `Exe/`, `Gfx/`, ...) |
-| `--user-dir DIR` | where everything the game writes goes |
+| `--user-dir DIR` | where everything the game writes goes; default: the system's per-user data folder (`%APPDATA%\ReSettlered4` on Windows), none when headless |
 | `--headless` | no window, no sound |
 | `--log FILE` | also write the log to a file |
 | `--screenshot F` | write the last frame to `F` (BMP) at exit and on a stop |

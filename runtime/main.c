@@ -56,7 +56,8 @@ static void usage(void)
     fprintf(stderr,
             "usage: resettlered4 [options]\n"
             "  -g DIR          the game's install folder, holding Exe/ and Gfx/ (default: .)\n"
-            "  --user-dir DIR  folder for saved games and settings\n"
+            "  --user-dir DIR  folder for saved games and settings (default: the system's\n"
+            "                  per-user data folder, none when headless)\n"
             "  --headless      no window, no sound\n"
             "  --log FILE      also write the log to FILE\n"
             "  --screenshot F  write the last frame to F (BMP) at exit and on a stop\n"
@@ -105,6 +106,14 @@ int main(int argc, char **argv)
     }
     if (log_path && !(log_file = fopen(log_path, "w")))
         fatal("cannot write the log %s", log_path);
+    /* Everything the game writes goes to the user folder: settings, saves,
+     * and the graphics set a campaign copies into place. Without
+     * --user-dir a player's run uses the system's folder for per-user
+     * data; a headless run keeps none, so tests never touch real data. */
+    if (!opt.user_dir && !opt.headless)
+        opt.user_dir = video_pref_path();
+    if (opt.user_dir)
+        rt_log("user folder %s", opt.user_dir);
 
     /* ExitProcess ends in exit() */
     atexit(video_save_screenshot);

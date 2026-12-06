@@ -1,0 +1,8 @@
+{
+  "sha256": "647f7534aaaedffa93534e4cb9b24bfcf91524828ff0364d88973be58139e255",
+  "notes": {
+    "module": "MSVCIRT.DLL 6.00.8168.0 as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

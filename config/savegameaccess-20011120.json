@@ -1,0 +1,8 @@
+{
+  "sha256": "f9a60665e54070e26643afb0056bc587d055dbb17bd0a4fc95fe70a0e1ca5fed",
+  "notes": {
+    "module": "SaveGameAccess.dll (savegame headers)"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

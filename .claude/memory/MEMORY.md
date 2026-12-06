@@ -2,3 +2,4 @@
 - [Technical decisions](technical-decisions.md): fixed module bases, magic import addresses, one global CPU state
 - [antislop always](feedback-antislop.md): load antislop + copywriting before writing code/docs; no em/en dashes
 - [one-line commits](feedback-commits.md): commit only when asked, single-line messages
+- [shell eats backslashes](feedback-shell-backslashes.md): use Edit/Write, not Bash heredocs, for text with backslashes

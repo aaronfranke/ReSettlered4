@@ -1,54 +1,236 @@
 # Continuation
 
-Where the work stands and what comes next. Read `CLAUDE.md`, then
-`docs/roadmap.md` and `docs/game-notes.md`. Delete this file when its
-points live in the docs.
+Where the work stands and everything needed to pick it up, on this
+machine or another. Read `CLAUDE.md` first, then this file, then
+`docs/roadmap.md`, `docs/architecture.md` and `docs/game-notes.md`.
+Delete this file when its points live in the docs.
 
-## State
+## State in one paragraph
 
-Milestone 1 is done (not committed yet, the owner decides when). With the
-GOG game in `orig`:
+The whole game is translated (22 modules) and runs natively up to the
+**main menu**: start-up, GfxEngine's Direct3D capability check, Miles
+without a sound device, the graphics and sound archives mapped, the
+slideshow skipped, then the menu drawn frame after frame in the main
+loop and shown in an SDL3 window. Checked by screenshot (background, ten
+buttons with labels, copyright and version line, colours right). Tested
+headless and windowed for a few seconds each. **Not tested:** clicking
+in the menu, keyboard, a Linux build.
+
+Milestones 1 to 3 of `docs/roadmap.md` are done, milestone 4 (input and
+the menus) has started.
+
+## Git: what is committed
+
+Only milestone 1 is committed (`b3f4466`, "Recompiler and headless
+runtime: S4_Main, MSVCRT and MSVCP60 run up to WinMain's Version.txt
+check"). **Everything since is uncommitted** and exists only in the
+working tree of the machine it was written on: milestones 2 and 3, about
+25 changed and 35 new files (all `config/*.json` except the first three,
+`runtime/video.c`, `runtime/mmx.h`, most of `runtime/win32/`,
+`third_party/stb/`, `third_party/liberation-fonts/`, `tools/bin2c.c`,
+plus changes to the recompiler, loader, docs and memory). To continue on
+another machine the owner has to have it committed and pushed first.
+Commit only when the owner asks; one-line message, no body, no
+trailers.
+
+## Setting up a machine
+
+1. Clone `git@github.com:fthomys/ReSettlered4.git`.
+2. Windows: MSYS2 with, in the UCRT64 shell,
+   `pacman -S --needed make git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-python`.
+   Linux: gcc or clang, make, pkg-config, SDL3 development package,
+   Python 3 (never built there yet).
+3. For analysis scripts: `pip install pefile capstone pillow` (Pillow
+   turns the BMP screenshots into PNG for viewing).
+4. Link the installed GOG game as `orig` in the checkout:
+   `New-Item -ItemType Junction -Path orig -Target "C:\GOG Games\Settlers 4 Gold"`
+   (Windows; remove only with `cmd /c rmdir orig`) or
+   `ln -s /path/to/settlers4 orig`.
+5. Copy `.claude/memory/*` into Claude Code's memory folder for the
+   checkout (`~/.claude/projects/<path>/memory/`), and copy back what
+   changed before committing.
+6. `make -j` (from another Windows shell:
+   `MSYSTEM=UCRT64 /c/msys64/usr/bin/bash.exe -lc "cd /c/path/to/checkout && make -j16"`).
+   A full build regenerates `gen/` from the game and compiles about 150
+   files; it takes a few minutes. If the link fails right after a
+   regenerate (`collect2: ld returned 1`), run make again: a race.
+
+## Running and testing
 
 ```
-make
-build/resettlered4 -g orig --headless --user-dir SCRATCH/user -v
+build/resettlered4 -g orig --user-dir SCRATCH/user                     # window, play
+build/resettlered4 -g orig --headless --user-dir SCRATCH/user \
+    --exit-after 25000 --screenshot SCRATCH/shot.bmp > SCRATCH/run.log 2>&1
 ```
 
-runs `MSVCRT`'s and `MSVCP60`'s entry points, the executable's start-up
-and `WinMain` up to opening `Version.txt`, then stops with
+- The menu is up after about 15 to 20 seconds headless; 25000 ms is a
+  safe `--exit-after` for a screenshot of it.
+- `-v` logs every native call with its caller. Use it to find the next
+  stop, but not for long runs: the main loop writes hundreds of MB per
+  minute (`timeGetTime`, `PeekMessageA` every frame). Without
+  `--exit-after` a run never ends on its own now.
+- `SCRATCH` is a scratch folder outside the checkout. Never the owner's
+  real data, never the game folder. Screenshots show game artwork: look
+  at them, never commit them.
+- A helper used so far (keep it in the scratch folder, not the repo):
 
-```
-missing import bb_support!??0CBBFileException@@QAE@HPBD@Z, called from 0x00588fb3
-```
+  ```
+  make -j16 2>&1 | grep -E 'error|warning'
+  build/resettlered4.exe -g orig ${HEADLESS---headless} --user-dir $S/user \
+      --screenshot $S/shot.bmp --exit-after ${1:-20000} $V > $S/run.log 2>&1
+  tail -20 $S/run.log
+  ```
 
-## Next
+  For the next stop: run with `V=-v` and without `--exit-after`, then
+  `grep -v 'Heap\|CriticalSection\|MultiByte\|LCMap\|WideChar\|Interlocked\|TlsGetValue\|LastError\|ReadFile\|SetFilePointer\|timeGetTime\|GetTickCount\|QueryPerformanceCounter' run.log | tail`.
+- BMP to PNG for viewing:
+  `python -c "from PIL import Image; Image.open('shot.bmp').save('shot.png')"`.
 
-1. Add the game's DLLs to `config/modules.json` (one config per DLL,
-   sha256 from `tools/pescan.py`), starting with `BB_Support.dll`. Their
-   preferred bases may collide; the recompiler then picks the next free
-   slot if the DLL has relocations. Check the coverage the recompiler
-   prints and `gen/analysis.log`.
-2. SEH in the runtime: `RaiseException` builds an `EXCEPTION_RECORD` and a
-   `CONTEXT` on the guest stack, walks the `fs:[0]` chain and calls each
-   handler through `guest_call`; `RtlUnwind` calls the handlers with the
-   unwinding flag and resets `fs:[0]`. The handler that catches resumes at
-   a guest address with a new `ESP`: that needs a way out of the nested
-   host calls (the shadow stack already unwinds on a return to an outer
-   frame; a `longjmp` to the frame that owns the target may be needed).
-   Find out first whether the game catches the `CBBFileException` and
-   write it into `docs/game-notes.md`.
-3. Then keep running and implementing what stops it, toward milestone 2.
+## How to work a stop
+
+The runtime stops loudly at the first thing it cannot do
+(`docs/development.md`, When it stops). The loop that got the game this
+far:
+
+1. Run with `-v`, read the stop and the guest call stack.
+2. Look at the caller in the generated code: every instruction is a
+   comment above its C statement. Find it with
+   `grep -l "/\* 18c10369:" gen/*.c`, then read the lines around it
+   (`grep "/\*"` gives the disassembly only). Strings and tables come
+   from the PE file with `pefile` (`pe.get_memory_mapped_image()`, base
+   from the module table in `docs/architecture.md`).
+3. Find out what the game expects, write it into `docs/game-notes.md`
+   with addresses, then implement exactly that in `runtime/win32/`.
+   Unknown flags or modes stop with `fatal()` instead of being guessed.
+4. The function containing an address: the nearest entry below it in
+   `gen/functable.c` (the `_orig` function a `code_NNN.c` shows around an
+   address can be a different one).
+5. Class names: a vtable's slot -1 points to the complete object locator,
+   +12 of that to the type descriptor, +8 of that to the name
+   (`.?AVCStateSlideshow@@`).
+
+## Pitfalls learned
+
+- A native function that calls guest code uses `guest_call()`; if it
+  returns false an exception unwound past us and the native must return
+  at once, without `RET_STD`.
+- `RET_STD` does not return: write `return;` after it on early exits.
+- Native function arguments: `ARG(0)` is the first, at `ESP+4`.
+- COM objects: guest memory `[vtable][host index]`, `COM_INDEX(obj)`;
+  vtables from `com_vtable(dll, iface, method names)` in public header
+  order. An unimplemented method stops with `Iface::Method`.
+- The Bash tool eats backslashes in heredocs and inline Python
+  (`\n` in C strings, `\\` in paths). Edit text with backslashes through
+  the Edit or Write tools only.
+- Module names: `same_module()` in `loader.c` takes the base name after
+  `/` or `\`; the game passes full Windows paths to `LoadLibraryA`.
+- Code page: GDI text maps Windows-1252; elsewhere 0x80 to 0x9f are
+  still treated as Latin-1.
+- The recompiler reruns when `recomp/` or `config/*.json` change; `make`
+  then rebuilds only the generated files whose text changed.
+
+## What exists (runtime map)
+
+| File | What |
+|---|---|
+| `runtime/main.c` | options (`-g`, `--user-dir`, `--headless`, `--log`, `--screenshot`, `--exit-after`, `-v`), start |
+| `runtime/loader.c` | maps and binds modules, `DllMain` order, on-demand `LoadLibraryA`, resources |
+| `runtime/video.c` | SDL3 window, present RGB565, mouse events, cursor, screenshot, `--exit-after` |
+| `runtime/vfs.c` | `C:\Settlers4` mapped to game folder (read) and user folder (write) |
+| `runtime/win32/kernel32.c` | files, file mappings (read-only copies), heaps, Global memory, modules, locale, profile strings |
+| `runtime/win32/window.c` | classes, windows, message queue, timers, mouse and cursor functions |
+| `runtime/win32/user32.c` | wsprintf, MessageBox, icons, cursors, `LoadBitmapA`, `LoadImageA` |
+| `runtime/win32/gdi32.c` | bitmaps, DCs (memory, surface, window), `BitBlt`, fonts and text; also `GetDC`, `ReleaseDC`, `DrawTextA` |
+| `runtime/win32/com.c` | COM objects in guest memory |
+| `runtime/win32/ddraw.c` | DirectDraw 7: surfaces, flip chains, blits, color keys, clipper, caps, display modes, surface DCs |
+| `runtime/win32/d3d.c` | Direct3D 7 HAL device: caps and texture formats for the capability check; draws nothing |
+| `runtime/win32/dsound.c` | `DirectSoundCreate` fails with `DSERR_NODRIVER` (no guest threads yet) |
+| `runtime/win32/seh.c`, `advapi32.c`, `dbghelp.c`, `version.c`, `winmm.c`, `native.c` | SEH, registry in memory, debug help, version resources, timers, export tables |
+| `tools/bin2c.c` | builds the two Liberation Sans faces into the program |
+
+Recompiler changes this round: `"on_demand": true` per module in
+`config/modules.json` (`ModuleInfo.on_demand`); `wait` accepted next to
+x87 code (`looks_junk` in `recomp/an.c`); MSVCRT `memcpy` tail table
+targets in `config/msvcrt-6.00.8797.json` `extra_entries`.
+
+## Key facts about the game (details in docs/game-notes.md)
+
+- Main loop: `WinMain` calls `f_004eab90` per frame (0x582dfa). It takes
+  the next screen from the queue at 0x7b93cc. First screen
+  `CStateSlideshow` (vtable 0x5da3b0, `upsell0..9.bmp`, none in GOG),
+  then the main menu (`StateMainMenu.cpp`, vtable not looked up yet).
+- Render flags passed to `InitEngine`: 0x7b939c (bit 0
+  LandscapeHardware, bit 1 ObjectHardware, bit 4 PureSoftwareMode, bit 5
+  ForceBlit). This is where the software-rendering patch will act.
+- GfxEngine's capability check `f_18c01000` must pass even in software
+  mode; its requirements are listed in game-notes (Graphics start).
+- Language: `f_005825a0`, `GetLocaleInfoA` at 0x582791, two-letter table
+  around 0x665cd4, text loader `f_004f5650`.
+- GuiEngine2 fonts: 19 Arial entries, table 0x18809962..0x18809f9e,
+  all `ANTIALIASED_QUALITY`.
+- Miles: plugins `mp3dec.asi`, `mssv12.asi`, `mssv29.asi` loaded by
+  `LoadLibraryA` at 0x2112599a; `DirectSoundCreate` at 0x2111114c;
+  mixing thread via `CreateThread`.
+- The game believes it is installed in `C:\Settlers4` and runs in
+  `C:\Settlers4\Exe`.
+
+## Next, in order
+
+1. **Menu with the mouse.** Run windowed, click "Single Player" and the
+   others, implement what stops. Mouse events are wired
+   (`window_mouse_move`, `window_mouse_button` in `window.c`, from SDL in
+   `video.c`) but untested. `EventEngine` pumps messages
+   (`PeekMessageA` at 0x184015c1); S4_Main reads `GetCursorPos` per
+   frame (0x4eabf7) and imports `GetAsyncKeyState`, `SetCapture`,
+   `ReleaseCapture`.
+2. **Keyboard.** SDL key events to `WM_KEYDOWN`, `WM_KEYUP`, `WM_CHAR`
+   with Windows virtual key codes; `GetAsyncKeyState` for keys and mouse
+   buttons (`window_mouse_down` exists).
+3. **Language** (owner's decision): host locale to `GetLocaleInfoA`
+   (types `LOCALE_SABBREVLANGNAME` 0x03 and `LOCALE_ILANGUAGE` 0x01 so
+   far), a command-line option to override, English as fallback. First
+   find out why the menu is English while the runtime reports German
+   (`DEU`) and the game logs "language 1".
+4. **Software-rendering patch** (owner's decision): switchable, original
+   behaviour available, sets LandscapeHardware and ObjectHardware off at
+   the flags above. `patches/s4/` exists and is empty; look at how
+   ReSettlered II (`C:\Users\fthom\projects\ReSettlered` on the owner's
+   machine) switches its patches and follow that.
+5. **Start a single-player map**; expect new DirectDraw paths (Lock-heavy
+   software rendering) and file formats.
+6. **Cooperative guest threads** (owner's decision): own CPU state and
+   guest stack per thread, coroutines on the one host thread, switched in
+   `Sleep`, `WaitForSingleObject`, the message functions and timers.
+   Then DirectSound and `waveOut` on SDL audio so Miles plays, and Bink
+   videos. `mp3dec.asi` is only 48% covered: expect `extra_entries`.
+
+## Known gaps
+
+- Coverage below 90%: `MapAccess.dll` 51%, `SaveGameAccess.dll` 49%,
+  `mp3dec.asi` 48%, `S4_BBGCClient.dll` 79%, `EconomyAI.dll` 84%
+  (full table in `docs/architecture.md`).
+- Direct3D draws nothing; any drawing method stops with its name.
+- No sound, no keyboard, critical sections do nothing.
+- `Gfx\0.p24` (the 4444 palette) is missing in the GOG copy; the game
+  logs it and goes on.
+
+## Open questions for the owner
+
+- Readable names in the generated code: demangled DLL exports, RTTI class
+  names for vtable functions, import thunk names, and a names list per
+  config, as comments or aliases next to `f_XXXXXXXX` (not decided).
 
 ## Decisions on record
 
 - The recompiler is C with Capstone, the build is Make.
 - `MSVCRT`, `MSVCP60` and `MSVCIRT` are translated, not replaced.
-- Miles and Bink: translate them too, to be confirmed when sound work
-  starts.
+- Miles and Bink are translated too, plugins included.
 - Windows and Linux first, then macOS; Android only when the owner asks.
 - Patches and mods must stay possible: every function has a weak alias.
-
-## Tools on this machine
-
-MSYS2 UCRT64 (gcc, make, SDL3), Python with `pefile` and `capstone` from
-pip for analysis scripts. Scratch files go to the session's scratchpad.
+- Text: bundled Liberation Sans for Arial, rendered with stb_truetype,
+  the same on every OS.
+- Sound: cooperative guest threads; until then DirectSound reports no
+  device.
+- Rendering: the game's software path first, through a switchable patch;
+  an own Direct3D 7 rasterizer may follow.
+- Language: host locale, command-line override, English fallback.

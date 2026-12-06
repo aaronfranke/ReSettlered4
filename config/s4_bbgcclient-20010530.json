@@ -1,0 +1,8 @@
+{
+  "sha256": "a7f90256f0a43eb5f9a16cf154e7dc2b3fefe8788b5a4f8feddd987243af7e8c",
+  "notes": {
+    "module": "S4_BBGCClient.dll 20010530 as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

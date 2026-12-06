@@ -1,0 +1,8 @@
+{
+  "sha256": "4915cf1fc90e33173520c725dedcd472fde77af63a10f91868d8b7c3eda4e29f",
+  "notes": {
+    "module": "MapAccess.dll 20011120 as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

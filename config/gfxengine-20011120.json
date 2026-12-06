@@ -1,0 +1,8 @@
+{
+  "sha256": "4a78e4659e9c1f216be4ad0b5afab5263d0036b7cbb5a5bf92409283092591ab",
+  "notes": {
+    "module": "GfxEngine.dll 20011120 as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

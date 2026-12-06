@@ -1,0 +1,8 @@
+{
+  "sha256": "2c178acc130934b073098c8cec96d58240da56575e45bc3f188cbd16da2a6fde",
+  "notes": {
+    "module": "BB_Support.dll 20020122 as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

@@ -27,6 +27,7 @@ typedef struct {
     uint32_t base;
     uint8_t *mem;
     Json *cfg;
+    bool on_demand;             /* DllMain waits for LoadLibraryA */
     Analyzer an;
     Program prog;
 } Module;
@@ -156,6 +157,8 @@ void recomp_run(const char *game_dir, const char *out_dir, const char *config_di
         if (!f || f->type != J_STR)
             rc_fatal("%s: module %zu has no \"file\"", list_path, i);
         m->file = xstrdup(f->str);
+        const Json *od = json_get(arr->items[i], "on_demand");
+        m->on_demand = od && od->type == J_BOOL && od->b;
         const char *slash = strrchr(m->file, '/');
         m->name = xstrdup(slash ? slash + 1 : m->file);
         char *path = resolve(game_dir, m->file);
@@ -314,9 +317,9 @@ void recomp_run(const char *game_dir, const char *out_dir, const char *config_di
                 "const ModuleInfo gen_modules[] = {\n");
     for (size_t i = 0; i < nmods; i++) {
         Module *m = &mods[i];
-        buf_addf(&b, "    {%s, %s, \"%s\", 0x%08xu, 0x%08xu, 0x%08xu, %d},\n", c_string(m->name), c_string(m->file),
-                 m->sha, m->base, m->pe.size_of_image, m->pe.entry_rva ? m->base + m->pe.entry_rva : 0,
-                 m->pe.is_dll);
+        buf_addf(&b, "    {%s, %s, \"%s\", 0x%08xu, 0x%08xu, 0x%08xu, %d, %d},\n", c_string(m->name),
+                 c_string(m->file), m->sha, m->base, m->pe.size_of_image,
+                 m->pe.entry_rva ? m->base + m->pe.entry_rva : 0, m->pe.is_dll, m->on_demand);
     }
     buf_addf(&b, "};\nconst size_t gen_nmodules = %zu;\n", nmods);
     write_text(out_dir, "modules.c", &b);

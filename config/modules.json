@@ -3,6 +3,25 @@
   "modules": [
     {"file": "Exe/S4_Main.exe", "config": "s4_main-gog-2.50.1516.json"},
     {"file": "Exe/MSVCRT.DLL", "config": "msvcrt-6.00.8797.json"},
-    {"file": "Exe/MSVCP60.DLL", "config": "msvcp60-6.00.8168.json"}
+    {"file": "Exe/MSVCP60.DLL", "config": "msvcp60-6.00.8168.json"},
+    {"file": "Exe/BB_Support.dll", "config": "bb_support-20020122.json"},
+    {"file": "Exe/MSVCIRT.DLL", "config": "msvcirt-6.00.8168.json"},
+    {"file": "Exe/GfxEngine.dll", "config": "gfxengine-20011120.json"},
+    {"file": "Exe/EventEngine.dll", "config": "eventengine-20011120.json"},
+    {"file": "Exe/GuiEngine2.dll", "config": "guiengine2-20011120.json"},
+    {"file": "Exe/mss32.dll", "config": "mss32-6.1c.json"},
+    {"file": "Exe/mp3dec.asi", "config": "mp3dec-6.1c.json", "on_demand": true},
+    {"file": "Exe/mssv12.asi", "config": "mssv12-6.1c.json", "on_demand": true},
+    {"file": "Exe/mssv29.asi", "config": "mssv29-6.1c.json", "on_demand": true},
+    {"file": "Exe/SoundEngine.dll", "config": "soundengine-20011211.json"},
+    {"file": "Exe/binkw32.dll", "config": "binkw32-1.2d.json"},
+    {"file": "Exe/VideoEngine.dll", "config": "videoengine-20011120.json"},
+    {"file": "Exe/EconomyAI.dll", "config": "economyai-20011120.json"},
+    {"file": "Exe/MapAccess.dll", "config": "mapaccess-20011120.json"},
+    {"file": "Exe/MapGenerator.dll", "config": "mapgenerator-20011120.json"},
+    {"file": "Exe/S4_BBGCClient.dll", "config": "s4_bbgcclient-20010530.json"},
+    {"file": "Exe/RTComp.dll", "config": "rtcomp-20010215.json", "on_demand": true},
+    {"file": "Exe/Utility.dll", "config": "utility-20010123.json", "on_demand": true},
+    {"file": "Exe/SaveGameAccess.dll", "config": "savegameaccess-20011120.json", "on_demand": true}
   ]
 }

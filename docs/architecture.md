@@ -14,10 +14,10 @@ player's game folder ──> recomp ──> gen/*.c ──┐
 ## Modules
 
 `config/modules.json` lists the PE files to translate, in load order, each
-with a config file in `config/` matched by sha256. Today: `S4_Main.exe`,
-`MSVCRT.DLL`, `MSVCP60.DLL`. Every other DLL the game imports is either
-implemented natively in `runtime/win32/` (the Windows DLLs) or still
-missing (the game's own DLLs, Miles, Bink).
+with a config file in `config/` matched by sha256: the executable, the
+game's own DLLs, the Microsoft C and C++ runtimes it ships, Miles
+(`mss32.dll`) and Bink (`binkw32.dll`). The Windows DLLs are implemented
+natively in `runtime/win32/`.
 
 Each module gets a fixed base at translation time: its preferred base, the
 config's `"base"`, or the next free 64 KiB slot if it has relocations.
@@ -26,11 +26,40 @@ the generated code holds final absolute addresses; the runtime applies the
 same relocation when it maps the player's file (`common/pe.c` is shared by
 both, so the two cannot disagree).
 
-| Module | Base | Size |
-|---|---|---|
-| `S4_Main.exe` | 0x00400000 | 0x636000 (no relocations, cannot move) |
-| `MSVCRT.DLL` | 0x78000000 | 0x44000 |
-| `MSVCP60.DLL` | 0x780c0000 | 0x61000 |
+| Module | Base | Size | Coverage |
+|---|---|---|---|
+| `S4_Main.exe` | 0x00400000 | 0x636000 (no relocations, cannot move) | 90.1% |
+| `BB_Support.dll` | 0x18000000 | 0x9000 | 98.7% |
+| `EventEngine.dll` | 0x18400000 | 0x6000 | 97.4% |
+| `GuiEngine2.dll` | 0x18800000 | 0x13000 | 90.8% |
+| `GfxEngine.dll` | 0x18c00000 | 0xc6000 | 96.1% |
+| `SoundEngine.dll` | 0x19000000 | 0x9000 | 97.3% |
+| `VideoEngine.dll` | 0x19400000 | 0x5000 | 91.0% |
+| `EconomyAI.dll` | 0x19800000 | 0x1c000 | 83.5% |
+| `MapAccess.dll` | 0x19c00000 | 0xc000 | 51.4% |
+| `S4_BBGCClient.dll` | 0x1a400000 | 0x16000 | 79.2% |
+| `MapGenerator.dll` | 0x1a800000 | 0x12000 | 97.2% |
+| `RTComp.dll` | 0x10000000 | 0x1e000 | 85.0% |
+| `Utility.dll` | 0x10020000 (relocated) | 0x19000 | 96.6% |
+| `SaveGameAccess.dll` | 0x1ac00000 | 0xb000 | 49.2% |
+| `mss32.dll` | 0x21100000 | 0x5e000 | 88.1% |
+| `mssv29.asi` | 0x26400000 | 0x2c000 | 84.0% |
+| `mssv12.asi` | 0x26600000 | 0x27000 | 93.0% |
+| `mp3dec.asi` | 0x26f00000 | 0x2a000 | 48.1% |
+| `binkw32.dll` | 0x30000000 | 0x6c000 | 96.5% |
+| `MSVCRT.DLL` | 0x78000000 | 0x44000 | 99.1% |
+| `MSVCIRT.DLL` | 0x780a0000 | 0x12000 | 100% |
+| `MSVCP60.DLL` | 0x780c0000 | 0x61000 | 100% |
+
+Coverage is the share of code bytes the analysis reached. All bases are
+the preferred ones except `Utility.dll`'s, which wants the same base as
+`RTComp.dll` and moves to the next free slot, as Windows would move it.
+
+A module marked `"on_demand": true` in `modules.json` is mapped at start
+like the others, but its `DllMain` runs only at the first `LoadLibraryA`
+of it, and `GetModuleHandleA` does not find it before. These are the
+DLLs the game and Miles load themselves: the three Miles plugins,
+`RTComp.dll`, `Utility.dll` and `SaveGameAccess.dll`.
 
 ## The recompiler (`recomp/`)
 
@@ -49,25 +78,41 @@ both, so the two cannot disagree).
      function: VC6 aligns functions that way, and one wrongly accepted
      candidate would block real code by overlapping it.
    A candidate is accepted only if everything it reaches decodes, stays in
-   code and does not overlap known instructions.
+   code and does not overlap known instructions, and contains no
+   instruction compilers do not emit (a list in `an.c`). `wait` is on that
+   list unless an x87 instruction or another `wait` stands next to it:
+   `fstcw` and `fstsw` are `wait` plus the store, and the CRT linked into
+   the Miles plugins puts a `wait` after stores to raise pending FPU
+   exceptions.
+
+   Two passes seed code that nothing calls directly:
+   - C++ exception handling (`eh_seeds`): every `mov eax, FuncInfo; jmp`
+     handler stub whose FuncInfo starts with the magic 0x1993052x, the
+     unwind funclets of its unwind map, the catch blocks of its try map,
+     and each catch block's continuation (the `mov eax, addr; ret` the
+     block ends with).
+   - Import thunks (`thunk_seeds`): `jmp [IAT slot]` after filler, a `ret`
+     or another thunk. Data points at them (an imported copy constructor
+     in a `ThrowInfo`), and they are 6 bytes apart, not 16-byte aligned.
 3. **Jump tables**: VC6 `cmp reg, N; ja; jmp [reg*4 + table]`, with or
    without a byte table in between. A table may start with one unused slot
    (MSVCRT's `memmove`). A table jump in the generated code accepts any
    table target of its function, because `memmove` indexes one table with
-   negative values and reads its neighbour.
+   negative values and reads its neighbour. Where no bounds check marks
+   the table at all (MSVCRT's `memcpy` tail at 0x7801022c), its targets
+   are listed in the config's `extra_entries`.
 4. **Generate** (`codegen.c`): one C function per guest function,
    `f_XXXXXXXX_orig`, with `f_XXXXXXXX` as a weak alias so a patch can
-   replace it. x87 instructions use `runtime/fpu.h`. Instructions the
-   generator does not support become a loud `rt_unimpl` call (54 today:
-   MMX, plus a few in code that is probably data).
+   replace it. x87 instructions use `runtime/fpu.h`, MMX instructions
+   `runtime/mmx.h`. Instructions the generator does not support become a
+   loud `rt_unimpl` call; there are none in the current modules.
 
 Output in `gen/`: `funcs.h`, `code_NNN.c` (150 functions per file),
 `functable.c` (address to function, sorted), `modules.c` (name, file,
 sha256, base, size, entry of each module), `analysis.log` (rejected
 candidates with the reason, and every gap of 16 bytes or more in the code
-that the analysis did not reach). The recompiler prints coverage per
-module: 87.5% of `S4_Main.exe`'s code bytes, 99.1% of `MSVCRT.DLL`, 100%
-of `MSVCP60.DLL`.
+that the analysis did not reach). The recompiler prints the coverage per
+module (table above).
 
 ## The runtime (`runtime/`)
 
@@ -108,6 +153,32 @@ Indirect calls and jumps go through `rt_call` and `rt_jump`
 (`dispatch.c`): a binary search in `gen_functable`, or a native function
 if the address is in the magic range.
 
+A native function calls back into guest code (a window procedure, an
+exception handler, a DLL entry point) with `guest_call()`: it pushes the
+arguments, then `guest_call` pushes `RT_RETURN` as the return address.
+
+### The CPU
+
+The runtime presents a Pentium MMX class CPU: `cpuid` leaf 1 reports FPU,
+TSC and MMX (no CMOV, no SSE, which the generator does not translate),
+`rdtsc` counts at 1 GHz. `EFLAGS` keeps the AC and ID bits that `popfd`
+writes, because the game detects `cpuid` by toggling ID. The MMX
+registers `cpu.mm[0..7]` are separate from the x87 stack; on real
+hardware they alias, which matters only to code that mixes both without
+`emms`.
+
+### Exceptions
+
+`RaiseException` (`win32/seh.c`) builds an `EXCEPTION_RECORD` and a
+`CONTEXT` on the guest stack and calls the handlers on the `fs:[0]`
+chain, as Windows does; MSVCRT's `__CxxFrameHandler` (translated) does
+the C++ part. A catch block ends by returning its continuation address;
+MSVCRT then resets `ESP` and jumps there, which is a return into an outer
+guest frame. The shadow stack unwinds the host stack to that frame, and
+every native function in between sees `guest_call()` return false and
+returns at once. `RtlUnwind` calls the handlers with the unwinding flag
+and pops the chain.
+
 ### Imports
 
 The loader (`loader.c`) binds every import of every translated module:
@@ -119,8 +190,60 @@ The loader (`loader.c`) binds every import of every translated module:
 A native function reads its stdcall arguments from the guest stack
 (`ARG(n)`), sets `EAX` and pops its arguments (`RET_STD`). Implemented so
 far: the parts of `KERNEL32` the C runtime and the game's start-up use
-(`win32/kernel32.c`), `WINMM`'s timer (`winmm.c`) and `VERSION`
-(`version.c`).
+(`win32/kernel32.c`), `WINMM`'s timer (`winmm.c`), `VERSION`
+(`version.c`), `ADVAPI32`'s registry in memory (`advapi32.c`), a few
+`DBGHELP` calls (`dbghelp.c`), and from `USER32` the string formatting,
+`MessageBoxA`, icons, cursors and bitmaps (`user32.c`) and the window
+model (`window.c`). Resources of the loaded modules (version, icons,
+cursors, bitmaps) are found with `module_resource()` in `loader.c`.
+File mappings are read-only copies of the file in a fresh memory region:
+the game maps its `.gfx` sets and `0.snd` whole and only reads them.
+
+COM objects (`com.c`) live in guest memory: a vtable pointer and the
+index of the host object. Every vtable slot is a native address named
+`Interface::Method`, so a method nobody implemented stops with its name.
+DirectDraw 7 (`ddraw.c`) keeps RGB565 surfaces in guest memory and shows
+whatever reaches the primary surface. Direct3D 7 (`d3d.c`) has a HAL
+device with the caps and texture formats GfxEngine's capability check
+asks for (`game-notes.md`, Graphics start); it draws nothing yet.
+DirectSound (`dsound.c`) reports no sound device until guest threads
+exist (see Threads).
+
+### Picture and text
+
+`video.c` opens an SDL3 window at the game's display mode, scaled by the
+largest whole factor that fits 80% of the desktop, with black bars when
+the window's shape differs. Each present uploads the primary surface as
+an RGB565 texture and pumps SDL's events into the message queue.
+`--screenshot` writes the last frame as a BMP at exit and on a stop;
+`--exit-after MS` ends a test run.
+
+`gdi32.c` draws GDI into the game's pixels: memory DCs over 32-bit
+bitmaps, DCs over DirectDraw surfaces (`IDirectDrawSurface7::GetDC`),
+`BitBlt` between them, and text. The game asks only for Arial; the
+runtime renders Liberation Sans, which has Arial's metrics, with
+stb_truetype (`third_party/`), both built into the program by
+`tools/bin2c.c`. Weights from 600 up take the bold face, as Windows does
+with Arial's two faces; `ANTIALIASED_QUALITY` fonts are blended, others
+are drawn at half coverage.
+
+### Windows and messages
+
+`win32/window.c` keeps window classes, windows and one message queue in
+host memory. Window procedures are guest code, called with `guest_call`
+from inside the native function that sends the message, in the order
+Windows uses: `CreateWindowExA` sends `WM_NCCREATE` and `WM_CREATE` with a
+`CREATESTRUCTA` on the guest stack; the first `ShowWindow` of a top-level
+window sends `WM_SHOWWINDOW`, the activation messages (`WM_ACTIVATEAPP`,
+`WM_NCACTIVATE`, `WM_ACTIVATE`, `WM_SETFOCUS`), `WM_SIZE` and `WM_MOVE`.
+`PeekMessageA` and `GetMessageA` return posted messages, then `WM_QUIT`,
+then due `WM_TIMER`s. A window has no frame: its client area is the
+whole window. Mouse motion and buttons from SDL become `WM_MOUSEMOVE`
+and the button messages, in display mode pixels; `GetCursorPos`,
+`SetCursorPos` and `ClipCursor` work on that position, and
+`ShowCursor`/`SetCursor` show or hide the host pointer. In a headless
+run there is no input; `GetMessageA` with nothing to wait for stops
+loudly.
 
 ### Loud stops
 
@@ -142,7 +265,7 @@ stack. `-v` logs every native call with its caller.
 `main.c` reserves memory, `load_modules()` maps and binds, then each DLL's
 entry point runs with `DLL_PROCESS_ATTACH` after those of the modules it
 imports from (`MSVCRT`, then `MSVCP60`), and finally the executable's
-entry point.
+entry point. Modules loaded on demand wait for their `LoadLibraryA`.
 
 ### Files
 
@@ -157,6 +280,9 @@ folder.
 ### Threads
 
 None yet. Miles (`mss32.dll`), Bink and the Game Channel client create
-threads (see `game-notes.md`); the plan is one host thread per guest
-thread, with a global lock so only one runs guest code at a time and
-`YIELD_CHECK()` at loop back-edges to hand over.
+threads (see `game-notes.md`). The owner's decision: cooperative guest
+threads, each with its own CPU state and guest stack, run as coroutines
+on the one host thread and switched where Windows would block or wait
+(`Sleep`, `WaitForSingleObject`, the message queue, timers). Until then
+DirectSound reports no device, and Miles and the game run without
+sound.

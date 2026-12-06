@@ -1,8 +1,14 @@
 {
   "sha256": "887eb5ce93edb7192ca3e9220f07f9ca0f94db02af5862ebcbdfcb852db99fd1",
   "notes": {
-    "module": "MSVCRT.DLL 6.00.8797.0 as shipped in the game's Exe folder"
+    "module": "MSVCRT.DLL 6.00.8797.0 as shipped in the game's Exe folder",
+    "extra_entries": "memcpy/memmove tail copies: jmp [ecx*4+0x78010330] at 0x7801022c runs with ecx -4..-1, so its table is the four dwords at 0x78010320. The analysis sees no table there; its targets are listed."
   },
-  "extra_entries": [],
+  "extra_entries": [
+    "0x78010330",
+    "0x78010337",
+    "0x78010342",
+    "0x78010353"
+  ],
   "noreturn": []
 }

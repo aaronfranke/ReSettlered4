@@ -66,7 +66,9 @@ static bool guest_rel(const char *path, char *rel, size_t n)
 static bool match_path(const char *dir, const char *rel, char *out, size_t n)
 {
     snprintf(out, n, "%s", dir);
-    bool exists = true;
+    /* the user folder may not exist yet: then not even the root is there */
+    struct stat st;
+    bool exists = !stat(dir, &st) && S_ISDIR(st.st_mode);
     char buf[600];
     snprintf(buf, sizeof buf, "%s", rel);
     for (char *save = NULL, *p = strtok_r(buf, "/", &save); p; p = strtok_r(NULL, "/", &save)) {

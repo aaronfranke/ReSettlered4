@@ -1,0 +1,8 @@
+{
+  "sha256": "4ac3c8b3f791c70647c8baddb2c8b4494d41bdc81e71020609682390400efdbd",
+  "notes": {
+    "module": "EconomyAI.dll 20011120 as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

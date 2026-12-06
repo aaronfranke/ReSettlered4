@@ -700,6 +700,59 @@ H(cwd) { UNUSED; (void)ins; emit(e, "DX = (AX & 0x8000) ? 0xFFFF : 0;"); }
 H(cdq) { UNUSED; (void)ins; emit(e, "EDX = (uint32_t)((int32_t)EAX >> 31);"); }
 H(nop) { UNUSED; (void)e; (void)ins; }
 
+/* ---- MMX: cpu.mm[] and the functions in runtime/mmx.h ---- */
+
+static bool is_mm(const Operand *o)
+{
+    return o->kind == OP_REG && o->reg[0] == 'm' && o->reg[1] == 'm';
+}
+
+static char *mm(const Operand *o)
+{
+    return af("cpu.mm[%c]", o->reg[2]);
+}
+
+/* a 64-bit MMX source: register, memory quadword or shift count */
+static char *mm_src(Em *e, const Operand *o, const Insn *ins)
+{
+    if (is_mm(o))
+        return mm(o);
+    if (o->kind == OP_IMM)
+        return af("(uint64_t)0x%xu", o->imm & 0xff);
+    if (o->kind == OP_MEM)
+        return af("RQ(%s)", ea(e, o, ins, false));
+    rc_fatal("bad MMX operand at 0x%x", ins->addr);
+}
+
+H(movd)
+{
+    UNUSED;
+    if (is_mm(&OPS[0]))
+        return emit(e, af("%s = (uint64_t)(uint32_t)(%s);", mm(&OPS[0]), rd(e, &OPS[1], ins, 4)));
+    emit(e, wr(e, &OPS[0], ins, af("(uint32_t)%s", mm(&OPS[1])), 4));
+}
+
+H(movq)
+{
+    UNUSED;
+    if (is_mm(&OPS[0]))
+        return emit(e, af("%s = %s;", mm(&OPS[0]), mm_src(e, &OPS[1], ins)));
+    emit(e, af("WQ(%s, %s);", ea(e, &OPS[0], ins, false), mm(&OPS[1])));
+}
+
+/* everything of the form mm = op(mm, src) */
+H(mmx)
+{
+    UNUSED;
+    if (!is_mm(&OPS[0]))
+        rc_fatal("MMX instruction without an MMX destination at 0x%x", ins->addr);
+    emit(e, af("%s = mmx_%s(%s, %s);", mm(&OPS[0]), ins->mn, mm(&OPS[0]), mm_src(e, &OPS[1], ins)));
+}
+
+/* the x87 stack and the MMX registers are kept apart, so there is nothing
+ * to hand back */
+H(emms) { UNUSED; (void)e; (void)ins; }
+
 H(xlatb)
 {
     UNUSED;
@@ -1546,6 +1599,17 @@ H(ud2) { UNUSED; emit(e, af("rt_unimpl(0x%xu, \"ud2\"); return;", ins->addr)); }
 static const struct { const char *name; Handler *h; } HANDLERS[] = {
     {"mov", i_mov}, {"movzx", i_movzx}, {"movsx", i_movsx}, {"lea", i_lea}, {"xchg", i_xchg},
     {"bswap", i_bswap}, {"cbw", i_cbw}, {"cwde", i_cwde}, {"cwd", i_cwd}, {"cdq", i_cdq},
+    {"movd", i_movd}, {"movq", i_movq}, {"emms", i_emms},
+    {"paddb", i_mmx}, {"paddw", i_mmx}, {"paddd", i_mmx}, {"paddsb", i_mmx}, {"paddsw", i_mmx},
+    {"paddusb", i_mmx}, {"paddusw", i_mmx}, {"psubb", i_mmx}, {"psubw", i_mmx}, {"psubd", i_mmx},
+    {"psubsb", i_mmx}, {"psubsw", i_mmx}, {"psubusb", i_mmx}, {"psubusw", i_mmx}, {"pmullw", i_mmx},
+    {"pmulhw", i_mmx}, {"pmaddwd", i_mmx}, {"pand", i_mmx}, {"pandn", i_mmx}, {"por", i_mmx},
+    {"pxor", i_mmx}, {"pcmpeqb", i_mmx}, {"pcmpeqw", i_mmx}, {"pcmpeqd", i_mmx}, {"pcmpgtb", i_mmx},
+    {"pcmpgtw", i_mmx}, {"pcmpgtd", i_mmx}, {"packsswb", i_mmx}, {"packssdw", i_mmx},
+    {"packuswb", i_mmx}, {"punpcklbw", i_mmx}, {"punpcklwd", i_mmx}, {"punpckldq", i_mmx},
+    {"punpckhbw", i_mmx}, {"punpckhwd", i_mmx}, {"punpckhdq", i_mmx}, {"psllw", i_mmx},
+    {"pslld", i_mmx}, {"psllq", i_mmx}, {"psrlw", i_mmx}, {"psrld", i_mmx}, {"psrlq", i_mmx},
+    {"psraw", i_mmx}, {"psrad", i_mmx},
     {"nop", i_nop}, {"wait", i_nop}, {"fwait", i_nop}, {"fnop", i_nop}, {"xlatb", i_xlatb},
     {"push", i_push}, {"pop", i_pop}, {"pushal", i_pushal}, {"pushad", i_pushal}, {"pushaw", i_pushal},
     {"popal", i_popal}, {"popad", i_popal}, {"popaw", i_popal}, {"pushfd", i_pushfd}, {"pushf", i_pushfd},

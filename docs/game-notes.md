@@ -30,7 +30,10 @@ The GOG installer writes these values under `HKLM\Software\BlueByte\Settlers4`
 | `Settlers4\Extra2` | `CDVersion` | dword 1090 (Trojans add-on) |
 | `Settlers4\S4Editor` | `Language`, `Version` (1644), `EditorPath`, `Help`, `DataPath`, `UserMapDir`, `SourceMapDir` | |
 
-The runtime has to answer these registry reads itself. The install also
+The runtime answers these reads from a registry in memory
+(`runtime/win32/advapi32.c`), seeded with the values above and `Path` =
+`C:\Settlers4`. Keys it does not know, such as the CPU key of the CPU
+check, are reported as missing. The install also
 registers a compatibility shim database (`goggame.sdb`) and enables the
 Windows DirectPlay feature (`directplay.cmd`); neither matters to us.
 
@@ -181,12 +184,203 @@ What `WinMain` (0x582800) does first, as far as the runtime has run it:
    `Gfx`, `Config` and `Save` again.
 4. Through `MSVCRT`'s `fopen` it opens `Version.txt` in the install folder
    (the call returning to 0x588f9c). GOG's copy has no such file, so the
-   open fails and the game constructs a `CBBFileException`
-   (`BB_Support.dll`, the call returning to 0x588fb3) to throw. Whether a
-   handler catches it is not known yet.
+   open fails and the game throws a `CBBFileException` (`BB_Support.dll`,
+   constructed by the call returning to 0x588fb3). A handler in `WinMain`
+   catches it and the start continues.
+5. `BB_Support` starts its trace log: it searches `Log\Trace???.txt` and
+   creates the next free number (`Log\Trace001.txt`, ...). Everything it
+   logs also goes to `OutputDebugStringA` (the runtime prints those lines
+   as `debug:`). It loads `DbgHelp.dll` and writes the list of loaded
+   modules into the trace.
+6. `GetComputerNameA` (0x582c06), then the registry value `SerialNumber`
+   under `HKLM\SOFTWARE\BlueByte\Settlers4` (0x5834ea; GOG writes none and
+   the game goes on without it), then `GetCommandLineA` (0x58328d).
+7. The CPU check, `f_004e2a70` called at 0x582c3c (details below). If it
+   finds no MMX, `WinMain` shows "The Settlers IV needs a CPU with MMX
+   instruction set!" (string 0x665f04, English and German) and quits.
+8. Winsock: `LoadLibraryA` of the Winsock DLL (0x57e5df) and
+   `GetProcAddress` of 20 functions (`WSAStartup`, `socket`, `sendto`,
+   `recvfrom`, `gethostbyname`, ...).
+9. `f_00583060` clears the read-only attribute of every file matching
+   `Gfx\1.*` and `Gfx\35.*` (`FindFirstFileA`, then
+   `SetFileAttributesA(name, FILE_ATTRIBUTE_NORMAL)` at 0x58314b), a
+   leftover of CD installs.
+10. The language, `f_005825a0` (details below), then the texts: the game
+    tries `Txt\S4_Texts.dat<n>` as a loose file (missing in this copy) and
+    reads them from `game.lib` ("3836 strings in file version 21").
+11. Right after opening `game.lib` it tries to open, one by one, about 150
+    loose files: `Config\*.cfg` (`AINames.cfg`, `Balancing.cfg`, ...),
+    `GameData\*.xml` (`buildingInfo.xml`, `jobInfo.xml`, ...),
+    `Menu\GUISet*.DAT` and `Script\*.txt`. None exists in this copy. The
+    names look like the contents of `game.lib`, so a loose file probably
+    overrides the archive's copy (not verified).
+12. The settings: `Config\GameSettings.cfg`, `Config\Video.cfg` and
+    `.\\Config\MiscData1.cfg` are read; `GameSettings.cfg` is then written
+    back (`CREATE_ALWAYS`, twice), which lands in the user folder.
+13. The window (details below), then `GfxEngine` (0x4eafe5 and further
+    down `f_004ec100`) creates its engine object and DirectDraw.
+14. `SoundEngine` starts Miles (0x4eb022, details below).
+15. The data: `GfxManager` maps the `Gfx\*.gfx` sets and `Snd\0.snd`
+    (details below), then `RTComp.dll` is loaded (0x4eca7c).
+16. The main loop: `WinMain` calls `f_004eab90` once per frame (0x582dfa)
+    until it returns false; that function also builds each new screen
+    (details below).
 
-Code between 0x4e3537 and 0x4e393e uses `cpuid` and `rdtsc`, probably a
-CPU check (not run yet).
+Missing optional files are reported by exceptions that the game catches,
+for example `Gfx\0.dil` and `Gfx\0.jil`.
+
+#### CPU check
+
+`f_004e2a70` calls `f_004e2f80`, which reads `~MHz` (also tried as `~Mhz`
+and `~mhz`) from `HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0`,
+measures the clock with `rdtsc` against `QueryPerformanceCounter` three
+times at raised thread priority (`f_004e3290`), calls `GetSystemInfo` and
+`GlobalMemoryStatus`, and stores the MMX flag in the byte **0x7b8afc**:
+bit 23 of the `cpuid` leaf 1 `EDX` that `f_004e3520` returns. `WinMain`
+tests that byte at 0x582c48.
+
+`f_004e3520` runs `cpuid` only if `f_004e36f0` says the CPU has it:
+that function flips the ID bit (bit 21) of `EFLAGS` with
+`pushfd`/`popfd` and checks that the change sticks. A neighbour,
+`f_004e3720`, does the same with 16-bit `pushf`. So the CPU model must
+keep the ID and AC bits of `EFLAGS`, or the game sees no `cpuid` and no
+MMX.
+
+#### Language
+
+`f_005825a0` asks `GetLocaleInfoA(LOCALE_SYSTEM_DEFAULT,
+LOCALE_SABBREVLANGNAME)` (0x582791) and compares the first two letters
+with a table of 26 codes (strings around 0x665cd4: `TH`, `SV`, `SW`, `SP`,
+`RU`, `PL`, `PO`, `NO`, `KO`, `JA`, `JP`, ...). The index it finds goes to
+the text loader `f_004f5650` (0x582ca3). So the language of the texts
+follows the Windows locale, not the registry value `Language`. With the
+runtime's de-DE locale (`DEU`) the game picks language 1 ("Init strings
+for language 1").
+
+#### Window
+
+`f_00581c00` registers the class `"S4"` (string 0x604828) with
+`RegisterClassExA`: icon 0x72 of the executable, the standard arrow
+cursor, and as window procedure the function `EventEngine` returns from
+`IEventEngine::GetEventFunction`. `WinMain` then calls `CreateWindowExA`
+(0x582d89) with style `WS_POPUP`, size `gfxwidth` x `gfxheight`.
+
+These settings come from the section `COMMANDLINE` of the game's
+configuration (read by `f_004e8490`):
+
+| Address | Key | Use |
+|---|---|---|
+| 0x7b8d98 | `gfxfullscreen` | default 1 (set at 0x4ec2ab) |
+| 0x7b8dc8 | `gfxwidth` | window width |
+| 0x7b8cb0 | `gfxheight` | window height |
+
+In fullscreen mode (`gfxfullscreen` != 0) the window stays hidden
+(`ShowWindow(hwnd, SW_HIDE)` at 0x582da9) and the game calls
+`EnableWindow(NULL, FALSE)` (0x582db3, a call Windows rejects); otherwise
+it calls `ShowWindow(hwnd, SW_SHOWNORMAL)`. In the first run the window
+was 1280x1024, while `GfxEngine` then set up an 800x600 exclusive mode
+for the menu ("GUI only mode").
+
+#### Graphics start
+
+`GfxEngine` logs the requested render configuration (hardware landscape
+and objects, filtering, fullscreen, "GUI only mode: 1", 800x600), finds
+`ddraw.dll` with `GetModuleHandleA` (0x18c01050) and asks
+`GetProcAddress` for `DirectDrawCreateEx` (0x18c01082), called at
+0x18c010b7.
+
+`S4_Main` passes the render configuration to `InitEngine` (import at
+0x5c11d4, called at 0x4ec492) as flags in **0x7b939c**:
+
+| Bit | Setting | Config object, value |
+|---|---|---|
+| 0 | `LandscapeHardware` | 0x7b8d20, 0x7b8d28 |
+| 1 | `ObjectHardware` | 0x7b8db0, 0x7b8db8 |
+| 2 | from 0x7b8b80 | |
+| 3 | from 0x7b8e68 | |
+| 4 | `PureSoftwareMode` | 0x7b8e00, 0x7b8e08 |
+| 5 | `ForceBlit` | 0x7b8d60, 0x7b8d68 |
+
+`InitEngine` (0x18c07851) always runs the hardware check `f_18c01000`,
+also in software mode, and fails as a whole if it fails; there is no
+fallback. When `InitEngine` reports error 0x1b the game sets 0x7b8e70
+("HARDWARE OBJECTS IS DISABLED!"); another error sets 0x7b8e6c and
+0x7b8e70 ("HARDWARE IS COMPLETELY DISABLED!"). The check, with its
+error strings at 0x18c38070-0x18c383c0:
+
+1. `IDirectDraw7::GetCaps` (0x18c01523) into the driver `DDCAPS`
+   (`dwSize` 0x17c), emulation caps NULL. `dwVidMemTotal` plus the bytes
+   of the display mode must reach 0x7a1200, else error 0xd ("Not enough
+   video memory"). `dwCaps` needs `DDCAPS_BLT` (0x40) and
+   `DDCAPS_BLTCOLORFILL` (0x4000000), else error 0xe, and
+   `DDCAPS_COLORKEY` (0x400000), else error 0xf.
+2. A method at +0x44 of GfxEngine's own blitter object at `[esi+0x40]`.
+3. `IDirect3D7::CreateDevice` (0x18c01608) with
+   `IID_IDirect3DHALDevice` (GfxEngine's copy at 0x18c353a8) on a 32x32
+   3D surface; failure is error 0x10.
+4. `IDirect3DDevice7::GetCaps`: `dwDevCaps` needs 0x200 and 0x400,
+   `dwDeviceRenderBitDepth` needs `DDBD_16` (0x400), minimum texture size
+   at most 0x80, maximum texture width at least 0x100 (0x200 or more
+   sets a flag), else error 0x12. `dwMaxTextureRepeat` goes to
+   0x18c3908c. The triangle `dwDestBlendCaps` needs bit 4, else error
+   0x13. A PCI device id 0x3d07 (Permedia2) only logs a warning.
+5. `IDirect3DDevice7::EnumTextureFormats` with the callback
+   `f_18c01f20`: it skips formats with flags 0xe0000, a FourCC or a bit
+   count other than 16, and records 555 and 565 without alpha (one of
+   them is required, else error 0x15) and 4444 and 1555 with alpha (4444
+   missing only logs a warning). Device ids 0x8a22, 0x8a13 and 0x9102
+   (Savage) are error 0x1a.
+
+Afterwards `S4_Main` enumerates display modes; the callback
+`f_18c100a0` notes which of 640x480, 800x600, 1024x768, 1280x1024 and
+1600x1200 exist at 16 bits (bytes +0x6f6..+0x6fa of the engine object
+at 0x18c664f4). Mouse pointer masks come from bitmap resources: a 32x32
+bitmap per pointer through `LoadBitmapA`, a memory DC and `GetPixel`
+(`f_18c10340`).
+
+#### Sound start
+
+`SoundEngine` (0x190010c8) starts Miles. Miles reads `win.ini` [`MSS`]
+`MSSDebug` (default `None`), looks for `*.mix` and `*.asi` in the `Exe`
+folder and loads each plugin with `LoadLibraryA` (0x2112599a): the GOG
+copy has `mp3dec.asi`, `mssv12.asi` and `mssv29.asi`. The plugins export
+nothing; each registers its interface with `RIB_register_interface`, as
+a table of function pointers built in code (for example 0x26f01c10 at
+0x26f0173c). Miles then finds the game window (`GetTopWindow`,
+`GetWindowThreadProcessId`, `GetWindowLongA(GWL_HINSTANCE)`, 0x21101ced)
+and calls `DirectSoundCreate` through `GetProcAddress` (0x2111114c). If
+that fails the game goes on without sound.
+
+#### Loading the data
+
+`GfxManager` ("Enabling GfxFile n") opens each set with `CreateFileA`,
+`CreateFileMappingA` (read-only) and `MapViewOfFile` of the whole file
+(`f_0058a360`, calls at 0x58a524 and 0x58a58b), and closes the file
+handle at once. Missing optional files (`Gfx\0.p24`, the 4444 palette;
+`Gfx\0.pa6`, `Gfx\0.pil`) are logged and skipped. `RTComp.dll` is
+loaded with `LoadLibraryA` (0x4eca7c) and asked for `GetLibVersion` and
+`GetLibInstance`.
+
+#### Screens
+
+`f_004eab90`, the per-frame function, takes the next screen from a
+queue at 0x7b93cc and builds it with the factory stored there
+(0x4eace2). The first screen is `CStateSlideshow` (vtable 0x5da3b0): it
+creates a GUI surface and tries `LoadImageA(NULL, "upsell<n>.bmp",
+IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE)` (or `downsell<n>.bmp`, chosen by
+0x7b8a08) for n = 0 to 9 (counter 0x7b8a0c, call at 0x4e1ee6). The GOG
+copy has none of these files, so the screen ends at once and the main
+menu follows (`StateMainMenu.cpp`).
+
+#### Menu text
+
+`GuiEngine2` creates its fonts at start from a table of 19 entries of
+0x54 bytes whose face names run from 0x18809962 to 0x18809f9e. Every
+entry is `Arial`; weights are 100 to 800. A byte before each name selects
+`ANTIALIASED_QUALITY` (4); all 19 have it set. The height is scaled with
+`MulDiv(height, 4 * GetDeviceCaps(LOGPIXELSY), 0x176)` (0x188076fc). Text
+is drawn with `DrawTextA` into the DCs of GUI surfaces
+(`IDirectDrawSurface7::GetDC` through `IGfxEngine::GetGuiSurfaceDC`).
 
 ### Imports
 
@@ -228,9 +422,11 @@ Source file names left in assertion strings show the code layout:
 
 ## Graphics path
 
-`GfxEngine.dll` imports only `DirectDrawCreate` from `DDRAW.dll`; Direct3D
-is reached through `QueryInterface` (export `QueryD3DInterface`, message
-`The Settlers IV needs at least DirectX7.0`). It has a hardware renderer
+`GfxEngine.dll` imports only `DirectDrawCreate` from `DDRAW.dll` but
+creates its interface with `DirectDrawCreateEx` through `GetProcAddress`
+(`IDirectDraw7`); Direct3D 7 is reached through `QueryInterface` (export
+`QueryD3DInterface`, message `The Settlers IV needs at least
+DirectX7.0`). It has a hardware renderer
 (textured landscape and objects, needs 4444 textures and alpha blending)
 and a software renderer that writes 16-bit pixels into DirectDraw surfaces
 (`Set_555_GfxMode`, `Set_565_GfxMode` in `VideoEngine`,
@@ -240,7 +436,8 @@ The settings choose between them: `Config/GameSettings.cfg` has
 `LandscapeHardware` and `ObjectHardware`, `Config/Video.cfg` has
 `[ADVGAMESETTINGS] PureSoftwareMode`, `ForceBlit`, `ShowVideos`. With
 `PureSoftwareMode = 1` the game should need only DirectDraw surfaces and
-blits, which makes it the natural first target.
+blits, which makes it the natural first target. The Direct3D 7 device
+must still pass the capability check (Graphics start).
 
 `GuiEngine2.dll` draws text with GDI (`CreateFontA`, `DrawTextA`,
 `GetTextExtentPoint32A`) into GDI DCs taken from DirectDraw surfaces
@@ -260,8 +457,9 @@ buffer (`RenderToSurface`). Videos: `Video\BB_Logo.bik`, `Intro.bik`,
 
 The game modules themselves start no threads; `S4_BBGCClient.dll` (the
 long-gone Blue Byte Game Channel client, Winsock) does. `mss32.dll` and
-`binkw32.dll` create threads and use mutexes and events. Single-player
-therefore needs threads only inside the middleware.
+`binkw32.dll` create threads and use mutexes and events: Miles mixes in a
+thread of its own (`CreateThread`) and also has a `waveOut` path.
+Single-player therefore needs threads only inside the middleware.
 
 ## Data files
 
@@ -296,6 +494,9 @@ the DirectDraw surface.
   actually use (DirectDraw 1, or `IDirectDraw7` through `QueryInterface`)?
 - Which `DSOUND` function is ordinal 2 for this import, and does Miles or
   `SoundEngine` call it?
+- The main menu shows English labels although the runtime reports a
+  German locale and the game logs language 1. Where do the menu labels
+  come from?
 - Formats of `gfx.lib`, `game.lib`, `.gfx`/index files, `.snd`, `.map`.
-- Is the `CBBFileException` for the missing `Version.txt` caught, and
-  what does the game do without the file?
+- Do loose files in `Config\`, `GameData\`, `Menu\` and `Script\` override
+  the copies in `game.lib`?

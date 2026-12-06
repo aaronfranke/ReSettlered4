@@ -1,0 +1,8 @@
+{
+  "sha256": "f843d491c14fabba9eff93a59901a6b626e640284deacdd5ca067ebf7625e8c8",
+  "notes": {
+    "module": "MapGenerator.dll 20011120 as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

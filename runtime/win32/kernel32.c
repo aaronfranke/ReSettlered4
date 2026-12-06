@@ -33,7 +33,7 @@ static uint32_t exception_filter;
 
 static const char *const native_dlls[] = {
     "kernel32", "user32", "gdi32", "advapi32", "shell32", "ole32", "oleaut32", "winmm", "version",
-    "ddraw", "dsound", "dinput", "wsock32", "ws2_32", "ntdll", "imm32", "comctl32", "comdlg32",
+    "ddraw", "dsound", "dinput", "wsock32", "ws2_32", "ntdll", "imm32", "comctl32", "comdlg32", "dbghelp",
 };
 #define NNATIVE_DLLS (sizeof native_dlls / sizeof *native_dlls)
 
@@ -52,7 +52,7 @@ static uint32_t module_handle(const char *name)
 {
     uint32_t h = module_by_name(name);
     if (h)
-        return h;
+        return module_is_loaded(h) ? h : 0;
     int i = native_dll_index(name);
     return i < 0 ? 0 : NATIVE_HMODULE + (uint32_t)i * 0x10000;
 }
@@ -115,7 +115,9 @@ static void k_GetModuleHandleA(void)
 static void k_LoadLibraryA(void)
 {
     const char *name = gstr(ARG(0));
-    uint32_t h = module_handle(name);
+    uint32_t h = module_load_library(name);
+    if (!h)
+        h = module_handle(name);
     if (!h)
         fatal("LoadLibraryA(\"%s\"): not a translated module. Add it to config/modules.json if the game "
               "ships it, or to the native DLLs if it is part of Windows.",
@@ -160,6 +162,21 @@ static void k_GetModuleFileNameA(void)
     RET_STD(3, n);
 }
 
+/* Windows folders: outside the game's root, so nothing exists in them */
+static void copy_dir_name(const char *dir, uint32_t buf, uint32_t size)
+{
+    uint32_t n = (uint32_t)strlen(dir);
+    if (size <= n) {
+        RET_STD(2, n + 1);
+        return;
+    }
+    gstrcpy(buf, dir);
+    RET_STD(2, n);
+}
+
+static void k_GetWindowsDirectoryA(void) { copy_dir_name("C:\\WINDOWS", ARG(0), ARG(1)); }
+static void k_GetSystemDirectoryA(void) { copy_dir_name("C:\\WINDOWS\\system32", ARG(0), ARG(1)); }
+
 static void k_GetCommandLineA(void) { RET_STD(0, cmdline_a); }
 static void k_GetCommandLineW(void) { RET_STD(0, cmdline_w); }
 
@@ -177,17 +194,23 @@ static void k_GetStdHandle(void)
     RET_STD(1, n >= -12 && n <= -10 ? STD_HANDLE_BASE + 4u * (uint32_t)(-10 - n) : 0xffffffffu);
 }
 
-static void k_GetFileType(void)
-{
-    uint32_t h = ARG(0);
-    RET_STD(1, h >= STD_HANDLE_BASE && h <= STD_HANDLE_BASE + 8 ? 2 : 0);   /* FILE_TYPE_CHAR */
-}
-
 static void k_SetHandleCount(void) { RET_STD(1, ARG(0)); }
 static void k_GetCurrentProcess(void) { RET_STD(0, 0xffffffffu); }
 static void k_GetCurrentThread(void) { RET_STD(0, 0xfffffffeu); }
 static void k_GetCurrentProcessId(void) { RET_STD(0, 1); }
 static void k_GetCurrentThreadId(void) { RET_STD(0, 1); }
+
+/* The priority is remembered and has no effect: the game raises it around
+ * its CPU clock measurement and restores it afterwards. */
+static int32_t thread_priority;
+
+static void k_GetThreadPriority(void) { RET_STD(1, (uint32_t)thread_priority); }
+
+static void k_SetThreadPriority(void)
+{
+    thread_priority = (int32_t)ARG(1);
+    RET_STD(2, 1);
+}
 
 static void k_ExitProcess(void)
 {
@@ -224,9 +247,47 @@ static void k_OutputDebugStringA(void)
 
 static void k_IsBadPtr(void) { RET_STD(2, 0); }
 
-/* no feature at all: MMX and SSE are not translated, and the FPU has no
- * errata */
-static void k_IsProcessorFeaturePresent(void) { RET_STD(1, 0); }
+/* GetProfileStringA(section, key, default, buffer, size): there is no
+ * win.ini, so every key is missing and the default comes back, cut to the
+ * buffer like Windows does. Miles asks for "MSS" / "MSSDebug" this way. */
+static void k_GetProfileStringA(void)
+{
+    uint32_t def = ARG(2), out = ARG(3), n = ARG(4);
+    if (!ARG(0) || !ARG(1))
+        fatal("GetProfileStringA listing a section, called from 0x%08x", RD(ESP));
+    const char *v = def ? gstr(def) : "";
+    size_t len = strlen(v);
+    if (n == 0) {
+        RET_STD(5, 0);
+        return;
+    }
+    if (len > n - 1)
+        len = n - 1;
+    memcpy(MEM + out, v, len);
+    WB(out + (uint32_t)len, 0);
+    LOGV("GetProfileStringA(\"%s\", \"%s\") = default \"%s\"", gstr(ARG(0)), gstr(ARG(1)), v);
+    RET_STD(5, len);
+}
+
+static void k_GetComputerNameA(void)
+{
+    /* a fixed name: the host's is none of the game's business */
+    static const char name[] = "SETTLERS";
+    uint32_t buf = ARG(0), size = ARG(1);
+    if (RD(size) < sizeof name) {
+        WD(size, sizeof name);
+        win_set_last_error(111);    /* ERROR_BUFFER_OVERFLOW */
+        RET_STD(2, 0);
+        return;
+    }
+    gstrcpy(buf, name);
+    WD(size, sizeof name - 1);
+    RET_STD(2, 1);
+}
+
+/* MMX only (PF_MMX_INSTRUCTIONS_AVAILABLE), as cpuid reports: SSE is not
+ * translated, and the FPU has no errata */
+static void k_IsProcessorFeaturePresent(void) { RET_STD(1, ARG(0) == 3); }
 
 static void k_GetSystemInfo(void)
 {
@@ -280,6 +341,20 @@ static void k_GetFileAttributesA(void)
     if (a == 0xffffffffu)
         win_set_last_error(2);  /* ERROR_FILE_NOT_FOUND */
     RET_STD(1, a);
+}
+
+/* The VFS reports every file as NORMAL and stores no attributes, so this
+ * only checks that the file exists. The game clears read-only on its Gfx
+ * files this way at start, and those files stay untouched in the game
+ * directory. */
+static void k_SetFileAttributesA(void)
+{
+    const char *path = gstr(ARG(0));
+    bool ok = vfs_attributes(path) != 0xffffffffu;
+    LOGV("SetFileAttributesA(\"%s\", 0x%x) = %d", path, ARG(1), ok);
+    if (!ok)
+        win_set_last_error(2);  /* ERROR_FILE_NOT_FOUND */
+    RET_STD(2, ok);
 }
 
 static void k_SetCurrentDirectoryA(void)
@@ -345,6 +420,46 @@ static void k_VirtualFree(void)
 static void k_HeapCreate(void) { RET_STD(3, heap_create()); }
 static void k_HeapDestroy(void) { RET_STD(1, 1); }
 static void k_GetProcessHeap(void) { RET_STD(0, process_heap()); }
+
+/* Global memory: every block is fixed and its handle is its address, so
+ * GlobalLock returns the handle and GlobalHandle the pointer. Moveable
+ * blocks never move on Windows NT either while they are locked, and the
+ * callers (Miles, BB_Support, the game) lock right after allocating. */
+/* No error dialogs exist to suppress; the mode is only remembered. Miles
+ * sets it around loading its plugins. */
+static uint32_t error_mode;
+
+static void k_SetErrorMode(void)
+{
+    uint32_t old = error_mode;
+    error_mode = ARG(0);
+    RET_STD(1, old);
+}
+
+static void k_GlobalAlloc(void)
+{
+    uint32_t flags = ARG(0), size = ARG(1);
+    if (flags & ~(uint32_t)(0x2 | 0x40))    /* GMEM_MOVEABLE, GMEM_ZEROINIT */
+        fatal("GlobalAlloc with flags 0x%x, called from 0x%08x", flags, RD(ESP));
+    uint32_t p = heap_alloc(process_heap(), size ? size : 1, flags & 0x40);
+    if (!p)
+        win_set_last_error(8);  /* ERROR_NOT_ENOUGH_MEMORY */
+    RET_STD(2, p);
+}
+
+static void k_GlobalLock(void) { RET_STD(1, ARG(0)); }
+static void k_GlobalUnlock(void) { RET_STD(1, 0); }   /* no lock count left */
+static void k_GlobalHandle(void) { RET_STD(1, ARG(0)); }
+
+static void k_GlobalFree(void)
+{
+    if (ARG(0) && !heap_free(process_heap(), ARG(0))) {
+        win_set_last_error(6);  /* ERROR_INVALID_HANDLE */
+        RET_STD(1, ARG(0));
+        return;
+    }
+    RET_STD(1, 0);
+}
 
 static void k_HeapAlloc(void)
 {
@@ -427,11 +542,13 @@ static void k_TlsSetValue(void)
  * single-instance check. */
 #define HANDLE_BASE 0x100u
 #define MAX_HANDLES 1024
-enum { H_FREE, H_MUTEX, H_FILE, H_FIND };
+enum { H_FREE, H_MUTEX, H_FILE, H_FIND, H_PROCESS, H_THREAD, H_SNAPSHOT, H_MAPPING };
 typedef struct {
     int type;
     char *name;
-    FILE *f;                    /* H_FILE */
+    FILE *f;                    /* H_FILE, H_MAPPING (its own stream) */
+    char *host;                 /* H_FILE: host path */
+    uint32_t size;              /* H_MAPPING */
     char **found;               /* H_FIND: matching names, host spelling */
     size_t nfound, next;
     char *dir;                  /* H_FIND: guest directory of the pattern */
@@ -455,6 +572,22 @@ static KObject *handle_get(uint32_t h)
         return NULL;
     KObject *o = &objects[(h - HANDLE_BASE) / 4];
     return o->type == H_FREE ? NULL : o;
+}
+
+/* MSVCRT's _open closes a handle of unknown type again, so files must
+ * say FILE_TYPE_DISK */
+static void k_GetFileType(void)
+{
+    uint32_t h = ARG(0);
+    KObject *o = handle_get(h);
+    uint32_t type = 0;                                          /* FILE_TYPE_UNKNOWN */
+    if (h >= STD_HANDLE_BASE && h <= STD_HANDLE_BASE + 8)
+        type = 2;                                               /* FILE_TYPE_CHAR */
+    else if (o && o->type == H_FILE)
+        type = 1;                                               /* FILE_TYPE_DISK */
+    else
+        win_set_last_error(6);                                  /* ERROR_INVALID_HANDLE */
+    RET_STD(1, type);
 }
 
 static KObject *named_object(int type, const char *name)
@@ -497,9 +630,68 @@ static void k_CloseHandle(void)
     if (o->f)
         fclose(o->f);
     free(o->name);
+    free(o->host);
     memset(o, 0, sizeof *o);
     RET_STD(1, 1);
 }
+
+static void k_DuplicateHandle(void)
+{
+    uint32_t src = ARG(1), out = ARG(3);
+    uint32_t h;
+    if (src == 0xffffffffu)
+        h = handle_new(H_PROCESS, NULL);
+    else if (src == 0xfffffffeu)
+        h = handle_new(H_THREAD, NULL);
+    else if (handle_get(src) && handle_get(src)->type == H_MUTEX)
+        h = handle_new(H_MUTEX, handle_get(src)->name);
+    else
+        fatal("DuplicateHandle of handle 0x%x from 0x%08x is not implemented", src, RD(ESP));
+    if (out)
+        WD(out, h);
+    RET_STD(7, 1);
+}
+
+/* Toolhelp module lists: the translated modules, for BB_Support's trace */
+static void k_CreateToolhelp32Snapshot(void)
+{
+    if (!(ARG(0) & 0x8))        /* TH32CS_SNAPMODULE */
+        fatal("CreateToolhelp32Snapshot(0x%x) from 0x%08x is not implemented", ARG(0), RD(ESP));
+    RET_STD(2, handle_new(H_SNAPSHOT, NULL));
+}
+
+static void module_entry(void)
+{
+    KObject *o = handle_get(ARG(0));
+    uint32_t e = ARG(1);
+    if (!o || o->type != H_SNAPSHOT || o->next >= nloaded) {
+        win_set_last_error(18); /* ERROR_NO_MORE_FILES */
+        RET_STD(2, 0);
+        return;
+    }
+    const ModuleInfo *m = loaded[o->next++].info;
+    memset(MEM + e + 4, 0, 548 - 4);
+    WD(e + 4, 1);
+    WD(e + 8, 1);
+    WD(e + 12, 1);
+    WD(e + 16, 1);
+    WD(e + 20, m->base);
+    WD(e + 24, m->size);
+    WD(e + 28, m->base);
+    snprintf((char *)MEM + e + 32, 256, "%s", m->name);
+    module_path(m->base, (char *)MEM + e + 288, 260);
+    RET_STD(2, 1);
+}
+
+static void k_Module32First(void)
+{
+    KObject *o = handle_get(ARG(0));
+    if (o)
+        o->next = 0;
+    module_entry();
+}
+
+static void k_Module32Next(void) { module_entry(); }
 
 static void k_WaitForSingleObject(void)
 {
@@ -599,7 +791,86 @@ static void k_CreateFileA(void)
     win_set_last_error(exists && (disp == OPEN_ALWAYS || disp == CREATE_ALWAYS) ? 183 : 0);
     uint32_t h = handle_new(H_FILE, path);
     handle_get(h)->f = f;
+    handle_get(h)->host = strdup(host);
     RET_STD(7, h);
+}
+
+/* File mappings, read-only: a view is a copy of the file in a fresh
+ * region. The game maps its .gfx and other archives this way and only
+ * reads them; a writable mapping would need writes to reach the file, so
+ * it stops instead. The mapping opens the file again because the game may
+ * close the file handle while the mapping lives, as Windows allows. */
+#define PAGE_READONLY 0x02u
+#define FILE_MAP_READ 0x04u
+
+/* CreateFileMappingA(file, security, protect, size high, size low, name) */
+static void k_CreateFileMappingA(void)
+{
+    KObject *file = handle_get(ARG(0));
+    uint32_t protect = ARG(2), hi = ARG(3), lo = ARG(4);
+    if (!file || file->type != H_FILE)
+        fatal("CreateFileMappingA of 0x%08x (not a file), called from 0x%08x", ARG(0), RD(ESP));
+    if ((protect & 0xff) != PAGE_READONLY || ARG(5))
+        fatal("CreateFileMappingA with protection 0x%x%s, called from 0x%08x", protect, ARG(5) ? " and a name" : "",
+              RD(ESP));
+    FILE *f = fopen(file->host, "rb");
+    if (!f) {
+        win_set_last_error(5);
+        RET_STD(6, 0);
+        return;
+    }
+    fseek(f, 0, SEEK_END);
+    long end = ftell(f);
+    uint32_t size = hi || lo ? lo : (uint32_t)end;
+    if (hi || end < 0 || size > (uint32_t)end) {
+        /* growing a file through a read-only mapping fails on Windows too */
+        fclose(f);
+        win_set_last_error(8);  /* ERROR_NOT_ENOUGH_MEMORY */
+        RET_STD(6, 0);
+        return;
+    }
+    uint32_t h = handle_new(H_MAPPING, file->name);
+    handle_get(h)->f = f;
+    handle_get(h)->size = size;
+    RET_STD(6, h);
+}
+
+/* MapViewOfFile(mapping, access, offset high, offset low, bytes) */
+static void k_MapViewOfFile(void)
+{
+    KObject *m = handle_get(ARG(0));
+    uint32_t access = ARG(1), off = ARG(3), n = ARG(4);
+    if (!m || m->type != H_MAPPING)
+        fatal("MapViewOfFile of 0x%08x (not a mapping), called from 0x%08x", ARG(0), RD(ESP));
+    if (access != FILE_MAP_READ || ARG(2))
+        fatal("MapViewOfFile with access 0x%x at 0x%x%08x, called from 0x%08x", access, ARG(2), off, RD(ESP));
+    if (off > m->size || (n && n > m->size - off)) {
+        win_set_last_error(5);
+        RET_STD(5, 0);
+        return;
+    }
+    if (!n)
+        n = m->size - off;
+    uint32_t view = region_alloc(0, n ? n : 1);
+    if (!view) {
+        win_set_last_error(8);
+        RET_STD(5, 0);
+        return;
+    }
+    if (fseek(m->f, (long)off, SEEK_SET) || fread(MEM + view, 1, n, m->f) != n)
+        fatal("MapViewOfFile: cannot read %u bytes of %s", n, m->name);
+    LOGV("MapViewOfFile(%s, +0x%x, 0x%x) = 0x%08x", m->name, off, n, view);
+    RET_STD(5, view);
+}
+
+static void k_UnmapViewOfFile(void)
+{
+    if (!region_free(ARG(0))) {
+        win_set_last_error(487);    /* ERROR_INVALID_ADDRESS */
+        RET_STD(1, 0);
+        return;
+    }
+    RET_STD(1, 1);
 }
 
 static void k_ReadFile(void)
@@ -854,6 +1125,19 @@ static void k_GetSystemTime(void)
     RET_STD(1, 0);
 }
 
+static void k_GetTimeZoneInformation(void)
+{
+    /* the host's current offset, without daylight saving rules: enough for
+     * localtime() in the guest to agree with GetLocalTime */
+    time_t now = time(NULL);
+    struct tm lt = *localtime(&now), gt = *gmtime(&now);
+    lt.tm_isdst = 0;
+    long bias = (long)difftime(mktime(&gt), mktime(&lt)) / 60;
+    memset(MEM + ARG(0), 0, 172);
+    WD(ARG(0), (uint32_t)(int32_t)bias);
+    RET_STD(1, 0);              /* TIME_ZONE_ID_UNKNOWN */
+}
+
 static void k_GetSystemTimeAsFileTime(void)
 {
     /* 100 ns units since 1601 */
@@ -1046,21 +1330,31 @@ static void k_LCMapStringW(void)
 
 static void k_GetUserDefaultLCID(void) { RET_STD(0, 0x0407); }   /* de-DE */
 
-/* ---- exceptions: not there yet, so stop with what was thrown ---- */
-
-static void k_RaiseException(void)
+/* The answers for de-DE, matching GetUserDefaultLCID. Only the types the
+ * game and its DLLs have asked for are known; any other stops loudly. */
+static void k_GetLocaleInfoA(void)
 {
-    uint32_t code = ARG(0), nargs = ARG(2), args = ARG(3);
-    if (code == 0xe06d7363 && nargs >= 3) {
-        /* a C++ throw: args are magic, object, ThrowInfo */
-        uint32_t info = RD(args + 8), types = info ? RD(info + 12) : 0;
-        uint32_t first = types && RD(types) ? RD(types + 4) : 0;
-        uint32_t td = first ? RD(first + 4) : 0;
-        fatal("C++ exception thrown from 0x%08x (%s): type %s; SEH dispatch is not implemented yet",
-              RD(ESP), module_name_at(RD(ESP)), td ? gstr(td + 8) : "?");
+    uint32_t type = ARG(1) & 0xffff, out = ARG(2), n = ARG(3);
+    const char *v;
+    switch (type) {
+    case 0x01: v = "0407"; break;               /* LOCALE_ILANGUAGE */
+    case 0x03: v = "DEU"; break;                /* LOCALE_SABBREVLANGNAME */
+    default:
+        fatal("GetLocaleInfoA: locale type 0x%x unknown, called from 0x%08x", ARG(1), RD(ESP));
     }
-    fatal("RaiseException(0x%08x) from 0x%08x; SEH dispatch is not implemented yet", code, RD(ESP));
+    uint32_t len = (uint32_t)strlen(v) + 1;
+    LOGV("GetLocaleInfoA(0x%x, 0x%x) = \"%s\"", ARG(0), ARG(1), v);
+    if (n != 0 && n < len) {
+        win_set_last_error(122);                /* ERROR_INSUFFICIENT_BUFFER */
+        RET_STD(4, 0);
+        return;
+    }
+    if (n != 0)
+        memcpy(MEM + out, v, len);
+    RET_STD(4, len);
 }
+
+/* ---- exceptions: dispatch is in seh.c ---- */
 
 static void k_UnhandledExceptionFilter(void) { fatal("UnhandledExceptionFilter called from 0x%08x", RD(ESP)); }
 
@@ -1073,6 +1367,8 @@ const NativeExport kernel32_exports[] = {
     {"kernel32", "DisableThreadLibraryCalls", k_DisableThreadLibraryCalls},
     {"kernel32", "GetProcAddress", k_GetProcAddress},
     {"kernel32", "GetModuleFileNameA", k_GetModuleFileNameA},
+    {"kernel32", "GetWindowsDirectoryA", k_GetWindowsDirectoryA},
+    {"kernel32", "GetSystemDirectoryA", k_GetSystemDirectoryA},
     {"kernel32", "GetCommandLineA", k_GetCommandLineA},
     {"kernel32", "GetCommandLineW", k_GetCommandLineW},
     {"kernel32", "GetStartupInfoA", k_GetStartupInfoA},
@@ -1083,6 +1379,8 @@ const NativeExport kernel32_exports[] = {
     {"kernel32", "GetCurrentThread", k_GetCurrentThread},
     {"kernel32", "GetCurrentProcessId", k_GetCurrentProcessId},
     {"kernel32", "GetCurrentThreadId", k_GetCurrentThreadId},
+    {"kernel32", "GetThreadPriority", k_GetThreadPriority},
+    {"kernel32", "SetThreadPriority", k_SetThreadPriority},
     {"kernel32", "ExitProcess", k_ExitProcess},
     {"kernel32", "TerminateProcess", k_TerminateProcess},
     {"kernel32", "GetLastError", k_GetLastError},
@@ -1091,6 +1389,11 @@ const NativeExport kernel32_exports[] = {
     {"kernel32", "UnhandledExceptionFilter", k_UnhandledExceptionFilter},
     {"kernel32", "OutputDebugStringA", k_OutputDebugStringA},
     {"kernel32", "IsBadReadPtr", k_IsBadPtr},
+    {"kernel32", "GetComputerNameA", k_GetComputerNameA},
+    {"kernel32", "CreateFileMappingA", k_CreateFileMappingA},
+    {"kernel32", "MapViewOfFile", k_MapViewOfFile},
+    {"kernel32", "UnmapViewOfFile", k_UnmapViewOfFile},
+    {"kernel32", "GetProfileStringA", k_GetProfileStringA},
     {"kernel32", "IsBadWritePtr", k_IsBadPtr},
     {"kernel32", "IsProcessorFeaturePresent", k_IsProcessorFeaturePresent},
     {"kernel32", "GetSystemInfo", k_GetSystemInfo},
@@ -1103,6 +1406,7 @@ const NativeExport kernel32_exports[] = {
     {"kernel32", "FreeEnvironmentStringsA", k_FreeEnvironmentStrings},
     {"kernel32", "FreeEnvironmentStringsW", k_FreeEnvironmentStrings},
     {"kernel32", "GetFileAttributesA", k_GetFileAttributesA},
+    {"kernel32", "SetFileAttributesA", k_SetFileAttributesA},
     {"kernel32", "SetCurrentDirectoryA", k_SetCurrentDirectoryA},
     {"kernel32", "CreateFileA", k_CreateFileA},
     {"kernel32", "ReadFile", k_ReadFile},
@@ -1123,6 +1427,12 @@ const NativeExport kernel32_exports[] = {
     {"kernel32", "HeapDestroy", k_HeapDestroy},
     {"kernel32", "GetProcessHeap", k_GetProcessHeap},
     {"kernel32", "HeapAlloc", k_HeapAlloc},
+    {"kernel32", "SetErrorMode", k_SetErrorMode},
+    {"kernel32", "GlobalAlloc", k_GlobalAlloc},
+    {"kernel32", "GlobalLock", k_GlobalLock},
+    {"kernel32", "GlobalUnlock", k_GlobalUnlock},
+    {"kernel32", "GlobalHandle", k_GlobalHandle},
+    {"kernel32", "GlobalFree", k_GlobalFree},
     {"kernel32", "HeapFree", k_HeapFree},
     {"kernel32", "HeapReAlloc", k_HeapReAlloc},
     {"kernel32", "HeapSize", k_HeapSize},
@@ -1136,6 +1446,10 @@ const NativeExport kernel32_exports[] = {
     {"kernel32", "ReleaseMutex", k_ReleaseMutex},
     {"kernel32", "CloseHandle", k_CloseHandle},
     {"kernel32", "WaitForSingleObject", k_WaitForSingleObject},
+    {"kernel32", "DuplicateHandle", k_DuplicateHandle},
+    {"kernel32", "CreateToolhelp32Snapshot", k_CreateToolhelp32Snapshot},
+    {"kernel32", "Module32First", k_Module32First},
+    {"kernel32", "Module32Next", k_Module32Next},
     {"kernel32", "InitializeCriticalSection", k_InitializeCriticalSection},
     {"kernel32", "DeleteCriticalSection", k_CriticalSectionNop},
     {"kernel32", "EnterCriticalSection", k_CriticalSectionNop},
@@ -1151,6 +1465,7 @@ const NativeExport kernel32_exports[] = {
     {"kernel32", "GetLocalTime", k_GetLocalTime},
     {"kernel32", "GetSystemTime", k_GetSystemTime},
     {"kernel32", "GetSystemTimeAsFileTime", k_GetSystemTimeAsFileTime},
+    {"kernel32", "GetTimeZoneInformation", k_GetTimeZoneInformation},
     {"kernel32", "GetACP", k_GetACP},
     {"kernel32", "GetOEMCP", k_GetOEMCP},
     {"kernel32", "GetCPInfo", k_GetCPInfo},
@@ -1162,7 +1477,7 @@ const NativeExport kernel32_exports[] = {
     {"kernel32", "LCMapStringA", k_LCMapStringA},
     {"kernel32", "LCMapStringW", k_LCMapStringW},
     {"kernel32", "GetUserDefaultLCID", k_GetUserDefaultLCID},
-    {"kernel32", "RaiseException", k_RaiseException},
+    {"kernel32", "GetLocaleInfoA", k_GetLocaleInfoA},
     {NULL, NULL, NULL},
 };
 

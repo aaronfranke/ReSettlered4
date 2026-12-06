@@ -1,0 +1,8 @@
+{
+  "sha256": "3593786936c2377a34b409647ef3155d529f41c7367ead16317f4e670f6a16fc",
+  "notes": {
+    "module": "VideoEngine.dll 20011120 as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

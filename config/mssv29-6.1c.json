@@ -1,0 +1,8 @@
+{
+  "sha256": "ccaa347d91388314d2d480c019f1746d2718319b55642c4b43b434dca5c57153",
+  "notes": {
+    "module": "mssv29.asi 6.1c, a Miles Sound System plugin (a voice codec) that mss32 loads with LoadLibraryA"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

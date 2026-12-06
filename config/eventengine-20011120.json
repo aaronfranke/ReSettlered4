@@ -1,0 +1,8 @@
+{
+  "sha256": "1f61e593f371eec9ac789c60113a63d392bfdd103cb183ae8b0f71a7cccdd9fb",
+  "notes": {
+    "module": "EventEngine.dll 20011120 as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

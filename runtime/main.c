@@ -37,6 +37,7 @@ void fatal(const char *fmt, ...)
     log_line(stderr, "fatal", msg);
     if (log_file)
         log_line(log_file, "fatal", msg);
+    video_save_screenshot();
     fprintf(stderr, "registers: eax=%08x ebx=%08x ecx=%08x edx=%08x esi=%08x edi=%08x ebp=%08x esp=%08x\n", EAX,
             EBX, ECX, EDX, ESI, EDI, EBP, ESP);
     print_backtrace();
@@ -58,6 +59,8 @@ static void usage(void)
             "  --user-dir DIR  folder for saved games and settings\n"
             "  --headless      no window, no sound\n"
             "  --log FILE      also write the log to FILE\n"
+            "  --screenshot F  write the last frame to F (BMP) at exit and on a stop\n"
+            "  --exit-after MS leave after MS milliseconds (for tests)\n"
             "  -v              log every native call\n");
     exit(1);
 }
@@ -73,6 +76,10 @@ int main(int argc, char **argv)
             opt.user_dir = argv[++i];
         else if (!strcmp(a, "--headless"))
             opt.headless = true;
+        else if (!strcmp(a, "--screenshot") && i + 1 < argc)
+            opt.screenshot = argv[++i];
+        else if (!strcmp(a, "--exit-after") && i + 1 < argc)
+            opt.exit_after_ms = (unsigned)strtoul(argv[++i], NULL, 10);
         else if (!strcmp(a, "--log") && i + 1 < argc)
             log_path = argv[++i];
         else if (!strcmp(a, "-v"))
@@ -83,6 +90,8 @@ int main(int argc, char **argv)
     if (log_path && !(log_file = fopen(log_path, "w")))
         fatal("cannot write the log %s", log_path);
 
+    /* ExitProcess ends in exit() */
+    atexit(video_save_screenshot);
     mem_init();
     host_fault_handler(fault_report);
     load_modules();

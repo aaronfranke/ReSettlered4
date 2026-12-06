@@ -325,7 +325,8 @@ static bool in_tables(const Map *tables, uint32_t a)
             continue;
         const Table *t = tables->vals[i];
         uint32_t k = tables->keys[i];
-        if (k <= a && (uint64_t)a < (uint64_t)k + 4 * t->n)
+        uint64_t start = (uint64_t)k + 4 * t->first;
+        if (start <= a && a < start + 4 * t->n)
             return true;
     }
     return false;
@@ -367,8 +368,22 @@ static bool bad_abs(const Analyzer *an, const Insn *ins)
     return false;
 }
 
-static bool looks_junk(const Insn *ins)
+static bool looks_junk(const Analyzer *an, const Explore *x, const Insn *ins)
 {
+    /* wait belongs to x87 code: fstcw and fstsw are wait plus the store,
+     * and the CRT's FPU exception helpers (statically linked into the
+     * Miles plugins) put a wait after a store to raise what is pending.
+     * A wait with no x87 instruction on either side stays suspicious. */
+    if (!strcmp(ins->mn, "wait")) {
+        uint8_t next;
+        if (img_bytes(&an->img, ins->addr + 1, &next, 1) == 1 && ((next >= 0xd8 && next <= 0xdf) || next == 0x9b))
+            return false;
+        for (uint32_t k = 1; k < 16; k++) {
+            const Insn *p = known(an, x, ins->addr - k);
+            if (p && INSN_END(p) == ins->addr && (p->mn[0] == 'f' || !strcmp(p->mn, "wait")))
+                return false;
+        }
+    }
     if (in_list(JUNK, ins->mn))
         return true;
     if (ins->mn[0] == '.' || !strcmp(ins->mn, "(bad)"))
@@ -499,6 +514,7 @@ static Table *find_table(Analyzer *an, const Explore *x, const Insn *ins, uint32
     Table *t = xcalloc(1, sizeof *t);
     t->targets = targets.v;
     t->n = targets.n;
+    t->first = first;
     *tbl_out = tbl;
     return t;
 }
@@ -555,7 +571,7 @@ static void explore(Analyzer *an, const uint32_t *seeds, size_t nseeds, bool spe
                     FAIL("overlap at 0x%x", a);
                 an_log(an, "warning: overlapping instruction at 0x%x", a);
             }
-            if (speculative && strict && looks_junk(ins))
+            if (speculative && strict && looks_junk(an, x, ins))
                 FAIL("junk %08x: %s", ins->addr, ins->text);
             SET_ADD(&seen, a);
             map_put(&x->new_insns, a, ins);
@@ -749,6 +765,112 @@ static bool after_boundary(const Analyzer *an, uint32_t t)
     return img_u32(&an->img, t - 4, &last) && img_is_code(&an->img, last);
 }
 
+static bool eh_magic(uint32_t m)
+{
+    return m == 0x19930520 || m == 0x19930521 || m == 0x19930522;
+}
+
+/* Code that only the C++ exception tables point at. Every function with a
+ * try block or an object to destroy registers a handler stub
+ *     mov eax, offset FuncInfo ; jmp __CxxFrameHandler
+ * whose FuncInfo (magic 0x1993052x) lists the unwind actions and the catch
+ * blocks. MSVCRT calls those funclets, and a catch funclet returns the
+ * address where its function goes on (mov eax, offset cont ; ret), which
+ * MSVCRT then jumps to. None of these is a call target in the code, and in
+ * S4_Main.exe the stubs are not 16-byte aligned, so the candidate rounds
+ * cannot find them. */
+static void eh_seeds(Analyzer *an, U32Vec *out)
+{
+    const Image *img = &an->img;
+    size_t nstubs = 0, nunwind = 0, ncatch = 0, ncont = 0;
+    for (int s = 0; s < img->pe->nsec; s++) {
+        const PESection *sec = &img->pe->sec[s];
+        if (!(sec->flags & (PE_SCN_CODE | PE_SCN_EXEC)) || sec->vsize < 10)
+            continue;
+        /* a stub can end exactly at the end of the section */
+        uint32_t lo = img->base + sec->rva, hi = lo + sec->vsize - 10;
+        for (uint32_t a = lo; a <= hi; a++) {
+            const uint8_t *p = img->mem + (a - img->base);
+            uint32_t fi, magic, maxstate, unwind, ntry, trymap;
+            if (p[0] != 0xb8 || p[5] != 0xe9)
+                continue;
+            memcpy(&fi, p + 1, 4);
+            if (!img_u32(img, fi, &magic) || !eh_magic(magic) || !img_u32(img, fi + 4, &maxstate) ||
+                !img_u32(img, fi + 8, &unwind) || !img_u32(img, fi + 12, &ntry) || !img_u32(img, fi + 16, &trymap) ||
+                maxstate > 100000 || ntry > 10000)
+                continue;
+            vec_push(out, a);
+            nstubs++;
+            for (uint32_t k = 0; k < maxstate; k++) {
+                uint32_t action;
+                if (img_u32(img, unwind + 8 * k + 4, &action) && action && img_is_code(img, action)) {
+                    vec_push(out, action);
+                    nunwind++;
+                }
+            }
+            for (uint32_t t = 0; t < ntry; t++) {
+                uint32_t ncatches, handlers;
+                if (!img_u32(img, trymap + 20 * t + 12, &ncatches) || !img_u32(img, trymap + 20 * t + 16, &handlers) ||
+                    ncatches > 1000)
+                    continue;
+                for (uint32_t c = 0; c < ncatches; c++) {
+                    uint32_t h;
+                    if (!img_u32(img, handlers + 16 * c + 12, &h) || !img_is_code(img, h))
+                        continue;
+                    vec_push(out, h);
+                    ncatch++;
+                    /* the continuation: mov eax, imm32 ; ret within the funclet */
+                    for (uint32_t q = h; q < h + 512 && img_is_code(img, q + 5); q++) {
+                        const uint8_t *f = img->mem + (q - img->base);
+                        uint32_t cont;
+                        if (f[0] != 0xb8 || f[5] != 0xc3)
+                            continue;
+                        memcpy(&cont, f + 1, 4);
+                        if (img_is_code(img, cont)) {
+                            vec_push(out, cont);
+                            ncont++;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    an_log(an, "C++ EH: %zu handler stubs, %zu unwind actions, %zu catch blocks, %zu continuations", nstubs, nunwind,
+           ncatch, ncont);
+}
+
+/* jmp [IAT slot] thunks. Data points at them too (the copy constructor of
+ * an imported exception class in a ThrowInfo), and they sit 6 bytes apart,
+ * not on the 16-byte boundaries the candidate rounds accept. */
+static void thunk_seeds(Analyzer *an, U32Vec *out)
+{
+    const Image *img = &an->img;
+    size_t n = 0;
+    for (int s = 0; s < img->pe->nsec; s++) {
+        const PESection *sec = &img->pe->sec[s];
+        if (!(sec->flags & (PE_SCN_CODE | PE_SCN_EXEC)) || sec->vsize < 6)
+            continue;
+        uint32_t lo = img->base + sec->rva, hi = lo + sec->vsize - 6;
+        for (uint32_t a = lo; a <= hi; a++) {
+            const uint8_t *p = img->mem + (a - img->base);
+            uint32_t slot;
+            if (p[0] != 0xff || p[1] != 0x25)
+                continue;
+            memcpy(&slot, p + 2, 4);
+            /* a thunk of its own follows filler, a ret or another thunk; a
+             * jmp [slot] after anything else is a tail call inside a
+             * function (mov ecx, obj ; jmp [slot]) */
+            bool own = a - lo >= 6 &&
+                       (p[-1] == 0x90 || p[-1] == 0xcc || p[-1] == 0xc3 || (p[-6] == 0xff && p[-5] == 0x25));
+            if (own && map_has(&img->iat, slot)) {
+                vec_push(out, a);
+                n++;
+            }
+        }
+    }
+    an_log(an, "import thunks: %zu", n);
+}
+
 void an_run(Analyzer *an, const uint32_t *extra, size_t nextra, const uint32_t *noreturn, size_t nnoreturn)
 {
     for (size_t i = 0; i < nnoreturn; i++)
@@ -763,6 +885,8 @@ void an_run(Analyzer *an, const uint32_t *extra, size_t nextra, const uint32_t *
     }
     for (size_t i = 0; i < nextra; i++)
         vec_push(&seeds, extra[i]);
+    eh_seeds(an, &seeds);
+    thunk_seeds(an, &seeds);
     Explore x;
     explore(an, seeds.v, seeds.n, false, true, &x);
     merge(an, &x);

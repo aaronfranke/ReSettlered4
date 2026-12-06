@@ -17,6 +17,7 @@ typedef struct {
     const char *sha256;         /* of the file the code was translated from */
     uint32_t base, size, entry; /* entry 0: none */
     int is_dll;
+    int on_demand;              /* mapped at start, DllMain on the first LoadLibraryA */
 } ModuleInfo;
 
 /* sorted by addr */

@@ -41,16 +41,31 @@ CS_OBJS := $(patsubst %.c,$(BUILD)/%.o,$(wildcard third_party/capstone/*.c third
 CS_FLAGS := -DCAPSTONE_HAS_X86 -DCAPSTONE_USE_SYS_DYN_MEM -Ithird_party/capstone/include
 
 # ---- runtime ----
+# SDL3 from pkg-config (MSYS2: mingw-w64-ucrt-x86_64-sdl3; Linux: the
+# distribution's SDL3 development package)
+SDL_CFLAGS := $(shell pkg-config --cflags sdl3 2>/dev/null)
+SDL_LIBS := $(shell pkg-config --libs sdl3 2>/dev/null)
+ifeq ($(strip $(SDL_LIBS)),)
+$(error SDL3 not found: pkg-config --libs sdl3 printed nothing)
+endif
 RT_SRCS := $(wildcard runtime/*.c runtime/win32/*.c) common/pe.c common/sha256.c
 ifdef WINDOWS
 RT_SRCS := $(filter-out runtime/host_posix.c,$(RT_SRCS))
-LIBS :=
+LIBS := $(SDL_LIBS)
+# next to the program, where Windows looks for it
+SDL_DLL := $(BUILD)/SDL3.dll
+SDL_DLL_SRC := $(firstword $(wildcard $(shell pkg-config --variable=prefix sdl3 2>/dev/null)/bin/SDL3.dll))
 else
 RT_SRCS := $(filter-out runtime/host_win32.c,$(RT_SRCS))
-LIBS := -lm -lpthread
+LIBS := $(SDL_LIBS) -lm -lpthread
 endif
 RT_OBJS := $(RT_SRCS:%.c=$(BUILD)/rt/%.o)
-RT_CFLAGS := -Iruntime -Icommon
+RT_CFLAGS := -Iruntime -Icommon -Ithird_party/stb
+
+# Fonts built into the program: Liberation Sans stands in for Arial (GDI)
+BIN2C := $(BUILD)/tools/bin2c$(EXE)
+FONTS := third_party/liberation-fonts/LiberationSans-Regular.ttf third_party/liberation-fonts/LiberationSans-Bold.ttf
+FONT_OBJ := $(BUILD)/fonts.o
 
 GEN_SRCS := $(wildcard $(GEN)/*.c)
 GEN_OBJS := $(GEN_SRCS:$(GEN)/%.c=$(BUILD)/gen/%.o)
@@ -59,7 +74,7 @@ GEN_STAMP := $(GEN)/.stamp
 .PHONY: all recomp run clean clean-gen
 all: $(RECOMP)
 	@$(MAKE) --no-print-directory $(GEN_STAMP)
-	@$(MAKE) --no-print-directory $(BIN)
+	@$(MAKE) --no-print-directory $(BIN) $(SDL_DLL)
 
 recomp: $(RECOMP)
 
@@ -80,13 +95,31 @@ $(BUILD)/third_party/%.o: third_party/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(OPT) $(CFLAGS) -w $(CS_FLAGS) -Ithird_party/capstone -c -o $@ $<
 
-$(BIN): $(RT_OBJS) $(GEN_OBJS)
+$(BIN2C): tools/bin2c.c
+	@mkdir -p $(dir $@)
+	$(CC) $(OPT) $(CFLAGS) -o $@ $<
+
+$(BUILD)/fonts.c: $(BIN2C) $(FONTS)
+	$(BIN2C) font_sans_regular third_party/liberation-fonts/LiberationSans-Regular.ttf > $@.tmp
+	$(BIN2C) font_sans_bold third_party/liberation-fonts/LiberationSans-Bold.ttf >> $@.tmp
+	mv $@.tmp $@
+
+$(FONT_OBJ): $(BUILD)/fonts.c
+	$(CC) $(OPT) -c -o $@ $<
+
+$(BIN): $(RT_OBJS) $(GEN_OBJS) $(FONT_OBJ)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)
 
 $(BUILD)/rt/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(OPT) $(CFLAGS) $(WARN) $(RT_CFLAGS) -c -o $@ $<
+	$(CC) $(OPT) $(CFLAGS) $(WARN) $(RT_CFLAGS) $(SDL_CFLAGS) -c -o $@ $<
+
+ifdef SDL_DLL
+$(SDL_DLL): $(SDL_DLL_SRC)
+	@mkdir -p $(dir $@)
+	cp $< $@
+endif
 
 $(BUILD)/gen/%.o: $(GEN)/%.c
 	@mkdir -p $(dir $@)

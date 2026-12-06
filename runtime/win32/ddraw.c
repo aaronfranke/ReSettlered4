@@ -1,0 +1,828 @@
+/* DirectDraw 7 in software.
+ *
+ * GfxEngine creates IDirectDraw7 with DirectDrawCreateEx and draws into
+ * 16-bit surfaces (docs/game-notes.md, Graphics start). A surface's
+ * pixels are RGB565 in guest memory, so Lock hands the game a pointer it
+ * can write through; whatever reaches the primary surface (Flip, Blt,
+ * Unlock) is shown by video.c. Methods are added as the game calls them:
+ * the others stop with their name (com.c). */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "rt.h"
+
+/* from GfxEngine's own copies (dxguid) */
+static const uint8_t IID_IDirectDraw7[16] = {0xc0, 0x5e, 0xe6, 0x15, 0x9c, 0x3b, 0xd2, 0x11,
+                                             0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b};
+static const uint8_t IID_IDirectDrawSurface7[16] = {0x80, 0x5a, 0x67, 0x06, 0x9b, 0x3b, 0xd2, 0x11,
+                                                    0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b};
+static const uint8_t IID_IDirect3D7[16] = {0x77, 0x9e, 0x04, 0xf5, 0x61, 0x48, 0xd2, 0x11,
+                                           0xa4, 0x07, 0x00, 0xa0, 0xc9, 0x06, 0x29, 0xa8};
+
+uint32_t d3d7_object(void);
+
+#define DD_OK 0u
+#define E_NOINTERFACE 0x80004002u
+#define DDERR_INVALIDPARAMS 0x80070057u
+#define DDERR_INVALIDRECT 0x88760096u
+#define DDERR_NOTFOUND 0x887600ffu
+#define DDERR_NOTLOCKED 0x88760248u
+
+enum {
+    DDSD_CAPS = 0x1, DDSD_HEIGHT = 0x2, DDSD_WIDTH = 0x4, DDSD_PITCH = 0x8, DDSD_BACKBUFFERCOUNT = 0x20,
+    DDSD_LPSURFACE = 0x800, DDSD_PIXELFORMAT = 0x1000, DDSD_CKSRCBLT = 0x10000, DDSD_REFRESHRATE = 0x40000,
+};
+enum {
+    DDSCAPS_BACKBUFFER = 0x4, DDSCAPS_COMPLEX = 0x8, DDSCAPS_FLIP = 0x10, DDSCAPS_FRONTBUFFER = 0x20,
+    DDSCAPS_OFFSCREENPLAIN = 0x40, DDSCAPS_PRIMARYSURFACE = 0x200, DDSCAPS_SYSTEMMEMORY = 0x800,
+    DDSCAPS_TEXTURE = 0x1000, DDSCAPS_3DDEVICE = 0x2000, DDSCAPS_VIDEOMEMORY = 0x4000, DDSCAPS_VISIBLE = 0x8000,
+    DDSCAPS_ZBUFFER = 0x20000, DDSCAPS_LOCALVIDMEM = 0x10000000,
+};
+enum { DDBLT_COLORFILL = 0x400, DDBLT_KEYSRC = 0x8000, DDBLT_KEYSRCOVERRIDE = 0x10000, DDBLT_ROP = 0x20000,
+       DDBLT_DDFX = 0x800, DDBLT_KEYDEST = 0x2000, DDBLT_KEYDESTOVERRIDE = 0x4000 };
+enum { DDCKEY_DESTBLT = 0x2, DDCKEY_SRCBLT = 0x8 };
+
+/* DDSURFACEDESC2 (124 bytes) field offsets; DDSURFACEDESC (108) shares
+ * them up to ddsCaps */
+#define SD_FLAGS 4
+#define SD_HEIGHT 8
+#define SD_WIDTH 12
+#define SD_PITCH 16
+#define SD_BACKBUFFERS 20
+#define SD_REFRESH 24
+#define SD_SURFACE 36
+#define SD_CKSRCBLT 64
+#define SD_PIXELFORMAT 72
+#define SD_CAPS 104
+
+/* ---- the objects ---- */
+
+static uint32_t dd_obj, dd_refs, coop_hwnd, coop_flags;
+static int mode_w, mode_h, mode_bpp;
+
+typedef struct {
+    bool used;
+    uint32_t obj, refs, caps;
+    int w, h;
+    uint32_t pitch, pixels;
+    int back;                   /* the next surface in a flip chain, or -1 */
+    bool chained;               /* part of a primary's chain, released with it */
+    bool has_ck_src;
+    uint16_t ck_src;
+    uint32_t clipper;
+    int locks;
+} Surface;
+
+#define MAX_SURFACES 256
+static Surface surfaces[MAX_SURFACES];
+
+typedef struct {
+    bool used;
+    uint32_t obj, refs, hwnd;
+} Clipper;
+
+#define MAX_CLIPPERS 8
+static Clipper clippers[MAX_CLIPPERS];
+
+static const char *const dd7_methods[] = {
+    "QueryInterface", "AddRef", "Release", "Compact", "CreateClipper", "CreatePalette", "CreateSurface",
+    "DuplicateSurface", "EnumDisplayModes", "EnumSurfaces", "FlipToGDISurface", "GetCaps", "GetDisplayMode",
+    "GetFourCCCodes", "GetGDISurface", "GetMonitorFrequency", "GetScanLine", "GetVerticalBlankStatus",
+    "Initialize", "RestoreDisplayMode", "SetCooperativeLevel", "SetDisplayMode", "WaitForVerticalBlank",
+    "GetAvailableVidMem", "GetSurfaceFromDC", "RestoreAllSurfaces", "TestCooperativeLevel",
+    "GetDeviceIdentifier", "StartModeTest", "EvaluateMode", NULL,
+};
+
+static const char *const surface7_methods[] = {
+    "QueryInterface", "AddRef", "Release", "AddAttachedSurface", "AddOverlayDirtyRect", "Blt", "BltBatch",
+    "BltFast", "DeleteAttachedSurface", "EnumAttachedSurfaces", "EnumOverlayZOrders", "Flip",
+    "GetAttachedSurface", "GetBltStatus", "GetCaps", "GetClipper", "GetColorKey", "GetDC", "GetFlipStatus",
+    "GetOverlayPosition", "GetPalette", "GetPixelFormat", "GetSurfaceDesc", "Initialize", "IsLost", "Lock",
+    "ReleaseDC", "Restore", "SetClipper", "SetColorKey", "SetOverlayPosition", "SetPalette", "Unlock",
+    "UpdateOverlay", "UpdateOverlayDisplay", "UpdateOverlayZOrder", "GetDDInterface", "PageLock",
+    "PageUnlock", "SetSurfaceDesc", "SetPrivateData", "GetPrivateData", "FreePrivateData",
+    "GetUniquenessValue", "ChangeUniquenessValue", "SetPriority", "GetPriority", "SetLOD", "GetLOD", NULL,
+};
+
+static const char *const clipper_methods[] = {
+    "QueryInterface", "AddRef", "Release", "GetClipList", "GetHWnd", "Initialize", "IsClipListChanged",
+    "SetClipList", "SetHWnd", NULL,
+};
+
+static Surface *surface_of(uint32_t obj, const char *fn)
+{
+    uint32_t i = obj ? COM_INDEX(obj) : MAX_SURFACES;
+    if (i >= MAX_SURFACES || !surfaces[i].used || surfaces[i].obj != obj)
+        fatal("%s: 0x%08x is not a surface, called from 0x%08x", fn, obj, RD(ESP));
+    return &surfaces[i];
+}
+
+static Clipper *clipper_of(uint32_t obj, const char *fn)
+{
+    uint32_t i = obj ? COM_INDEX(obj) : MAX_CLIPPERS;
+    if (i >= MAX_CLIPPERS || !clippers[i].used || clippers[i].obj != obj)
+        fatal("%s: 0x%08x is not a clipper, called from 0x%08x", fn, obj, RD(ESP));
+    return &clippers[i];
+}
+
+static uint32_t new_surface(int w, int h, uint32_t caps)
+{
+    int i = 0;
+    while (i < MAX_SURFACES && surfaces[i].used)
+        i++;
+    if (i == MAX_SURFACES)
+        fatal("more than %d DirectDraw surfaces", MAX_SURFACES);
+    Surface *s = &surfaces[i];
+    uint32_t pitch = ((uint32_t)w * 2 + 3) & ~3u;
+    *s = (Surface){.used = true, .refs = 1, .caps = caps, .w = w, .h = h, .pitch = pitch, .back = -1};
+    s->pixels = heap_alloc(process_heap(), pitch * (uint32_t)h, true);
+    if (!s->pixels)
+        fatal("out of guest memory for a %dx%d surface", w, h);
+    s->obj = com_new(com_vtable("ddraw", "IDirectDrawSurface7", surface7_methods), (uint32_t)i);
+    LOGV("surface %d: %dx%d caps 0x%x at 0x%08x", i, w, h, caps, s->pixels);
+    return s->obj;
+}
+
+static void free_surface(Surface *s)
+{
+    heap_free(process_heap(), s->pixels);
+    com_free(s->obj);
+    s->used = false;
+}
+
+static Surface *primary(void)
+{
+    for (int i = 0; i < MAX_SURFACES; i++)
+        if (surfaces[i].used && (surfaces[i].caps & DDSCAPS_PRIMARYSURFACE))
+            return &surfaces[i];
+    return NULL;
+}
+
+static void present(void)
+{
+    Surface *p = primary();
+    if (p)
+        video_present_rgb565(p->pixels, (int)p->pitch, p->w, p->h);
+}
+
+/* DDPIXELFORMAT of RGB565 */
+static void put_pixel_format(uint32_t pf)
+{
+    memset(MEM + pf, 0, 32);
+    WD(pf, 32);
+    WD(pf + 4, 0x40);           /* DDPF_RGB */
+    WD(pf + 12, 16);
+    WD(pf + 16, 0xf800);
+    WD(pf + 20, 0x07e0);
+    WD(pf + 24, 0x001f);
+}
+
+/* fill a DDSURFACEDESC2 or DDSURFACEDESC the game passes (its dwSize says
+ * which) */
+static void describe(const Surface *s, uint32_t d, uint32_t surface_ptr)
+{
+    uint32_t size = RD(d);
+    if (size != 124 && size != 108)
+        fatal("surface description of %u bytes, called from 0x%08x", size, RD(ESP));
+    memset(MEM + d + 4, 0, size - 4);
+    uint32_t flags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PITCH | DDSD_PIXELFORMAT;
+    if (surface_ptr)
+        flags |= DDSD_LPSURFACE;
+    if (s->has_ck_src) {
+        flags |= DDSD_CKSRCBLT;
+        WD(d + SD_CKSRCBLT, s->ck_src);
+        WD(d + SD_CKSRCBLT + 4, s->ck_src);
+    }
+    WD(d + SD_FLAGS, flags);
+    WD(d + SD_HEIGHT, (uint32_t)s->h);
+    WD(d + SD_WIDTH, (uint32_t)s->w);
+    WD(d + SD_PITCH, s->pitch);
+    WD(d + SD_SURFACE, surface_ptr);
+    put_pixel_format(d + SD_PIXELFORMAT);
+    WD(d + SD_CAPS, s->caps);
+}
+
+/* ---- DirectDrawCreateEx and IDirectDraw7 ---- */
+
+/* DirectDrawCreateEx(guid, lplpDD, iid, outer) */
+static void dd_DirectDrawCreateEx(void)
+{
+    uint32_t guid = ARG(0), out = ARG(1), iid = ARG(2);
+    if (guid > 2)
+        fatal("DirectDrawCreateEx for a particular display device, called from 0x%08x", RD(ESP));
+    if (!guid_is(iid, IID_IDirectDraw7)) {
+        RET_STD(4, DDERR_INVALIDPARAMS);
+        return;
+    }
+    if (dd_obj)
+        fatal("a second DirectDraw object, called from 0x%08x", RD(ESP));
+    dd_obj = com_new(com_vtable("ddraw", "IDirectDraw7", dd7_methods), 0);
+    dd_refs = 1;
+    WD(out, dd_obj);
+    rt_log("DirectDrawCreateEx: IDirectDraw7 0x%08x", dd_obj);
+    RET_STD(4, DD_OK);
+}
+
+static void dd_QueryInterface(void)
+{
+    uint32_t iid = ARG(1), out = ARG(2);
+    if (guid_is(iid, IID_IDirectDraw7)) {
+        dd_refs++;
+        WD(out, dd_obj);
+        RET_STD(3, DD_OK);
+        return;
+    }
+    if (guid_is(iid, IID_IDirect3D7)) {
+        uint32_t d3d = d3d7_object();
+        WD(out, d3d);
+        rt_log("IDirectDraw7::QueryInterface: IDirect3D7 0x%08x", d3d);
+        RET_STD(3, DD_OK);
+        return;
+    }
+    const uint8_t *g = MEM + iid;
+    rt_log("IDirectDraw7::QueryInterface: interface %02x%02x%02x%02x-... not offered, called from 0x%08x", g[3],
+           g[2], g[1], g[0], RD(ESP));
+    WD(out, 0);
+    RET_STD(3, E_NOINTERFACE);
+}
+
+static void dd_AddRef(void) { RET_STD(1, ++dd_refs); }
+
+static void dd_Release(void)
+{
+    if (dd_refs)
+        dd_refs--;
+    RET_STD(1, dd_refs);
+}
+
+/* GetDeviceIdentifier(DDDEVICEIDENTIFIER2 *, flags): driver[512],
+ * description[512], version, vendor, device, subsystem, revision, guid,
+ * WHQL level; GfxEngine prints them into its trace */
+static void dd_GetDeviceIdentifier(void)
+{
+    uint32_t id = ARG(1);
+    memset(MEM + id, 0, 0x42c);
+    gstrcpy(id, "resettlered4");
+    gstrcpy(id + 0x200, "ReSettlered IV software DirectDraw");
+    RET_STD(3, DD_OK);
+}
+
+static void dd_SetCooperativeLevel(void)
+{
+    coop_hwnd = ARG(1);
+    coop_flags = ARG(2);
+    rt_log("IDirectDraw7::SetCooperativeLevel(0x%08x, 0x%x)", coop_hwnd, coop_flags);
+    RET_STD(3, DD_OK);
+}
+
+/* SetDisplayMode(w, h, bpp, refresh, flags): the software surfaces are
+ * 16-bit only */
+static void dd_SetDisplayMode(void)
+{
+    int w = (int)ARG(1), h = (int)ARG(2), bpp = (int)ARG(3);
+    rt_log("IDirectDraw7::SetDisplayMode(%d, %d, %d)", w, h, bpp);
+    if (bpp != 16)
+        fatal("display mode with %d bits per pixel, called from 0x%08x", bpp, RD(ESP));
+    if (w < 1 || h < 1 || w > 4096 || h > 4096)
+        fatal("display mode %dx%d, called from 0x%08x", w, h, RD(ESP));
+    mode_w = w;
+    mode_h = h;
+    mode_bpp = bpp;
+    video_set_mode(w, h);
+    RET_STD(6, DD_OK);
+}
+
+/* GetCaps(DDCAPS *driver, DDCAPS *emulation), DDCAPS_DX7 (380 bytes).
+ * GfxEngine wants blits with color fill and source color keys, and at
+ * least 8,000,000 bytes of video memory with the screen counted in. */
+static void dd_GetCaps(void)
+{
+    for (int k = 1; k <= 2; k++) {
+        uint32_t c = ARG(k);
+        if (!c)
+            continue;
+        uint32_t size = RD(c);
+        if (size != 380)
+            fatal("IDirectDraw7::GetCaps with a DDCAPS of %u bytes, called from 0x%08x", size, RD(ESP));
+        memset(MEM + c + 4, 0, size - 4);
+        WD(c + 4, 0x1 | 0x40 | 0x200 | 0x400000 | 0x4000000); /* 3D, BLT, BLTSTRETCH, COLORKEY, BLTCOLORFILL */
+        WD(c + 12, 0x200);                                      /* DDCKEYCAPS_SRCBLT */
+        WD(c + 60, 64u << 20);                                  /* video memory total and free */
+        WD(c + 64, 64u << 20);
+    }
+    RET_STD(3, DD_OK);
+}
+
+/* EnumDisplayModes(flags, DDSURFACEDESC2 *filter, context, callback):
+ * the five 16-bit modes the game knows (its callback at 0x18c100a0 looks
+ * for exactly these); callback(DDSURFACEDESC2 *, context) stdcall,
+ * DDENUMRET_CANCEL (0) stops */
+static void dd_EnumDisplayModes(void)
+{
+    uint32_t filter = ARG(2), ctx = ARG(3), cb = ARG(4);
+    static const int modes[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1280, 1024}, {1600, 1200}};
+    if (filter)
+        fatal("IDirectDraw7::EnumDisplayModes with a filter, called from 0x%08x", RD(ESP));
+    ESP -= 124;
+    uint32_t d = ESP;
+    for (size_t i = 0; i < sizeof modes / sizeof *modes; i++) {
+        Surface s = {.w = modes[i][0], .h = modes[i][1], .pitch = (uint32_t)modes[i][0] * 2};
+        WD(d, 124);
+        describe(&s, d, 0);
+        WD(d + SD_FLAGS, RD(d + SD_FLAGS) | DDSD_REFRESHRATE);
+        WD(d + SD_REFRESH, 60);
+        PUSH32(ctx);
+        PUSH32(d);
+        if (!guest_call(cb))
+            return;
+        if (!EAX)
+            break;
+    }
+    ESP += 124;
+    RET_STD(5, DD_OK);
+}
+
+static void dd_RestoreDisplayMode(void) { RET_STD(1, DD_OK); }
+static void dd_TestCooperativeLevel(void) { RET_STD(1, DD_OK); }
+
+static void dd_GetDisplayMode(void)
+{
+    uint32_t d = ARG(1);
+    Surface s = {.w = mode_w, .h = mode_h, .pitch = (uint32_t)mode_w * 2};
+    if (!mode_w)
+        fatal("IDirectDraw7::GetDisplayMode before SetDisplayMode, called from 0x%08x", RD(ESP));
+    describe(&s, d, 0);
+    WD(d + SD_FLAGS, RD(d + SD_FLAGS) | DDSD_REFRESHRATE);
+    WD(d + SD_REFRESH, 60);
+    RET_STD(2, DD_OK);
+}
+
+/* CreateSurface(DDSURFACEDESC2 *, LPDIRECTDRAWSURFACE7 *, outer) */
+static void dd_CreateSurface(void)
+{
+    uint32_t d = ARG(1), out = ARG(2);
+    uint32_t flags = RD(d + SD_FLAGS), caps = (flags & DDSD_CAPS) ? RD(d + SD_CAPS) : 0;
+    if (RD(d) != 124)
+        fatal("IDirectDraw7::CreateSurface with a description of %u bytes", RD(d));
+    if (flags & DDSD_PIXELFORMAT) {
+        uint32_t pf = d + SD_PIXELFORMAT;
+        if (!(RD(pf + 4) & 0x40) || RD(pf + 12) != 16 || RD(pf + 16) != 0xf800 || RD(pf + 20) != 0x07e0 ||
+            RD(pf + 24) != 0x001f)
+            fatal("IDirectDraw7::CreateSurface with pixel format flags 0x%x, %u bits, masks %x %x %x %x, called "
+                  "from 0x%08x",
+                  RD(pf + 4), RD(pf + 12), RD(pf + 16), RD(pf + 20), RD(pf + 24), RD(pf + 28), RD(ESP));
+    }
+    if (caps & (DDSCAPS_ZBUFFER | DDSCAPS_TEXTURE))
+        fatal("IDirectDraw7::CreateSurface with caps 0x%x (z-buffer or texture), called from 0x%08x", caps,
+              RD(ESP));
+    LOGV("IDirectDraw7::CreateSurface(flags 0x%x, caps 0x%x, %ux%u, %u back buffers)", flags, caps,
+         RD(d + SD_WIDTH), RD(d + SD_HEIGHT), RD(d + SD_BACKBUFFERS));
+    if (caps & DDSCAPS_PRIMARYSURFACE) {
+        if (!mode_w)
+            fatal("a primary surface without a display mode, called from 0x%08x", RD(ESP));
+        if (primary())
+            fatal("a second primary surface, called from 0x%08x", RD(ESP));
+        uint32_t nback = (flags & DDSD_BACKBUFFERCOUNT) ? RD(d + SD_BACKBUFFERS) : 0;
+        if (nback && !(caps & DDSCAPS_FLIP))
+            fatal("back buffers without DDSCAPS_FLIP");
+        if (nback > 2)
+            fatal("a flip chain with %u back buffers", nback);
+        uint32_t keep = caps & (DDSCAPS_COMPLEX | DDSCAPS_FLIP | DDSCAPS_3DDEVICE);
+        uint32_t obj = new_surface(mode_w, mode_h,
+                                   keep | DDSCAPS_PRIMARYSURFACE | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY |
+                                       DDSCAPS_LOCALVIDMEM | (nback ? DDSCAPS_FRONTBUFFER : 0));
+        Surface *prev = surface_of(obj, "CreateSurface");
+        for (uint32_t k = 0; k < nback; k++) {
+            uint32_t b = new_surface(mode_w, mode_h,
+                                     keep | (k == 0 ? DDSCAPS_BACKBUFFER : 0) | DDSCAPS_VIDEOMEMORY |
+                                         DDSCAPS_LOCALVIDMEM);
+            Surface *bs = surface_of(b, "CreateSurface");
+            bs->chained = true;
+            prev->back = (int)COM_INDEX(b);
+            prev = bs;
+        }
+        rt_log("primary surface %dx%d with %u back buffers", mode_w, mode_h, nback);
+        WD(out, obj);
+        RET_STD(4, DD_OK);
+        return;
+    }
+    if (!(flags & DDSD_WIDTH) || !(flags & DDSD_HEIGHT))
+        fatal("IDirectDraw7::CreateSurface without a size (caps 0x%x), called from 0x%08x", caps, RD(ESP));
+    int w = (int)RD(d + SD_WIDTH), h = (int)RD(d + SD_HEIGHT);
+    if (w < 1 || h < 1 || w > 8192 || h > 8192)
+        fatal("IDirectDraw7::CreateSurface of %dx%d, called from 0x%08x", w, h, RD(ESP));
+    if (!(caps & (DDSCAPS_SYSTEMMEMORY | DDSCAPS_VIDEOMEMORY)))
+        caps |= DDSCAPS_VIDEOMEMORY | DDSCAPS_LOCALVIDMEM;
+    if (!(caps & DDSCAPS_3DDEVICE))
+        caps |= DDSCAPS_OFFSCREENPLAIN;
+    uint32_t obj = new_surface(w, h, caps);
+    if (flags & DDSD_CKSRCBLT) {
+        Surface *s = surface_of(obj, "CreateSurface");
+        s->has_ck_src = true;
+        s->ck_src = (uint16_t)RD(d + SD_CKSRCBLT);
+    }
+    WD(out, obj);
+    RET_STD(4, DD_OK);
+}
+
+/* CreateClipper(flags, LPDIRECTDRAWCLIPPER *, outer) */
+static void dd_CreateClipper(void)
+{
+    int i = 0;
+    while (i < MAX_CLIPPERS && clippers[i].used)
+        i++;
+    if (i == MAX_CLIPPERS)
+        fatal("more than %d clippers", MAX_CLIPPERS);
+    clippers[i] = (Clipper){true, com_new(com_vtable("ddraw", "IDirectDrawClipper", clipper_methods), (uint32_t)i), 1,
+                            0};
+    WD(ARG(2), clippers[i].obj);
+    RET_STD(4, DD_OK);
+}
+
+/* ---- IDirectDrawClipper ---- */
+
+static void clip_AddRef(void) { RET_STD(1, ++clipper_of(ARG(0), "IDirectDrawClipper::AddRef")->refs); }
+
+static void clip_Release(void)
+{
+    Clipper *c = clipper_of(ARG(0), "IDirectDrawClipper::Release");
+    uint32_t left = --c->refs;
+    if (!left) {
+        com_free(c->obj);
+        c->used = false;
+    }
+    RET_STD(1, left);
+}
+
+/* The window covers the whole display mode, so clipping to the window is
+ * clipping to the surface, which every Blt does anyway. */
+static void clip_SetHWnd(void)
+{
+    clipper_of(ARG(0), "IDirectDrawClipper::SetHWnd")->hwnd = ARG(2);
+    RET_STD(3, DD_OK);
+}
+
+static void clip_GetHWnd(void)
+{
+    WD(ARG(1), clipper_of(ARG(0), "IDirectDrawClipper::GetHWnd")->hwnd);
+    RET_STD(2, DD_OK);
+}
+
+/* ---- IDirectDrawSurface7 ---- */
+
+static void surf_QueryInterface(void)
+{
+    Surface *s = surface_of(ARG(0), "IDirectDrawSurface7::QueryInterface");
+    if (guid_is(ARG(1), IID_IDirectDrawSurface7)) {
+        s->refs++;
+        WD(ARG(2), s->obj);
+        RET_STD(3, DD_OK);
+        return;
+    }
+    const uint8_t *g = MEM + ARG(1);
+    rt_log("IDirectDrawSurface7::QueryInterface: interface %02x%02x%02x%02x-... not offered, called from 0x%08x",
+           g[3], g[2], g[1], g[0], RD(ESP));
+    WD(ARG(2), 0);
+    RET_STD(3, E_NOINTERFACE);
+}
+
+static void surf_AddRef(void) { RET_STD(1, ++surface_of(ARG(0), "IDirectDrawSurface7::AddRef")->refs); }
+
+static void surf_Release(void)
+{
+    Surface *s = surface_of(ARG(0), "IDirectDrawSurface7::Release");
+    uint32_t left = --s->refs;
+    if (!left && !s->chained) {
+        /* a primary takes its back buffers along */
+        for (int b = s->back; b >= 0;) {
+            int next = surfaces[b].back;
+            free_surface(&surfaces[b]);
+            b = next;
+        }
+        free_surface(s);
+    } else if (!left) {
+        s->refs = 1;            /* lives as long as its primary */
+    }
+    RET_STD(1, left);
+}
+
+/* GetAttachedSurface(DDSCAPS2 *, LPDIRECTDRAWSURFACE7 *) */
+static void surf_GetAttachedSurface(void)
+{
+    Surface *s = surface_of(ARG(0), "IDirectDrawSurface7::GetAttachedSurface");
+    uint32_t want = RD(ARG(1));
+    if ((want & DDSCAPS_BACKBUFFER) && s->back >= 0) {
+        Surface *b = &surfaces[s->back];
+        b->refs++;
+        WD(ARG(2), b->obj);
+        RET_STD(3, DD_OK);
+        return;
+    }
+    if (want & ~(uint32_t)(DDSCAPS_BACKBUFFER | DDSCAPS_FLIP))
+        fatal("IDirectDrawSurface7::GetAttachedSurface for caps 0x%x, called from 0x%08x", want, RD(ESP));
+    WD(ARG(2), 0);
+    RET_STD(3, DDERR_NOTFOUND);
+}
+
+static void surf_GetSurfaceDesc(void)
+{
+    describe(surface_of(ARG(0), "IDirectDrawSurface7::GetSurfaceDesc"), ARG(1), 0);
+    RET_STD(2, DD_OK);
+}
+
+static void surf_GetCaps(void)
+{
+    uint32_t c = ARG(1);
+    memset(MEM + c, 0, 16);
+    WD(c, surface_of(ARG(0), "IDirectDrawSurface7::GetCaps")->caps);
+    RET_STD(2, DD_OK);
+}
+
+static void surf_GetPixelFormat(void)
+{
+    surface_of(ARG(0), "IDirectDrawSurface7::GetPixelFormat");
+    put_pixel_format(ARG(1));
+    RET_STD(2, DD_OK);
+}
+
+/* RECT pointer or NULL for the whole surface; false if it is outside */
+static bool get_rect(const Surface *s, uint32_t r, int *x0, int *y0, int *x1, int *y1)
+{
+    if (!r) {
+        *x0 = *y0 = 0;
+        *x1 = s->w;
+        *y1 = s->h;
+        return true;
+    }
+    *x0 = (int32_t)RD(r);
+    *y0 = (int32_t)RD(r + 4);
+    *x1 = (int32_t)RD(r + 8);
+    *y1 = (int32_t)RD(r + 12);
+    return *x0 >= 0 && *y0 >= 0 && *x1 <= s->w && *y1 <= s->h && *x0 <= *x1 && *y0 <= *y1;
+}
+
+/* Lock(rect, DDSURFACEDESC2 *, flags, event): the pixels stay where they
+ * are, so the pointer is valid until Unlock and beyond */
+static void surf_Lock(void)
+{
+    Surface *s = surface_of(ARG(0), "IDirectDrawSurface7::Lock");
+    int x0, y0, x1, y1;
+    if (!get_rect(s, ARG(1), &x0, &y0, &x1, &y1)) {
+        RET_STD(5, DDERR_INVALIDRECT);
+        return;
+    }
+    s->locks++;
+    describe(s, ARG(2), s->pixels + (uint32_t)y0 * s->pitch + 2 * (uint32_t)x0);
+    RET_STD(5, DD_OK);
+}
+
+static void surf_Unlock(void)
+{
+    Surface *s = surface_of(ARG(0), "IDirectDrawSurface7::Unlock");
+    if (!s->locks) {
+        RET_STD(2, DDERR_NOTLOCKED);
+        return;
+    }
+    s->locks--;
+    if (s->caps & DDSCAPS_PRIMARYSURFACE)
+        present();
+    RET_STD(2, DD_OK);
+}
+
+/* GetDC(HDC *): GDI draws straight into the pixels, which never move, so
+ * the DC needs no copy. The primary is shown again on ReleaseDC. */
+static void surf_GetDC(void)
+{
+    Surface *s = surface_of(ARG(0), "IDirectDrawSurface7::GetDC");
+    s->locks++;
+    WD(ARG(1), gdi_surface_dc(s->pixels, s->pitch, s->w, s->h));
+    RET_STD(2, DD_OK);
+}
+
+static void surf_ReleaseDC(void)
+{
+    Surface *s = surface_of(ARG(0), "IDirectDrawSurface7::ReleaseDC");
+    if (!gdi_release_surface_dc(ARG(1), s->pixels))
+        fatal("IDirectDrawSurface7::ReleaseDC of 0x%08x, not a DC of this surface, called from 0x%08x", ARG(1),
+              RD(ESP));
+    s->locks--;
+    if (s->caps & DDSCAPS_PRIMARYSURFACE)
+        present();
+    RET_STD(2, DD_OK);
+}
+
+static void surf_IsLost(void)
+{
+    surface_of(ARG(0), "IDirectDrawSurface7::IsLost");
+    RET_STD(1, DD_OK);
+}
+
+static void surf_Restore(void)
+{
+    surface_of(ARG(0), "IDirectDrawSurface7::Restore");
+    RET_STD(1, DD_OK);
+}
+
+static void surf_SetClipper(void)
+{
+    Surface *s = surface_of(ARG(0), "IDirectDrawSurface7::SetClipper");
+    if (ARG(1))
+        clipper_of(ARG(1), "IDirectDrawSurface7::SetClipper");
+    s->clipper = ARG(1);
+    RET_STD(2, DD_OK);
+}
+
+/* SetColorKey(flags, DDCOLORKEY *): only source keys, as one color */
+static void surf_SetColorKey(void)
+{
+    Surface *s = surface_of(ARG(0), "IDirectDrawSurface7::SetColorKey");
+    uint32_t flags = ARG(1), ck = ARG(2);
+    if (flags & ~(uint32_t)DDCKEY_SRCBLT)
+        fatal("IDirectDrawSurface7::SetColorKey with flags 0x%x, called from 0x%08x", flags, RD(ESP));
+    if (ck && RD(ck) != RD(ck + 4))
+        fatal("IDirectDrawSurface7::SetColorKey with a color range 0x%x..0x%x", RD(ck), RD(ck + 4));
+    s->has_ck_src = ck != 0;
+    s->ck_src = ck ? (uint16_t)RD(ck) : 0;
+    RET_STD(3, DD_OK);
+}
+
+static inline uint16_t *pix(const Surface *s, int x, int y)
+{
+    return (uint16_t *)(MEM + s->pixels + (uint32_t)y * s->pitch) + x;
+}
+
+/* copy src (sx0..sx1, sy0..sy1) to dst (dx0..dx1, dy0..dy1), stretching
+ * by nearest neighbour; key: skip source pixels of that color */
+static void blit(Surface *d, int dx0, int dy0, int dx1, int dy1, const Surface *s, int sx0, int sy0, int sx1,
+                 int sy1, bool keyed, uint16_t key)
+{
+    int dw = dx1 - dx0, dh = dy1 - dy0, sw = sx1 - sx0, sh = sy1 - sy0;
+    if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0)
+        return;
+    bool overlap = d == s;
+    uint16_t *tmp = NULL;
+    if (overlap) {
+        /* a surface onto itself: read from a copy */
+        tmp = malloc((size_t)sw * sh * 2);
+        for (int y = 0; y < sh; y++)
+            memcpy(tmp + (size_t)y * sw, pix(s, sx0, sy0 + y), (size_t)sw * 2);
+    }
+    for (int y = 0; y < dh; y++) {
+        int sy = sh == dh ? y : (int)((int64_t)y * sh / dh);
+        const uint16_t *src = overlap ? tmp + (size_t)sy * sw : pix(s, sx0, sy0 + sy);
+        uint16_t *dst = pix(d, dx0, dy0 + y);
+        if (sw == dw && !keyed) {
+            memmove(dst, src, (size_t)dw * 2);
+            continue;
+        }
+        for (int x = 0; x < dw; x++) {
+            uint16_t p = src[sw == dw ? x : (int)((int64_t)x * sw / dw)];
+            if (!keyed || p != key)
+                dst[x] = p;
+        }
+    }
+    free(tmp);
+}
+
+/* Blt(dst rect, src surface, src rect, flags, DDBLTFX *) */
+static void surf_Blt(void)
+{
+    Surface *d = surface_of(ARG(0), "IDirectDrawSurface7::Blt");
+    uint32_t drect = ARG(1), srcobj = ARG(2), srect = ARG(3), flags = ARG(4), fx = ARG(5);
+    int dx0, dy0, dx1, dy1;
+    bool dok = get_rect(d, drect, &dx0, &dy0, &dx1, &dy1);
+    if (flags & (DDBLT_ROP | DDBLT_DDFX | DDBLT_KEYDEST | DDBLT_KEYDESTOVERRIDE | DDBLT_KEYSRCOVERRIDE))
+        fatal("IDirectDrawSurface7::Blt with flags 0x%x, called from 0x%08x", flags, RD(ESP));
+    if (!dok && !d->clipper) {
+        RET_STD(6, DDERR_INVALIDRECT);
+        return;
+    }
+    if (flags & DDBLT_COLORFILL) {
+        /* DDBLTFX.dwFillColor is at offset 80 */
+        uint16_t c = (uint16_t)RD(fx + 80);
+        int x0 = dx0 < 0 ? 0 : dx0, y0 = dy0 < 0 ? 0 : dy0;
+        int x1 = dx1 > d->w ? d->w : dx1, y1 = dy1 > d->h ? d->h : dy1;
+        for (int y = y0; y < y1; y++)
+            for (int x = x0; x < x1; x++)
+                *pix(d, x, y) = c;
+    } else {
+        Surface *s = surface_of(srcobj, "IDirectDrawSurface7::Blt source");
+        int sx0, sy0, sx1, sy1;
+        if (!get_rect(s, srect, &sx0, &sy0, &sx1, &sy1)) {
+            RET_STD(6, DDERR_INVALIDRECT);
+            return;
+        }
+        if (!dok) {
+            /* a clipper: cut the destination to the surface, the source
+             * along with it when the sizes match */
+            if (dx1 - dx0 != sx1 - sx0 || dy1 - dy0 != sy1 - sy0)
+                fatal("IDirectDrawSurface7::Blt: a clipped stretch, called from 0x%08x", RD(ESP));
+            if (dx0 < 0) sx0 -= dx0, dx0 = 0;
+            if (dy0 < 0) sy0 -= dy0, dy0 = 0;
+            if (dx1 > d->w) sx1 -= dx1 - d->w, dx1 = d->w;
+            if (dy1 > d->h) sy1 -= dy1 - d->h, dy1 = d->h;
+        }
+        bool keyed = (flags & DDBLT_KEYSRC) && s->has_ck_src;
+        blit(d, dx0, dy0, dx1, dy1, s, sx0, sy0, sx1, sy1, keyed, s->ck_src);
+    }
+    if (d->caps & DDSCAPS_PRIMARYSURFACE)
+        present();
+    RET_STD(6, DD_OK);
+}
+
+/* BltFast(x, y, src surface, src rect, trans): no clipping, no stretch */
+static void surf_BltFast(void)
+{
+    Surface *d = surface_of(ARG(0), "IDirectDrawSurface7::BltFast");
+    int x = (int)ARG(1), y = (int)ARG(2);
+    Surface *s = surface_of(ARG(3), "IDirectDrawSurface7::BltFast source");
+    uint32_t trans = ARG(5);
+    int sx0, sy0, sx1, sy1;
+    if (trans & 0x2)            /* DDBLTFAST_DESTCOLORKEY */
+        fatal("IDirectDrawSurface7::BltFast with a destination color key, called from 0x%08x", RD(ESP));
+    if (!get_rect(s, ARG(4), &sx0, &sy0, &sx1, &sy1) || x < 0 || y < 0 || x + (sx1 - sx0) > d->w ||
+        y + (sy1 - sy0) > d->h) {
+        RET_STD(6, DDERR_INVALIDRECT);
+        return;
+    }
+    bool keyed = (trans & 0x1) && s->has_ck_src; /* DDBLTFAST_SRCCOLORKEY */
+    blit(d, x, y, x + (sx1 - sx0), y + (sy1 - sy0), s, sx0, sy0, sx1, sy1, keyed, s->ck_src);
+    if (d->caps & DDSCAPS_PRIMARYSURFACE)
+        present();
+    RET_STD(6, DD_OK);
+}
+
+/* Flip(override, flags): the pixels move along the chain, the objects stay */
+static void surf_Flip(void)
+{
+    Surface *p = surface_of(ARG(0), "IDirectDrawSurface7::Flip");
+    if (!(p->caps & DDSCAPS_PRIMARYSURFACE) || p->back < 0)
+        fatal("IDirectDrawSurface7::Flip on a surface without a flip chain, called from 0x%08x", RD(ESP));
+    if (ARG(1))
+        fatal("IDirectDrawSurface7::Flip to a particular surface, called from 0x%08x", RD(ESP));
+    uint32_t first = p->pixels;
+    Surface *s = p;
+    while (s->back >= 0) {
+        s->pixels = surfaces[s->back].pixels;
+        s = &surfaces[s->back];
+    }
+    s->pixels = first;
+    present();
+    RET_STD(3, DD_OK);
+}
+
+static void surf_GetDDInterface(void)
+{
+    surface_of(ARG(0), "IDirectDrawSurface7::GetDDInterface");
+    dd_refs++;
+    WD(ARG(1), dd_obj);
+    RET_STD(2, DD_OK);
+}
+
+bool ddraw_is_3d_surface(uint32_t obj)
+{
+    uint32_t i = obj ? COM_INDEX(obj) : MAX_SURFACES;
+    return i < MAX_SURFACES && surfaces[i].used && surfaces[i].obj == obj && (surfaces[i].caps & DDSCAPS_3DDEVICE);
+}
+
+const NativeExport ddraw_exports[] = {
+    {"ddraw", "DirectDrawCreateEx", dd_DirectDrawCreateEx},
+    {"ddraw", "IDirectDraw7::QueryInterface", dd_QueryInterface},
+    {"ddraw", "IDirectDraw7::AddRef", dd_AddRef},
+    {"ddraw", "IDirectDraw7::Release", dd_Release},
+    {"ddraw", "IDirectDraw7::GetDeviceIdentifier", dd_GetDeviceIdentifier},
+    {"ddraw", "IDirectDraw7::GetCaps", dd_GetCaps},
+    {"ddraw", "IDirectDraw7::EnumDisplayModes", dd_EnumDisplayModes},
+    {"ddraw", "IDirectDraw7::SetCooperativeLevel", dd_SetCooperativeLevel},
+    {"ddraw", "IDirectDraw7::SetDisplayMode", dd_SetDisplayMode},
+    {"ddraw", "IDirectDraw7::RestoreDisplayMode", dd_RestoreDisplayMode},
+    {"ddraw", "IDirectDraw7::TestCooperativeLevel", dd_TestCooperativeLevel},
+    {"ddraw", "IDirectDraw7::GetDisplayMode", dd_GetDisplayMode},
+    {"ddraw", "IDirectDraw7::CreateSurface", dd_CreateSurface},
+    {"ddraw", "IDirectDraw7::CreateClipper", dd_CreateClipper},
+    {"ddraw", "IDirectDrawClipper::AddRef", clip_AddRef},
+    {"ddraw", "IDirectDrawClipper::Release", clip_Release},
+    {"ddraw", "IDirectDrawClipper::SetHWnd", clip_SetHWnd},
+    {"ddraw", "IDirectDrawClipper::GetHWnd", clip_GetHWnd},
+    {"ddraw", "IDirectDrawSurface7::QueryInterface", surf_QueryInterface},
+    {"ddraw", "IDirectDrawSurface7::AddRef", surf_AddRef},
+    {"ddraw", "IDirectDrawSurface7::Release", surf_Release},
+    {"ddraw", "IDirectDrawSurface7::GetAttachedSurface", surf_GetAttachedSurface},
+    {"ddraw", "IDirectDrawSurface7::GetSurfaceDesc", surf_GetSurfaceDesc},
+    {"ddraw", "IDirectDrawSurface7::GetCaps", surf_GetCaps},
+    {"ddraw", "IDirectDrawSurface7::GetPixelFormat", surf_GetPixelFormat},
+    {"ddraw", "IDirectDrawSurface7::Lock", surf_Lock},
+    {"ddraw", "IDirectDrawSurface7::Unlock", surf_Unlock},
+    {"ddraw", "IDirectDrawSurface7::GetDC", surf_GetDC},
+    {"ddraw", "IDirectDrawSurface7::ReleaseDC", surf_ReleaseDC},
+    {"ddraw", "IDirectDrawSurface7::IsLost", surf_IsLost},
+    {"ddraw", "IDirectDrawSurface7::Restore", surf_Restore},
+    {"ddraw", "IDirectDrawSurface7::SetClipper", surf_SetClipper},
+    {"ddraw", "IDirectDrawSurface7::SetColorKey", surf_SetColorKey},
+    {"ddraw", "IDirectDrawSurface7::Blt", surf_Blt},
+    {"ddraw", "IDirectDrawSurface7::BltFast", surf_BltFast},
+    {"ddraw", "IDirectDrawSurface7::Flip", surf_Flip},
+    {"ddraw", "IDirectDrawSurface7::GetDDInterface", surf_GetDDInterface},
+    {NULL, NULL, NULL},
+};

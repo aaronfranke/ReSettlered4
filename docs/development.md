@@ -5,8 +5,8 @@
 You need your own copy of Die Siedler IV Gold (the GOG version,
 `S4_Main.exe` 2.50.1516). Nothing of the game is part of this repository.
 
-**Windows**: MSYS2, and in the **UCRT64** shell (SDL3 is for the window,
-which does not exist yet):
+**Windows**: MSYS2, and in the **UCRT64** shell (SDL3 is for the window;
+the build copies `SDL3.dll` next to the program):
 
 ```
 pacman -S --needed make git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sdl3 \
@@ -20,8 +20,13 @@ $env:MSYSTEM = "UCRT64"
 C:\msys64\usr\bin\bash.exe -lc "cd /c/path/to/checkout && make -j"
 ```
 
-**Linux**: gcc or clang, make, Python 3. (The runtime builds on Linux by
-design; it has not been built there yet.)
+**Linux**: gcc or clang, make, pkg-config, SDL3's development package,
+Python 3. (The runtime builds on Linux by design; it has not been built
+there yet.)
+
+Third-party code in `third_party/`: Capstone (the recompiler's
+disassembler), stb_truetype and Liberation Sans (the runtime's text).
+`tools/bin2c.c` builds the fonts into the program.
 
 Point `orig` in the checkout at the installed game. git ignores `orig*`.
 
@@ -59,10 +64,13 @@ build/resettlered4 -g orig --headless --user-dir SCRATCH/user
 | `--user-dir DIR` | where everything the game writes goes |
 | `--headless` | no window, no sound |
 | `--log FILE` | also write the log to a file |
+| `--screenshot F` | write the last frame to `F` (BMP) at exit and on a stop |
+| `--exit-after MS` | leave after `MS` milliseconds; with `--screenshot` a test of what the game shows |
 | `-v` | log every native call with its caller |
 
 Tests use a scratch user folder, never a player's real data. The runtime
-only ever reads the game folder.
+only ever reads the game folder. Screenshots show the game's artwork:
+look at them, but never commit them.
 
 ## When it stops
 
@@ -70,17 +78,24 @@ The runtime stops loudly at the first thing it cannot do. What to do for
 each message:
 
 - `missing import DLL!Name, called from ADDR`: implement `Name` in
-  `runtime/win32/<dll>.c` and add it to that file's export table. Look at
+  `runtime/win32/<dll>.c` (`USER32`'s windows, messages and mouse:
+  `window.c`; `GetDC`, `ReleaseDC` and `DrawTextA` live in `gdi32.c`;
+  COM methods such as `IDirectDrawSurface7::Lock` in `ddraw.c` or
+  `d3d.c`) and add it to that file's export table. Look at
   what the caller expects first (disassemble around `ADDR`); write what you
   learn about the game into `docs/game-notes.md`.
 - `call to untranslated address ADDR`: the analysis missed code. Check
   that `ADDR` really is code, then add it to `extra_entries` in the
-  module's config (`config/*.json`) and rebuild.
+  module's config (`config/*.json`) and rebuild. If it was called "from
+  the runtime" during an exception, it is a handler or funclet the C++ EH
+  pass (`eh_seeds` in `recomp/an.c`) should have found: fix the pass
+  rather than the config.
 - `jump table at ADDR selected TARGET, which the analysis did not find`:
   the table's bounds are wrong; see `find_table` in `recomp/an.c`.
 - `untranslated instruction at ADDR`: extend `recomp/codegen.c`.
 - `LoadLibraryA("x.dll"): not a translated module`: add the DLL to
-  `config/modules.json` (game DLLs) or to the native DLL list in
+  `config/modules.json` with `"on_demand": true` (a DLL the game ships
+  and loads itself) or to the native DLL list in
   `runtime/win32/kernel32.c` (Windows DLLs).
 
 Each stop prints the registers and the guest call stack.

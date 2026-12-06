@@ -121,6 +121,7 @@ typedef struct {
 typedef struct {
     uint32_t *targets;
     size_t n;
+    uint32_t first;             /* unused slots before the first target */
 } Table;
 
 /* One module, mapped and relocated to the base it gets at run time. */

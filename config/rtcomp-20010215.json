@@ -1,0 +1,8 @@
+{
+  "sha256": "1d6fe69fcb9a7cf562c09778b81d097c038e9f625235b87dfd35c2fd05aa022a",
+  "notes": {
+    "module": "RTComp.dll, which S4_Main loads with LoadLibraryA"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

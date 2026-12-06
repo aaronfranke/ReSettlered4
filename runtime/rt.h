@@ -38,6 +38,8 @@ typedef struct {
     const char *game_dir;
     const char *user_dir;
     bool headless;
+    const char *screenshot;     /* BMP file for the last frame */
+    unsigned exit_after_ms;     /* tests: leave after this long, 0 never */
     int verbose;
 } Options;
 extern Options opt;
@@ -88,7 +90,14 @@ uint32_t module_export(uint32_t hmodule, const char *name, uint16_t ordinal);
 /* what GetProcAddress needs for any DLL: translated export, native
  * function, or a stub that stops with the name when called */
 uint32_t resolve_import(const char *dll, const char *name, uint16_t ordinal);
+/* FindResource and LoadResource in one: the data of a resource of a
+ * loaded module and its size, 0 if missing. type and name are ids below
+ * 0x10000, else guest string pointers; name 0 takes the first. The first
+ * language is taken. */
+uint32_t module_resource(uint32_t hmodule, uint32_t type, uint32_t name, uint32_t *size);
 void run_dll_mains(void);
+uint32_t module_load_library(const char *name);
+bool module_is_loaded(uint32_t base);
 _Noreturn void run_entry(void);
 
 /* ---- vfs.c: guest paths to host paths ---- */
@@ -110,9 +119,11 @@ bool vfs_delete(const char *guest);
 
 /* ---- dispatch.c ---- */
 GuestFn find_function(uint32_t addr);
-/* call guest code at target with the arguments already pushed; returns
- * when it returns */
-void guest_call(uint32_t target);
+/* Call guest code at target with the arguments already pushed. False when
+ * it did not return but transferred control to an outer guest frame (a
+ * catch block resuming its function): the caller must then return at once,
+ * leaving cpu.last_ret alone, so the frames in between unwind. */
+bool guest_call(uint32_t target);
 
 /* ---- win32/native.c ---- */
 typedef void (*NativeFn)(void);
@@ -136,6 +147,50 @@ const char *native_name(uint32_t addr);
 /* ---- win32/: the native DLLs ---- */
 extern const NativeExport winmm_exports[];
 extern const NativeExport version_exports[];
+extern const NativeExport advapi32_exports[];
+extern const NativeExport seh_exports[];
+extern const NativeExport user32_exports[];
+extern const NativeExport window_exports[];
+extern const NativeExport ddraw_exports[];
+extern const NativeExport d3d_exports[];
+extern const NativeExport gdi32_exports[];
+extern const NativeExport dsound_exports[];
+/* a device-dependent bitmap from a DIB in guest memory (BITMAPINFOHEADER,
+ * colors, bits), as LoadBitmapA makes of a resource */
+uint32_t gdi_bitmap_from_dib(uint32_t bitmapinfo);
+/* a DC drawing into RGB565 pixels (IDirectDrawSurface7::GetDC), and its
+ * release: false if hdc is not a DC of those pixels */
+uint32_t gdi_surface_dc(uint32_t pixels, uint32_t pitch, int w, int h);
+bool gdi_release_surface_dc(uint32_t hdc, uint32_t pixels);
+/* a DirectDraw surface made for Direct3D rendering (DDSCAPS_3DDEVICE) */
+bool ddraw_is_3d_surface(uint32_t obj);
+/* post a message to the active top-level window (input from the host) */
+void window_post(uint32_t msg, uint32_t wp, uint32_t lp);
+/* host mouse input in display mode pixels; button 0 left, 1 right, 2 middle */
+void window_mouse_move(int x, int y);
+void window_mouse_button(int button, bool down);
+bool window_mouse_down(int button);
+extern const NativeExport dbghelp_exports[];
+
+/* ---- win32/com.c: COM objects in guest memory ---- */
+/* the vtable of iface (built once): methods is NULL-terminated, in the
+ * interface's order; each entry is the native "iface::method" */
+uint32_t com_vtable(const char *dll, const char *iface, const char *const *methods);
+/* a new object: +0 the vtable, +4 index, the caller's host-side handle */
+uint32_t com_new(uint32_t vtable, uint32_t index);
+void com_free(uint32_t obj);
+#define COM_INDEX(obj) RD((obj) + 4)
+bool guid_is(uint32_t guid, const uint8_t want[16]);
+
+/* ---- video.c: the picture on the host ---- */
+void video_set_mode(int w, int h);
+/* show a frame of RGB565 pixels from guest memory */
+void video_present_rgb565(uint32_t pixels, int pitch, int w, int h);
+/* window events into USER32's queue; called while the game reads it */
+void video_pump(void);
+void video_show_cursor(bool show);
+/* --screenshot: the last frame as a BMP file (at exit and on a stop) */
+void video_save_screenshot(void);
 
 /* ---- win32/kernel32.c ---- */
 extern const NativeExport kernel32_exports[];

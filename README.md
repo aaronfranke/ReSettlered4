@@ -12,9 +12,10 @@ and mods on top of the original game.
 
 ## State
 
-Early. The game starts headless and runs its start-up code until it
-needs C++ exceptions and its own DLLs (milestone 1 of
-[docs/roadmap.md](docs/roadmap.md)). There is no window yet.
+Early. The game and all its DLLs are translated. It starts, loads its
+graphics and shows the main menu in a window (milestone 3 of
+[docs/roadmap.md](docs/roadmap.md)). No sound yet, the menus are not
+usable yet, and no map has been started.
 
 ## You need
 
@@ -35,3 +36,9 @@ build/resettlered4 -g orig --headless --user-dir /tmp/s4user
 ## How it works
 
 [docs/architecture.md](docs/architecture.md).
+
+## Third-party code
+
+Capstone (BSD), stb_truetype (public domain or MIT) and the Liberation
+Sans font (SIL Open Font License 1.1), each with its license in
+`third_party/`.

@@ -1,0 +1,8 @@
+{
+  "sha256": "2a515199cc7a2e1ccd8d756efdaab07cedd5c3052309ef1c7499c2560e2097bd",
+  "notes": {
+    "module": "mss32.dll 6.1c as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

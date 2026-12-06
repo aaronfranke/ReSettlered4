@@ -1,0 +1,8 @@
+{
+  "sha256": "cf2c8da1b52546fe0abc1757c356f5945976ee42e58d3d03a480d09be7e41ae0",
+  "notes": {
+    "module": "GuiEngine2.dll 20011120 as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

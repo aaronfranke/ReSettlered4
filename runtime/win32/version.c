@@ -5,38 +5,10 @@
 
 #include "rt.h"
 
-/* the RT_VERSION resource of the module mapped at base: guest address and
- * size, 0 if none */
+/* the first RT_VERSION resource of the module at base */
 static uint32_t version_resource(uint32_t base, uint32_t *size)
 {
-    uint32_t nt = base + RD(base + 0x3c);
-    uint32_t rsrc = RD(nt + 0x78 + 8 * 2);
-    if (!rsrc)
-        return 0;
-    uint32_t dir = base + rsrc;
-    /* three levels: type, name, language; take the first name and language */
-    uint32_t level = dir;
-    for (int depth = 0; depth < 3; depth++) {
-        uint16_t named = RW(level + 12), ids = RW(level + 14);
-        uint32_t e = level + 16, found = 0;
-        for (uint32_t i = 0; i < (uint32_t)named + ids; i++, e += 8)
-            if (depth > 0 || (i >= named && RD(e) == 16)) {     /* RT_VERSION */
-                found = RD(e + 4);
-                break;
-            }
-        if (!found)
-            return 0;
-        if (depth < 2) {
-            if (!(found & 0x80000000u))
-                return 0;
-            level = dir + (found & 0x7fffffffu);
-        } else {
-            uint32_t data = dir + found;
-            *size = RD(data + 4);
-            return base + RD(data);
-        }
-    }
-    return 0;
+    return module_resource(base, 16, 0, size);
 }
 
 /* the module whose guest path (GetModuleFileNameA) is path */

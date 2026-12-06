@@ -1,0 +1,8 @@
+{
+  "sha256": "5a5878b2fdc79d65500ed31c6404d88521a1aaf4055befb0c3e7aa61a77a9508",
+  "notes": {
+    "module": "Utility.dll (BMP and JPEG loading), which S4_Main loads with LoadLibraryA; it wants the same base as RTComp.dll and moves to the next free slot"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

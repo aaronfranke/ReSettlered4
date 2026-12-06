@@ -71,15 +71,13 @@ void rt_jump(uint32_t target, uint32_t site)
     dispatch("jump", target, "at", site);
 }
 
-void guest_call(uint32_t target)
+bool guest_call(uint32_t target)
 {
     PUSH32(RT_RETURN);
     SHADOW_PUSH(RT_RETURN);
     dispatch("call", target, "from the runtime", 0);
     rt_shadow_top--;
-    if (cpu.last_ret != RT_RETURN && rt_ret_mismatch(RT_RETURN, 0))
-        fatal("code called from the runtime at 0x%08x unwound past it (returned to 0x%08x)", target,
-              cpu.last_ret);
+    return cpu.last_ret == RT_RETURN || !rt_ret_mismatch(RT_RETURN, 0);
 }
 
 int rt_ret_mismatch(uint32_t expected, uint32_t site)
@@ -164,9 +162,8 @@ uint32_t rt_special(uint32_t site, const char *what, uint32_t arg)
 {
     (void)arg;
     if (!strncmp(what, "cpuid", 5)) {
-        /* A Pentium II class CPU with FPU and TSC only: no MMX, since the
-         * translation does not cover MMX instructions, so the game takes
-         * its plain x86 paths. */
+        /* A Pentium MMX class CPU: FPU, TSC and MMX. The game refuses
+         * to start without MMX; CMOV and SSE are not translated. */
         uint32_t leaf = EAX;
         if (leaf == 0) {
             EAX = 1;
@@ -176,7 +173,7 @@ uint32_t rt_special(uint32_t site, const char *what, uint32_t arg)
         } else if (leaf == 1) {
             EAX = 0x00000652;   /* family 6, model 5 */
             EBX = ECX = 0;
-            EDX = 0x00000011;   /* FPU, TSC */
+            EDX = 0x00800011;   /* FPU, TSC, MMX */
         } else {
             EAX = EBX = ECX = EDX = 0;
         }

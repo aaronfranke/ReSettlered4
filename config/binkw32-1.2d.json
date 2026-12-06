@@ -1,0 +1,8 @@
+{
+  "sha256": "b80c9c91cf3d354d38a89d136793a141c9cbd19e2a6118c8a3863af674e7cd8f",
+  "notes": {
+    "module": "binkw32.dll 1.2d as shipped in the game's Exe folder"
+  },
+  "extra_entries": [],
+  "noreturn": []
+}

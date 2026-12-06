@@ -36,6 +36,9 @@ typedef double fpreg;
 typedef struct CPU {
     Reg32 r[8];                 /* eax ecx edx ebx esp ebp esi edi */
     uint32_t cf, pf, af, zf, sf, of, df, ifl;
+    /* AC and ID as written by popfd: code probes for a 486 and for cpuid
+     * by toggling them and checking that the change sticks */
+    uint32_t sysflags;
     uint16_t sreg[6];
     uint32_t sbase[6];
     uint32_t last_ret;          /* return address popped by the last RET */
@@ -43,6 +46,7 @@ typedef struct CPU {
     fpreg st[8];
     uint32_t ftop;
     uint16_t fcw, fsw, ftw;
+    uint64_t mm[8];             /* MMX, not aliased with st[] (see mmx.h) */
 } CPU;
 
 extern CPU cpu;
@@ -147,11 +151,12 @@ static inline void SHADOW_PUSH(uint32_t r) {
 /* flags <-> eflags */
 static inline uint32_t GET_EFLAGS(void) {
     return cpu.cf | 2 | (cpu.pf << 2) | (cpu.af << 4) | (cpu.zf << 6) | (cpu.sf << 7) |
-           (cpu.ifl << 9) | (cpu.df << 10) | (cpu.of << 11);
+           (cpu.ifl << 9) | (cpu.df << 10) | (cpu.of << 11) | cpu.sysflags;
 }
 static inline void SET_EFLAGS(uint32_t f) {
     cpu.cf = f & 1; cpu.pf = (f >> 2) & 1; cpu.af = (f >> 4) & 1; cpu.zf = (f >> 6) & 1;
     cpu.sf = (f >> 7) & 1; cpu.ifl = (f >> 9) & 1; cpu.df = (f >> 10) & 1; cpu.of = (f >> 11) & 1;
+    cpu.sysflags = f & 0x240000;
 }
 
 /* string instructions */
@@ -249,5 +254,6 @@ static inline uint32_t RCR(uint32_t v, uint32_t cnt, int bits) {
 }
 
 #include "fpu.h"
+#include "mmx.h"
 
 #endif

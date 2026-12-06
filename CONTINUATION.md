@@ -213,7 +213,7 @@ for the compiler decision, then threads and sound.
    11.8 ms a frame at 1280x1024). `make tcc` builds
    `build/resettlered4-tcc` (`runtime/module_tcc.c`). Owner's decision:
    releases start with TinyCC and build the fast version with a bundled
-   optimising compiler in the background, cached (roadmap 5 and 9). Keep
+   optimising compiler in the background, cached (roadmap 5 and 10; final choice after the hardware renderer). Keep
    `make tcc` building: runtime and patches must compile with both.
    Then measured: the time is GfxEngine's software renderer. gcc 75 fps,
    TinyCC 14, hybrid (GfxEngine by gcc, rest TinyCC) 51 fps at 13 s of
@@ -227,9 +227,10 @@ for the compiler decision, then threads and sound.
    audio, Miles sound effects, music (`mp3dec.asi` 48% covered), Bink
    videos.
 
-Later, already decided in principle (roadmap 8 to 11): a Patches page in
-the main menu and a camera patch like ReSettlered II's; releases with a
-launcher; a hardware renderer on SDL_GPU; maybe multiplayer.
+After sound, by the owner's decision: the hardware renderer (roadmap 7,
+the game's Direct3D 7 path on the graphics card, for 120 to 144 Hz), then
+a whole game, ReSettlered features (Patches page, camera patch like
+ReSettlered II's), releases with a launcher, maybe multiplayer.
 
 ## Known gaps
 

@@ -95,7 +95,10 @@ an optimising compiler shipped with it (clang or gcc) builds the fast
 version in the background, once per game version, cached in the user
 folder; later starts use the fast version. So the runtime and the
 patches must keep compiling with both TinyCC and gcc/clang (the `make
-tcc` build checks that). Built with milestone 9.
+tcc` build checks that). The final choice waits for the hardware
+renderer (milestone 7): with it the expensive pixel work moves to the
+graphics card, and TinyCC or a small hybrid may be enough. Built with
+milestone 10.
 
 ## 6. Sound, music and video
 
@@ -106,12 +109,26 @@ tcc` build checks that). Built with milestone 9.
 4. Bink videos (`VideoEngine.dll`, `binkw32.dll`): logo, intro, campaign
    videos.
 
-## 7. A whole game
+## 7. Hardware renderer
+
+The game's own Direct3D 7 path (hardware landscape and objects, 4444
+textures, alpha blending) implemented natively on the graphics card,
+probably with SDL_GPU, switchable against the software path (the
+`software_render` patch then off by default). Owner's goal: 120 to 144
+frames per second at modern resolutions. The software renderer cannot
+get there: it costs per pixel (gcc about 75 fps at 1280x1024, so about
+45 to 50 at 1920x1080 and 25 at 2560x1440), while the game itself has no
+frame limit (it draws as many frames as fit between its simulation ticks,
+loop at 0x4c5731) and S4_Main takes under 5% of the time. To check: does
+the game draw settlers between ticks, or does a higher frame rate only
+smooth scrolling?
+
+## 8. A whole game
 
 All campaigns and the mission CD and add-on content, long games without
 a stop, performance on a full map, the editor if the owner wants it.
 
-## 8. ReSettlered features
+## 9. ReSettlered features
 
 Like ReSettlered II: a Patches page in the main menu where every patch is
 switched, and comfort patches on top of the original, each off-able:
@@ -120,20 +137,13 @@ switched, and comfort patches on top of the original, each off-able:
 - modern resolutions and window modes;
 - more as the owner decides.
 
-## 9. Releases and ports
+## 10. Releases and ports
 
 The launcher (choose the game folder, translate and compile on the
 player's machine, start), Linux and macOS builds and their packaging,
 following ReSettlered II's `docs/launcher.md`. Compiling as decided in
-milestone 5: TinyCC for the first start, a bundled optimising compiler
+milestone 5 (and confirmed after milestone 7): TinyCC for the first start, a bundled optimising compiler
 in the background, its result cached per game version.
-
-## 10. Hardware renderer (later, optional)
-
-The game's Direct3D 7 path (hardware landscape and objects, 4444
-textures, alpha blending) implemented natively, probably on SDL_GPU,
-switchable against the software path. Only after the game is complete
-in software.
 
 ## 11. Multiplayer (later, optional)
 

@@ -24,6 +24,14 @@ typedef enum {
     PAGE_TOOLS,
 } Page;
 
+#if defined(__x86_64__)
+#define ARCH "x86_64"
+#elif defined(__aarch64__)
+#define ARCH "arm64"
+#else
+#define ARCH "x86"
+#endif
+
 static Page page;
 static bool first_start;
 static char data_dir[1100], game_path[2048], gen_path[1200];
@@ -586,10 +594,10 @@ static void page_main_game(bool *quit)
             page = i == 1 ? PAGE_SETTINGS : i == 2 ? PAGE_PATCHES : PAGE_TOOLS;
     }
     show_status(548, 135 + 35 * 4 + 12, 168);
-    /* where and as the game writes its version */
-    char v[96];
-    snprintf(v, sizeof v, "ReSettlered IV %s", rt_revision);
-    ui_text(FONT_TINY, UI_W - 3 - ui_text_width(FONT_TINY, v), 584, UI_GAME_YELLOW, v);
+    /* where and as the game writes its copyright line */
+    char v[256];
+    snprintf(v, sizeof v, "ReSettlered IV - %s %s - %s - %s", SDL_GetPlatform(), ARCH, rt_revision, tr(T_SUBTITLE));
+    ui_text(FONT_TINY, 176, 584, UI_GAME_YELLOW, v);
 }
 
 static void page_main(bool *quit)

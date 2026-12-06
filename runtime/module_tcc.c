@@ -1,14 +1,18 @@
-/* module.h for the build "make tcc": TinyCC compiles the generated sources
- * and the patches into memory when the program starts, as ReSettlered II's
- * launcher does, so a release could carry nothing made from the game.
+/* module.h for the build "make tcc", the program players get: it
+ * translates their copy of the game itself and TinyCC compiles the
+ * generated sources and the patches into memory at every start, as
+ * ReSettlered II's launcher does, so a release carries nothing made from
+ * the game (docs/launcher.md).
  *
- * For now this build compiles an existing gen/ (--gen DIR, default gen)
- * and exists to measure TinyCC's code against gcc's (docs/roadmap.md,
- * milestone 5); the recompiler is not linked in yet. TinyCC reads its
- * headers from tcc/ next to the program (the Makefile fills it): include/
- * (TinyCC's own and runtime/tcclibc), runtime/, patches/ and lib/. The
- * game code reaches the runtime and the C library only through the table
- * below. */
+ * The recompiler is linked in and runs as a process of its own (this
+ * program with --translate), since it never frees its memory and a crash
+ * in the analysis then ends only that process. The sources go to gen/ in
+ * the data folder and stay until the program or S4_Main.exe changes
+ * (gen/source.txt). --gen DIR compiles sources made elsewhere instead.
+ * TinyCC reads its headers from tcc/ next to the program (the Makefile
+ * fills it): include/ (TinyCC's own and runtime/tcclibc), runtime/,
+ * patches/, lib/ and the recompiler's config/. The game code reaches the
+ * runtime and the C library only through the table below. */
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -17,6 +21,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "../recomp/recomp.h"
 #include "../third_party/tinycc/libtcc.h"
 #include "host.h"
 #include "mod.h"
@@ -77,6 +82,122 @@ static void add_dir(TCCState *s, const char *dir)
         }
     }
     closedir(d);
+}
+
+static const char *self;        /* argv[0]: the program starts itself to translate */
+
+static void rc_fatal_to_runtime(const char *msg)
+{
+    fatal("%s", msg);
+}
+
+void module_init(int argc, char **argv)
+{
+    self = argv[0];
+    if (argc != 4 || strcmp(argv[1], "--translate")) {
+        rc_fatal_handler = rc_fatal_to_runtime;
+        return;
+    }
+    char config[1024];
+    snprintf(config, sizeof config, "%stcc/config", SDL_GetBasePath());
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    recomp_run(argv[2], argv[3], config);
+    fflush(stdout);
+    exit(0);
+}
+
+/* What the generated sources were made from. A build with uncommitted
+ * changes ("+" in its revision) may carry another recompiler under the
+ * same name, so it translates again at every start. The game's other
+ * modules are checked by the recompiler and, at load, by the runtime. */
+static void source_stamp(const char *game, char *out, size_t n)
+{
+    char digest[65] = "none";
+    char *exe_dir = find_file(game, "Exe");
+    char *exe = exe_dir ? find_file(exe_dir, "S4_Main.exe") : NULL;
+    uint8_t *data;
+    size_t size;
+    if (exe && read_file(exe, &data, &size)) {
+        sha256_hex(data, size, digest);
+        free(data);
+    }
+    free(exe);
+    free(exe_dir);
+    snprintf(out, n, "ReSettlered IV %s\nS4_Main.exe %s\n", rt_revision, digest);
+}
+
+static bool translated(const char *game, const char *gen_dir)
+{
+    char path[2048], stamp[256];
+    snprintf(path, sizeof path, "%s/source.txt", gen_dir);
+    source_stamp(game, stamp, sizeof stamp);
+    uint8_t *old;
+    size_t n;
+    bool fresh = false;
+    if (read_file(path, &old, &n)) {
+        fresh = n == strlen(stamp) && !memcmp(old, stamp, n) && !strchr(rt_revision, '+');
+        free(old);
+    }
+    return fresh;
+}
+
+bool module_translate(const char *game, const char *gen_dir, char *err, size_t errsz)
+{
+    char path[2048], stamp[256];
+    snprintf(path, sizeof path, "%s/source.txt", gen_dir);
+    remove(path);
+    source_stamp(game, stamp, sizeof stamp);
+    uint64_t t0 = host_time_us();
+    const char *args[] = {self, "--translate", game, gen_dir, NULL};
+    SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)args);
+    SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
+    SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
+    SDL_Process *proc = SDL_CreateProcessWithProperties(props);
+    SDL_DestroyProperties(props);
+    if (!proc) {
+        snprintf(err, errsz, "cannot start %s to translate the game: %s", self, SDL_GetError());
+        return false;
+    }
+    size_t n;
+    int code = -1;
+    char *out = SDL_ReadProcess(proc, &n, &code);
+    SDL_DestroyProcess(proc);
+    /* every line goes to the log; the last one says what went wrong */
+    const char *last = "";
+    for (char *line = out ? strtok(out, "\r\n") : NULL; line; line = strtok(NULL, "\r\n")) {
+        rt_log("translate: %s", line);
+        last = line;
+    }
+    if (code != 0)
+        snprintf(err, errsz, "translating the game in %s failed: %s", game, last[0] ? last : "no message");
+    SDL_free(out);
+    if (code != 0)
+        return false;
+    FILE *f = fopen(path, "wb");
+    if (f) {
+        fputs(stamp, f);
+        fclose(f);
+    }
+    rt_log("translated the game into %s in %llu ms", gen_dir, (unsigned long long)((host_time_us() - t0) / 1000));
+    return true;
+}
+
+void module_prepare(void)
+{
+    if (opt.gen_dir)
+        return;
+    if (!opt.user_dir)
+        fatal("translating the game needs a data folder: give --user-dir DIR (or --gen DIR for sources made "
+              "already)");
+    static char gen[1100];
+    snprintf(gen, sizeof gen, "%s/gen", opt.user_dir);
+    char err[1400];
+    if (translated(opt.game_dir, gen))
+        rt_log("the game code in %s is current", gen);
+    else if (!module_translate(opt.game_dir, gen, err, sizeof err))
+        fatal("%s", err);
+    opt.gen_dir = gen;
 }
 
 void module_load(void)

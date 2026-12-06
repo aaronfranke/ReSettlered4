@@ -70,9 +70,12 @@ RT_SRCS := $(wildcard runtime/*.c runtime/win32/*.c) common/pe.c common/sha256.c
 ifdef WINDOWS
 RT_SRCS := $(filter-out runtime/host_posix.c,$(RT_SRCS))
 LIBS := $(SDL_LIBS)
-# next to the program, where Windows looks for it
-SDL_DLL := $(BUILD)/SDL3.dll
-SDL_DLL_SRC := $(firstword $(wildcard $(shell pkg-config --variable=prefix sdl3 2>/dev/null)/bin/SDL3.dll))
+# Next to the program, where Windows looks first, with the MSYS2 DLLs SDL3
+# imports (objdump -p): found through PATH instead, another libiconv (Git's,
+# say) garbled the command lines SDL builds for child processes.
+SDL_BIN := $(shell pkg-config --variable=prefix sdl3 2>/dev/null)/bin
+SDL_DLL := $(BUILD)/SDL3.dll $(BUILD)/libiconv-2.dll
+SDL_DLL_SRC := $(wildcard $(SDL_BIN)/SDL3.dll $(SDL_BIN)/libiconv-2.dll)
 else
 RT_SRCS := $(filter-out runtime/host_win32.c,$(RT_SRCS))
 LIBS := $(SDL_LIBS) -lm -lpthread
@@ -98,10 +101,27 @@ GEN_SRCS := $(wildcard $(GEN)/*.c)
 GEN_OBJS := $(GEN_SRCS:$(GEN)/%.c=$(BUILD)/gen/%.o)
 GEN_STAMP := $(GEN)/.stamp
 
-.PHONY: all recomp run clean clean-gen tcc shaders
+# The git revision, shown by the launcher and written into gen/source.txt;
+# "+" marks changes not committed. version.h changes only with the text.
+REV := $(shell git rev-parse --short HEAD 2>/dev/null)
+REV := $(if $(REV),$(REV)$(if $(shell git status --porcelain --untracked-files=no 2>/dev/null),+),dev)
+REV_TIME := $(or $(shell git log -1 --format=%ct 2>/dev/null),0)
+VERSION_H := $(BUILD)/version.h
+
+.PHONY: all recomp run clean clean-gen tcc shaders FORCE
 all: $(RECOMP)
 	@$(MAKE) --no-print-directory $(GEN_STAMP)
 	@$(MAKE) --no-print-directory $(BIN) $(SDL_DLL)
+
+FORCE:
+
+$(VERSION_H): FORCE
+	@mkdir -p $(dir $@)
+	@printf '#define S4R_REVISION "%s"\n#define S4R_REVISION_TIME %sLL\n' '$(REV)' '$(REV_TIME)' > $@.tmp
+	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
+
+$(BUILD)/rt/runtime/version.o: $(VERSION_H)
+$(BUILD)/rt/runtime/version.o: RT_CFLAGS += -I$(BUILD)
 
 recomp: $(RECOMP)
 
@@ -146,7 +166,7 @@ $(BUILD)/rt/%.o: %.c
 	$(CC) $(OPT) $(CFLAGS) $(WARN) $(RT_CFLAGS) $(PATCH_CFLAGS) $(SDL_CFLAGS) -c -o $@ $<
 
 ifdef SDL_DLL
-$(SDL_DLL): $(SDL_DLL_SRC)
+$(BUILD)/%.dll: $(SDL_BIN)/%.dll
 	@mkdir -p $(dir $@)
 	cp $< $@
 endif
@@ -163,10 +183,13 @@ $(BUILD)/gen/%.o: $(GEN)/%.c
 # (runtime/module_tcc.c): to measure TinyCC's code, and the base for a
 # launcher. Its headers and helpers go to tcc/ next to it.
 TCC_BIN := $(BUILD)/resettlered4-tcc$(EXE)
-TCC_OBJS := $(filter-out $(BUILD)/rt/runtime/module_static.o $(PATCH_SRCS:%.c=$(BUILD)/rt/%.o),$(RT_OBJS))     $(BUILD)/rt/runtime/module_tcc.o $(BUILD)/third_party/libtcc.o
+# The recompiler is linked in, so the program translates the player's copy
+# itself (--translate); common/ comes with the runtime's objects.
+RC_LIB_OBJS := $(filter-out $(BUILD)/rc/recomp/main.o $(BUILD)/rc/common/%,$(RC_OBJS))
+TCC_OBJS := $(filter-out $(BUILD)/rt/runtime/module_static.o $(PATCH_SRCS:%.c=$(BUILD)/rt/%.o),$(RT_OBJS))     $(BUILD)/rt/runtime/module_tcc.o $(BUILD)/third_party/libtcc.o $(RC_LIB_OBJS) $(CS_OBJS)
 TCC_DIR := $(BUILD)/tcc
 TCC_STAMP := $(TCC_DIR)/.stamp
-TCC_FILES := $(wildcard third_party/tinycc/include/*.h runtime/tcclibc/*.h runtime/*.h third_party/tinycc/lib/*.c     third_party/tinycc/lib/*.S patches/s4/*.c patches/s4/*/*.h)
+TCC_FILES := $(wildcard third_party/tinycc/include/*.h runtime/tcclibc/*.h runtime/*.h third_party/tinycc/lib/*.c     third_party/tinycc/lib/*.S patches/s4/*.c patches/s4/*/*.h config/*.json)
 
 tcc: $(TCC_BIN) $(TCC_STAMP) $(SDL_DLL)
 
@@ -179,7 +202,8 @@ $(BUILD)/third_party/libtcc.o: third_party/tinycc/libtcc.c $(wildcard third_part
 
 $(TCC_STAMP): $(TCC_FILES)
 	rm -rf $(TCC_DIR)
-	mkdir -p $(TCC_DIR)/include $(TCC_DIR)/runtime $(TCC_DIR)/lib $(TCC_DIR)/patches
+	mkdir -p $(TCC_DIR)/include $(TCC_DIR)/runtime $(TCC_DIR)/lib $(TCC_DIR)/patches $(TCC_DIR)/config
+	cp config/*.json $(TCC_DIR)/config/
 	cp third_party/tinycc/include/*.h runtime/tcclibc/*.h $(TCC_DIR)/include/
 	cp runtime/*.h $(TCC_DIR)/runtime/
 	cp third_party/tinycc/lib/*.c third_party/tinycc/lib/*.S $(TCC_DIR)/lib/

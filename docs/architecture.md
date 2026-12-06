@@ -324,9 +324,13 @@ stack. `-v` logs every native call with its caller.
 `main.c` first calls `module_load()`, which hands the runtime the tables
 of the generated code (`gen_functable`, `gen_modules`): the build with
 `make` links `gen/` in (`module_static.c`); the build `make tcc`
-(`build/resettlered4-tcc`) compiles `gen/` and `patches/s4/` with
-libtcc into memory at start (`module_tcc.c`, as in ReSettlered II's
-launcher) and reaches the runtime only through an export table. TinyCC
+(`build/resettlered4-tcc`, the program for players, docs/launcher.md)
+translates the game itself first (`module_prepare`: the linked-in
+recompiler in a process of its own, into `gen/` in the user folder,
+skipped while `gen/source.txt` matches) and compiles `gen/` and
+`patches/s4/` with libtcc into memory at start (`module_tcc.c`, as in
+ReSettlered II's launcher), reaching the runtime only through an export
+table. TinyCC
 needs a few allowances in the generated code: `GAME_ALIAS` after each
 body (it takes an alias only after the function it names), `RT_DATA`
 (dllimport) on the runtime's variables on Windows, and plain C for

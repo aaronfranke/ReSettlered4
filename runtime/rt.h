@@ -47,6 +47,10 @@ typedef struct {
     int verbose;
 } Options;
 extern Options opt;
+/* version.c: the git revision ("+" for changes not committed) and the
+ * commit's time in seconds */
+extern const char rt_revision[];
+extern const long long rt_revision_time;
 _Noreturn void fatal(const char *fmt, ...) RT_PRINTF(1, 2);
 void rt_log(const char *fmt, ...) RT_PRINTF(1, 2);
 #define LOGV(...) do { if (opt.verbose) rt_log(__VA_ARGS__); } while (0)

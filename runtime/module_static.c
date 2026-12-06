@@ -1,4 +1,6 @@
 /* module.h for the build with make: gen/ is linked into the program. */
+#include <stdio.h>
+
 #include "module.h"
 
 const FuncEntry *gen_functable;
@@ -7,6 +9,22 @@ const ModuleInfo *gen_modules;
 size_t gen_nmodules;
 const uint32_t *gen_hooks;
 size_t gen_nhooks;
+
+void module_init(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+}
+
+void module_prepare(void) {}
+
+bool module_translate(const char *game, const char *gen_dir, char *err, size_t errsz)
+{
+    (void)game;
+    (void)gen_dir;
+    snprintf(err, errsz, "this build has the game code linked in and translates nothing");
+    return false;
+}
 
 void module_load(void)
 {

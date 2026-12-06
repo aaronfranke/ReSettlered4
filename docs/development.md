@@ -48,7 +48,7 @@ deletes the link and leaves the game alone.
 ```
 make                  # recompiler, then gen/ from the game, then build/resettlered4 (all cores)
 make GAME=/other/copy # another copy of the game (paths without spaces)
-make tcc              # build/resettlered4-tcc: compiles gen/ with TinyCC at start (--gen DIR)
+make tcc              # build/resettlered4-tcc, the program for players: translates -g GAME into the user folder and compiles it with TinyCC at start (docs/launcher.md)
 make shaders          # runtime/shaders/ into runtime/gpu_shaders.h (committed)
 make clean            # build/
 make clean-gen        # gen/
@@ -94,7 +94,7 @@ build/resettlered4 -g orig --headless --user-dir SCRATCH/user
 | `--fps` | log the frames shown per second every five seconds |
 | `--display N` | open the window on display `N`, counted in SDL's order from 1 (the log names it); with `SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0` in the environment the window does not take the focus, so a test window can run on a second monitor while someone uses the first |
 | `--profile MS:FILE` | from `MS` milliseconds on, sample which game function runs every millisecond; the report (per module, top functions) goes to `FILE` at exit (give a Windows path on Windows) |
-| `--gen DIR` | `make tcc` build: the generated sources to compile (default `gen`) |
+| `--gen DIR` | `make tcc` build: compile the generated sources in `DIR` instead of translating the game into `gen/` in the user folder |
 | `--set KEY=N` | a runtime setting or patch switch (`runtime/patchlist.h`) over `settings.ini` in the user folder; repeatable |
 
 The logo videos and the intro play first; a left click skips each one,

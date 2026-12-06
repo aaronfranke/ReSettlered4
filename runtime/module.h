@@ -41,4 +41,14 @@ extern const uint32_t *gen_hooks;
 extern size_t gen_nhooks;
 void module_load(void);
 
+/* The program for players (module_tcc.c) translates the game itself: first
+ * thing in main, --translate GAME OUT runs the recompiler and exits;
+ * module_prepare makes gen/ in the data folder current for opt.game_dir
+ * unless --gen named sources. The build with make has gen/ linked in, and
+ * these do nothing there. */
+#include <stdbool.h>
+void module_init(int argc, char **argv);
+void module_prepare(void);
+bool module_translate(const char *game, const char *gen_dir, char *err, size_t errsz);
+
 #endif

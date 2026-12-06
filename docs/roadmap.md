@@ -195,6 +195,10 @@ switched, and comfort patches on top of the original, each off-able:
 
 ## 10. Releases and ports
 
+Pulled forward by the owner (2026-12-06), before milestones 8 and 9; the
+plan, the decisions and the state are in `docs/launcher.md`. Done: the
+program translates the player's copy itself. Next: the launcher window.
+
 The launcher (choose the game folder, translate and compile on the
 player's machine, start), Linux and macOS builds and their packaging,
 following ReSettlered II's `docs/launcher.md`. Compiling as decided in

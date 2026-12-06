@@ -233,6 +233,8 @@ for the compiler decision, then threads and sound.
    releases start with TinyCC and build the fast version with a bundled
    optimising compiler in the background, cached (roadmap 5 and 10; final choice after the hardware renderer). Keep
    `make tcc` building: runtime and patches must compile with both.
+   Since 2026-12-06 `make tcc` is the program for players: it translates
+   the game itself (docs/launcher.md, step 1).
    Then measured: the time is GfxEngine's software renderer. gcc 75 fps,
    TinyCC 14, hybrid (GfxEngine by gcc, rest TinyCC) 51 fps at 13 s of
    gcc. Proposal to the owner: compile only hot code (GfxEngine plus a
@@ -269,9 +271,14 @@ first Roman mission. Window tests while the owner uses the main monitor:
 `--display 2` with `SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0` in the environment
 and only `--click`/`--drag`, never SendInput (it takes the real pointer
 on any monitor); the runtime no longer warps the pointer without the
-input focus. Next: the compiler decision (roadmap 5): TinyCC on the GPU
-path gives only about 20 fps headless (gcc about 120), so a hybrid or
-the background build is needed. The map that "no longer scrolled" (owner, 2026-12-06)
+input focus. TinyCC on the GPU path gives only about 20 fps headless
+(gcc about 120), so a hybrid or the background build is needed.
+
+Now (owner, 2026-12-06): the launcher and the installer, pulled forward
+like ReSettlered II's, in the look of Siedler IV; plan, decisions and
+state in docs/launcher.md. Done: step 1, the program translates the copy
+itself. Next: step 2, the launcher window (port ReSettlered II's
+runtime/ui.c and launcher.c with a Siedler IV look). The map that "no longer scrolled" (owner, 2026-12-06)
 was the original's rule: with BorderScroll on in the options and the
 game fullscreen, right-button dragging is off (docs/game-notes.md,
 Scrolling). Reproduced in a window with real input sent by SendInput

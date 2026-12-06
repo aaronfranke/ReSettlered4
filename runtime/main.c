@@ -3,11 +3,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <SDL3/SDL.h>
+
 #include "host.h"
+#include "module.h"
 #include "rt.h"
 
 Options opt = {.game_dir = "."};
 static FILE *log_file;
+static char log_name[1100];
 
 static void log_line(FILE *f, const char *tag, const char *msg)
 {
@@ -38,6 +42,12 @@ void fatal(const char *fmt, ...)
     if (log_file)
         log_line(log_file, "fatal", msg);
     video_save_screenshot();
+    /* a player started the program without a console: say it in a window */
+    if (!opt.headless) {
+        char box[4096 + 1200];
+        snprintf(box, sizeof box, "%s%s%s", msg, log_name[0] ? "\n\nThe log: " : "", log_name);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "ReSettlered IV", box, NULL);
+    }
     fprintf(stderr, "registers: eax=%08x ebx=%08x ecx=%08x edx=%08x esi=%08x edi=%08x ebp=%08x esp=%08x\n", EAX,
             EBX, ECX, EDX, ESI, EDI, EBP, ESP);
     print_backtrace();
@@ -73,8 +83,26 @@ static void usage(void)
     exit(1);
 }
 
+/* The log goes to resettlered4.log in the user folder unless --log names
+ * a file; the run before stays as resettlered4-previous.log. */
+static void open_log(const char *path)
+{
+    char previous[1200];
+    if (!path && opt.user_dir) {
+        snprintf(log_name, sizeof log_name, "%s/resettlered4.log", opt.user_dir);
+        snprintf(previous, sizeof previous, "%s/resettlered4-previous.log", opt.user_dir);
+        remove(previous);
+        rename(log_name, previous);
+        path = log_name;
+    } else if (path)
+        snprintf(log_name, sizeof log_name, "%s", path);
+    if (path && !(log_file = fopen(path, "w")))
+        fatal("cannot write the log %s", path);
+}
+
 int main(int argc, char **argv)
 {
+    module_init(argc, argv);
     const char *log_path = NULL;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
@@ -127,19 +155,20 @@ int main(int argc, char **argv)
         else
             usage();
     }
-    if (log_path && !(log_file = fopen(log_path, "w")))
-        fatal("cannot write the log %s", log_path);
     /* Everything the game writes goes to the user folder: settings, saves,
      * and the graphics set a campaign copies into place. Without
      * --user-dir a player's run uses the system's folder for per-user
      * data; a headless run keeps none, so tests never touch real data. */
     if (!opt.user_dir && !opt.headless)
         opt.user_dir = video_pref_path();
+    open_log(log_path);
+    rt_log("ReSettlered IV %s", rt_revision);
     if (opt.user_dir)
         rt_log("user folder %s", opt.user_dir);
 
     /* ExitProcess ends in exit() */
     atexit(video_save_screenshot);
+    module_prepare();
     module_load();
     mem_init();
     host_fault_handler(fault_report);

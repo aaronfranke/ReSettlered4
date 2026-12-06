@@ -90,7 +90,7 @@ GEN_SRCS := $(wildcard $(GEN)/*.c)
 GEN_OBJS := $(GEN_SRCS:$(GEN)/%.c=$(BUILD)/gen/%.o)
 GEN_STAMP := $(GEN)/.stamp
 
-.PHONY: all recomp run clean clean-gen tcc
+.PHONY: all recomp run clean clean-gen tcc shaders
 all: $(RECOMP)
 	@$(MAKE) --no-print-directory $(GEN_STAMP)
 	@$(MAKE) --no-print-directory $(BIN) $(SDL_DLL)
@@ -173,6 +173,11 @@ $(TCC_STAMP): $(TCC_FILES)
 
 run: all
 	$(BIN) -g $(GAME)
+
+# the GPU shaders for every backend, into runtime/gpu_shaders.h (committed);
+# needs glslc, spirv-cross and the Windows SDK's fxc
+shaders:
+	python tools/shaders.py
 
 clean:
 	rm -rf $(BUILD)

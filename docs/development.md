@@ -49,9 +49,17 @@ deletes the link and leaves the game alone.
 make                  # recompiler, then gen/ from the game, then build/resettlered4
 make GAME=/other/copy # another copy of the game (paths without spaces)
 make tcc              # build/resettlered4-tcc: compiles gen/ with TinyCC at start (--gen DIR)
+make shaders          # runtime/shaders/ into runtime/gpu_shaders.h (committed)
 make clean            # build/
 make clean-gen        # gen/
 ```
+
+The GPU shaders are compiled for every SDL_GPU backend ahead of time:
+SPIR-V for Vulkan (`glslc` from shaderc), MSL for Metal and HLSL for
+Direct3D 12 (`spirv-cross`), and the HLSL to DXBC (`fxc` from the Windows
+SDK; set `FXC` if it is elsewhere). The result is committed, so only
+someone changing a shader needs these tools (MSYS2:
+`pacman -S mingw-w64-ucrt-x86_64-shaderc mingw-w64-ucrt-x86_64-spirv-cross`).
 
 `make` reruns the recompiler when it or `config/*.json` changes, and
 rebuilds only the generated files whose text changed. The recompiler

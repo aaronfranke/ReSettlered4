@@ -288,7 +288,18 @@ the pictures tools/logo.py already writes) and a zip, then CI. Saved
 games already go to the user folder (SDL_GetPrefPath: %APPDATA%,
 Application Support, ~/.local/share), as the owner asked again. Later,
 optional: the GOG offline installer as a source, unpacked with
-innoextract (owner's wish). The map that "no longer scrolled" (owner, 2026-12-06)
+innoextract (owner's wish). Since then the windows above the pages are
+the game's parchment scroll (pictures 214, 216, 215), the version line
+sits where the game writes its copyright, in its yellow, with system,
+architecture, revision and edition, and the comments of the launcher
+files are cut to the facts. Open, in the owner's order: a game language
+setting in the launcher (the owner's copy is German but the menus come up
+English; docs/game-notes.md, Language and Open questions; maybe also an
+in-game choice as a patch), the antislop-code pass over the older
+comments of runtime/, recomp/, patches/ and tools/ (only comments; check
+with objdump that the code stays the same), then the Windows installer.
+
+The map that "no longer scrolled" (owner, 2026-12-06)
 was the original's rule: with BorderScroll on in the options and the
 game fullscreen, right-button dragging is off (docs/game-notes.md,
 Scrolling). Reproduced in a window with real input sent by SendInput

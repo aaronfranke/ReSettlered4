@@ -18,6 +18,20 @@ void module_init(int argc, char **argv)
 
 void module_prepare(void) {}
 
+bool module_translated(const char *game, const char *gen_dir)
+{
+    (void)game;
+    (void)gen_dir;
+    return true;
+}
+
+int module_launcher(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    return -1;
+}
+
 bool module_translate(const char *game, const char *gen_dir, char *err, size_t errsz)
 {
     (void)game;

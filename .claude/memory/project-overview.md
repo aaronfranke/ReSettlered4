@@ -23,4 +23,4 @@ Standing decisions by the owner:
 
 **Why:** the original behaviour exactly, no rewritten logic, no emulation.
 **How to apply:** follow ReSettlered II's patterns where the platform allows; ask product questions as multiple choice with a recommendation. Technical choices: [[technical-decisions]].
-- Launcher and installer pulled forward (owner, 2026-12-06), like ReSettlered II's but in the look of Siedler IV: the game stays in its folder (no copy), the look is drawn by us first and uses the game's pictures later, the Patches page comes to the launcher first. State in docs/launcher.md.
+- Launcher and installer pulled forward (owner, 2026-12-06), like ReSettlered II's but in the look of Siedler IV: the game stays in its folder (no copy), the look is drawn by us first and uses the game's pictures later, the Patches page comes to the launcher first. The icon is ReSettlered II's R with IV (tools/logo.py). Later, optional: take the GOG offline installer and unpack it with innoextract. State in docs/launcher.md.

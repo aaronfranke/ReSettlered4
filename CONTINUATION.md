@@ -277,8 +277,14 @@ input focus. TinyCC on the GPU path gives only about 20 fps headless
 Now (owner, 2026-12-06): the launcher and the installer, pulled forward
 like ReSettlered II's, in the look of Siedler IV; plan, decisions and
 state in docs/launcher.md. Done: step 1, the program translates the copy
-itself. Next: step 2, the launcher window (port ReSettlered II's
-runtime/ui.c and launcher.c with a Siedler IV look). The map that "no longer scrolled" (owner, 2026-12-06)
+itself; step 2, the launcher window (runtime/launcher.c, ui.c; logo and
+icons with IV from tools/logo.py). Next: step 3, the Windows installer
+(Inno Setup like ReSettlered II's packaging/windows/installer.iss, with
+the pictures tools/logo.py already writes) and a zip, then CI. Saved
+games already go to the user folder (SDL_GetPrefPath: %APPDATA%,
+Application Support, ~/.local/share), as the owner asked again. Later,
+optional: the GOG offline installer as a source, unpacked with
+innoextract (owner's wish). The map that "no longer scrolled" (owner, 2026-12-06)
 was the original's rule: with BorderScroll on in the options and the
 game fullscreen, right-button dragging is off (docs/game-notes.md,
 Scrolling). Reproduced in a window with real input sent by SendInput

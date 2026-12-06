@@ -197,7 +197,10 @@ switched, and comfort patches on top of the original, each off-able:
 
 Pulled forward by the owner (2026-12-06), before milestones 8 and 9; the
 plan, the decisions and the state are in `docs/launcher.md`. Done: the
-program translates the player's copy itself. Next: the launcher window.
+program translates the player's copy itself, and its launcher window in
+the look of Siedler IV (first start, main page, settings, patches,
+tools, the game as a child process). Next: the Windows installer and the
+packages.
 
 The launcher (choose the game folder, translate and compile on the
 player's machine, start), Linux and macOS builds and their packaging,

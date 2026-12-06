@@ -24,6 +24,7 @@
 #include "../recomp/recomp.h"
 #include "../third_party/tinycc/libtcc.h"
 #include "host.h"
+#include "launcher.h"
 #include "mod.h"
 #include "rt.h"
 
@@ -126,7 +127,7 @@ static void source_stamp(const char *game, char *out, size_t n)
     snprintf(out, n, "ReSettlered IV %s\nS4_Main.exe %s\n", rt_revision, digest);
 }
 
-static bool translated(const char *game, const char *gen_dir)
+bool module_translated(const char *game, const char *gen_dir)
 {
     char path[2048], stamp[256];
     snprintf(path, sizeof path, "%s/source.txt", gen_dir);
@@ -183,6 +184,11 @@ bool module_translate(const char *game, const char *gen_dir, char *err, size_t e
     return true;
 }
 
+int module_launcher(int argc, char **argv)
+{
+    return launcher_run(argc, argv);
+}
+
 void module_prepare(void)
 {
     if (opt.gen_dir)
@@ -193,7 +199,7 @@ void module_prepare(void)
     static char gen[1100];
     snprintf(gen, sizeof gen, "%s/gen", opt.user_dir);
     char err[1400];
-    if (translated(opt.game_dir, gen))
+    if (module_translated(opt.game_dir, gen))
         rt_log("the game code in %s is current", gen);
     else if (!module_translate(opt.game_dir, gen, err, sizeof err))
         fatal("%s", err);

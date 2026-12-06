@@ -1,0 +1,66 @@
+/* The launcher window of the program for players (docs/launcher.md). Only
+ * the program's own C files include this; the game code TinyCC compiles
+ * never sees it, so it may use SDL. */
+#ifndef S4R_LAUNCHER_H
+#define S4R_LAUNCHER_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+/* launcher_de.c, launcher_en.c: the window's texts, UTF-8, in the language
+ * of the system (German or English) or the one chosen in the window */
+typedef enum {
+    T_SUBTITLE,
+    T_QUIT,
+    T_BACK,
+    T_OK,
+    T_ERROR,
+    T_WELCOME_TITLE,
+    T_WELCOME_TEXT,
+    T_WELCOME_FOLDER,
+    T_CHOOSE_FOLDER,
+    T_NO_GAME,              /* %s: the folder */
+    T_TRANSLATE_TITLE,
+    T_TRANSLATE_TEXT,
+    T_TRANSLATE_FAILED,
+    T_TRANSLATED,
+    T_PLAY,
+    T_SETTINGS,
+    T_PATCHES,
+    T_TOOLS,
+    T_GAME_AT,              /* %s: the folder */
+    T_GAME_FAILED,
+    T_GAME_CRASHED,         /* %d: the exit code */
+    T_SEE_LOG,
+    T_SETTINGS_TEXT,
+    T_SET_LANGUAGE,
+    T_SET_RENDERER,         /* %s: T_RENDER_GPU or T_RENDER_SOFTWARE */
+    T_RENDER_GPU,
+    T_RENDER_SOFTWARE,
+    T_SET_LOG,              /* %s: T_LOG_NORMAL or T_LOG_DETAILED */
+    T_LOG_NORMAL,
+    T_LOG_DETAILED,
+    T_PATCHES_TEXT,
+    T_GROUP_COMFORT,
+    T_PATCH_DRAG_SCROLL,
+    T_PATCH_DRAG_SCROLL_HINT,
+    T_PATCH_DRAG_BOARD,
+    T_PATCH_DRAG_BOARD_HINT,
+    T_TOOLS_TEXT,
+    T_CHANGE_FOLDER,
+    T_RETRANSLATE,
+    T_OPEN_SAVES,
+    T_OPEN_DATA,
+    T_OPEN_LOG,
+    T_OPEN_LOG_SHORT,
+    T_LANGUAGE_TITLE,
+    T_COUNT
+} Text;
+
+extern const char *const launcher_de[T_COUNT], *const launcher_en[T_COUNT];
+const char *tr(Text t);
+
+/* The window: returns the program's exit code once the player quits. */
+int launcher_run(int argc, char **argv);
+
+#endif

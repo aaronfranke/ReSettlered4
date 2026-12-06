@@ -330,7 +330,13 @@ recompiler in a process of its own, into `gen/` in the user folder,
 skipped while `gen/source.txt` matches) and compiles `gen/` and
 `patches/s4/` with libtcc into memory at start (`module_tcc.c`, as in
 ReSettlered II's launcher), reaching the runtime only through an export
-table. TinyCC
+table. Started without `-g`, that program opens its launcher window
+instead (`module_launcher`, `runtime/launcher.c` and `ui.c`, linked
+into it only; docs/launcher.md), which starts the game as a process of
+its own. `settings.c` keeps text values too (the launcher's `game_dir`)
+and writes `settings.ini` when the window changes a value; `patchlist.h`
+gives each patch a group for the window's pages. The log goes to
+`resettlered4.log` in the user folder, which `main.c` creates first. TinyCC
 needs a few allowances in the generated code: `GAME_ALIAS` after each
 body (it takes an alias only after the function it names), `RT_DATA`
 (dllimport) on the runtime's variables on Windows, and plain C for

@@ -82,7 +82,9 @@ LIBS := $(SDL_LIBS) -lm -lpthread
 endif
 # module_static.c links gen/ in; module_tcc.c compiles it with TinyCC at
 # start (make tcc)
-RT_SRCS := $(filter-out runtime/module_tcc.c,$(RT_SRCS))
+# the launcher window belongs to the program for players only (make tcc)
+LAUNCHER_SRCS := runtime/launcher.c runtime/launcher_de.c runtime/launcher_en.c runtime/ui.c
+RT_SRCS := $(filter-out runtime/module_tcc.c $(LAUNCHER_SRCS),$(RT_SRCS))
 
 # Patches on top of the game (switchable, runtime/patchlist.h), with the
 # address table of the supported version on the include path
@@ -94,8 +96,17 @@ RT_CFLAGS := -Iruntime -Icommon -Ithird_party/stb
 
 # Fonts built into the program: Liberation Sans stands in for Arial (GDI)
 BIN2C := $(BUILD)/tools/bin2c$(EXE)
-FONTS := third_party/liberation-fonts/LiberationSans-Regular.ttf third_party/liberation-fonts/LiberationSans-Bold.ttf
+FONTS := third_party/liberation-fonts/LiberationSans-Regular.ttf third_party/liberation-fonts/LiberationSans-Bold.ttf     third_party/cinzel/Cinzel-Black.ttf
 FONT_OBJ := $(BUILD)/fonts.o
+
+# The window icon: the pictures tools/logo.py drew, as C data in the
+# program; on Windows also the program's icon in Explorer
+PNGTOC := $(BUILD)/tools/pngtoc$(EXE)
+ICON_PNGS := $(wildcard assets/icon-*.png)
+ICON_OBJ := $(BUILD)/icon.o
+ifdef WINDOWS
+RC_OBJ := $(BUILD)/resettlered4-rc.o
+endif
 
 GEN_SRCS := $(wildcard $(GEN)/*.c)
 GEN_OBJS := $(GEN_SRCS:$(GEN)/%.c=$(BUILD)/gen/%.o)
@@ -152,12 +163,29 @@ $(BIN2C): tools/bin2c.c
 $(BUILD)/fonts.c: $(BIN2C) $(FONTS)
 	$(BIN2C) font_sans_regular third_party/liberation-fonts/LiberationSans-Regular.ttf > $@.tmp
 	$(BIN2C) font_sans_bold third_party/liberation-fonts/LiberationSans-Bold.ttf >> $@.tmp
+	$(BIN2C) font_cinzel third_party/cinzel/Cinzel-Black.ttf >> $@.tmp
 	mv $@.tmp $@
 
 $(FONT_OBJ): $(BUILD)/fonts.c
 	$(CC) $(OPT) -c -o $@ $<
 
-$(BIN): $(RT_OBJS) $(GEN_OBJS) $(FONT_OBJ)
+$(PNGTOC): tools/pngtoc.c
+	@mkdir -p $(dir $@)
+	$(CC) $(OPT) $(CFLAGS) -o $@ $<
+
+$(BUILD)/icon.c: $(PNGTOC) $(ICON_PNGS)
+	$(PNGTOC) $(ICON_PNGS) > $@.tmp
+	mv $@.tmp $@
+
+$(ICON_OBJ): $(BUILD)/icon.c
+	$(CC) $(OPT) -Iruntime -c -o $@ $<
+
+ifdef RC_OBJ
+$(RC_OBJ): packaging/windows/resettlered4.rc assets/icon.ico
+	windres $< -O coff -o $@
+endif
+
+$(BIN): $(RT_OBJS) $(GEN_OBJS) $(FONT_OBJ) $(ICON_OBJ) $(RC_OBJ)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)
 
@@ -186,14 +214,14 @@ TCC_BIN := $(BUILD)/resettlered4-tcc$(EXE)
 # The recompiler is linked in, so the program translates the player's copy
 # itself (--translate); common/ comes with the runtime's objects.
 RC_LIB_OBJS := $(filter-out $(BUILD)/rc/recomp/main.o $(BUILD)/rc/common/%,$(RC_OBJS))
-TCC_OBJS := $(filter-out $(BUILD)/rt/runtime/module_static.o $(PATCH_SRCS:%.c=$(BUILD)/rt/%.o),$(RT_OBJS))     $(BUILD)/rt/runtime/module_tcc.o $(BUILD)/third_party/libtcc.o $(RC_LIB_OBJS) $(CS_OBJS)
+TCC_OBJS := $(filter-out $(BUILD)/rt/runtime/module_static.o $(PATCH_SRCS:%.c=$(BUILD)/rt/%.o),$(RT_OBJS))     $(BUILD)/rt/runtime/module_tcc.o $(BUILD)/third_party/libtcc.o $(RC_LIB_OBJS) $(CS_OBJS) $(LAUNCHER_SRCS:%.c=$(BUILD)/rt/%.o)
 TCC_DIR := $(BUILD)/tcc
 TCC_STAMP := $(TCC_DIR)/.stamp
 TCC_FILES := $(wildcard third_party/tinycc/include/*.h runtime/tcclibc/*.h runtime/*.h third_party/tinycc/lib/*.c     third_party/tinycc/lib/*.S patches/s4/*.c patches/s4/*/*.h config/*.json)
 
 tcc: $(TCC_BIN) $(TCC_STAMP) $(SDL_DLL)
 
-$(TCC_BIN): $(TCC_OBJS) $(FONT_OBJ)
+$(TCC_BIN): $(TCC_OBJS) $(FONT_OBJ) $(ICON_OBJ) $(RC_OBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)
 
 $(BUILD)/third_party/libtcc.o: third_party/tinycc/libtcc.c $(wildcard third_party/tinycc/*.[ch])

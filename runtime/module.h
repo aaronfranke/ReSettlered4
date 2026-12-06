@@ -49,6 +49,10 @@ void module_load(void);
 #include <stdbool.h>
 void module_init(int argc, char **argv);
 void module_prepare(void);
+bool module_translated(const char *game, const char *gen_dir);
+/* the launcher window (launcher.c) when no game folder was given: the
+ * program's exit code, or -1 in the build with make, which has none */
+int module_launcher(int argc, char **argv);
 bool module_translate(const char *game, const char *gen_dir, char *err, size_t errsz);
 
 #endif

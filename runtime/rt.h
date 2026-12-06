@@ -44,6 +44,8 @@ typedef struct {
     bool fps;                   /* log the frames shown per second */
     const char *wav;            /* tests: a copy of the sound output */
     int display;                /* the window opens on this display (1 = SDL's first), 0 the primary */
+    const char *script;         /* the launcher window's test script */
+    bool launched;              /* started by the launcher window: it shows the errors */
     int verbose;
 } Options;
 extern Options opt;
@@ -122,6 +124,11 @@ int thread_suspend(int index, int delta);
 /* settings.c, mod.c */
 void settings_load(void);
 void settings_override(const char *key_value);
+/* the launcher window: a setting as text (the game folder), and writing
+ * settings.ini */
+const char *settings_get_str(const char *key);
+void settings_set(const char *key, int value);
+void settings_set_str(const char *key, const char *text);
 void mods_init(void);
 uint32_t module_load_library(const char *name);
 bool module_is_loaded(uint32_t base);
@@ -275,6 +282,9 @@ void video_save_screenshot(void);
  * trailing separator (%APPDATA%/ReSettlered4, ~/.local/share/ReSettlered4,
  * ~/Library/Application Support/ReSettlered4) */
 char *video_pref_path(void);
+/* the logo as a window's icon (video.c; the launcher's window too) */
+struct SDL_Window;
+void video_window_icon(struct SDL_Window *w);
 /* --click MS:X,Y: a scripted left click for tests, in display mode pixels */
 void video_add_click(unsigned ms, int x, int y);
 void video_add_drag(unsigned ms, int x, int y, int dx, int dy);

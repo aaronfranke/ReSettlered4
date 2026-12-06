@@ -9,7 +9,7 @@
 #include "module.h"
 #include "rt.h"
 
-Options opt = {.game_dir = "."};
+Options opt;
 static FILE *log_file;
 static char log_name[1100];
 
@@ -43,7 +43,7 @@ void fatal(const char *fmt, ...)
         log_line(log_file, "fatal", msg);
     video_save_screenshot();
     /* a player started the program without a console: say it in a window */
-    if (!opt.headless) {
+    if (!opt.headless && !opt.launched) {
         char box[4096 + 1200];
         snprintf(box, sizeof box, "%s%s%s", msg, log_name[0] ? "\n\nThe log: " : "", log_name);
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "ReSettlered IV", box, NULL);
@@ -65,7 +65,10 @@ static void usage(void)
 {
     fprintf(stderr,
             "usage: resettlered4 [options]\n"
-            "  -g DIR          the game's install folder, holding Exe/ and Gfx/ (default: .)\n"
+            "  -g DIR          the game's install folder, holding Exe/ and Gfx/ (default: .;\n"
+            "                  resettlered4-tcc opens its launcher window instead)\n"
+            "  --script FILE   the launcher window's test script (docs/development.md)\n"
+            "  --launched      started by the launcher window, which shows the errors\n"
             "  --user-dir DIR  folder for saved games and settings (default: the system's\n"
             "                  per-user data folder, none when headless)\n"
             "  --headless      no window, and sound plays to nowhere\n"
@@ -84,10 +87,17 @@ static void usage(void)
 }
 
 /* The log goes to resettlered4.log in the user folder unless --log names
- * a file; the run before stays as resettlered4-previous.log. */
+ * a file; the run before stays as resettlered4-previous.log. A game the
+ * launcher window started adds to the window's log. */
 static void open_log(const char *path)
 {
     char previous[1200];
+    if (!path && opt.user_dir && opt.launched) {
+        snprintf(log_name, sizeof log_name, "%s/resettlered4.log", opt.user_dir);
+        if (!(log_file = fopen(log_name, "a")))
+            fatal("cannot write the log %s", log_name);
+        return;
+    }
     if (!path && opt.user_dir) {
         snprintf(log_name, sizeof log_name, "%s/resettlered4.log", opt.user_dir);
         snprintf(previous, sizeof previous, "%s/resettlered4-previous.log", opt.user_dir);
@@ -96,7 +106,15 @@ static void open_log(const char *path)
         path = log_name;
     } else if (path)
         snprintf(log_name, sizeof log_name, "%s", path);
-    if (path && !(log_file = fopen(path, "w")))
+    if (!path)
+        return;
+    /* emptied, then written in append mode: a game the launcher window
+     * starts adds to the same file, and the window's later lines must go
+     * after the game's, not over them */
+    FILE *f = fopen(path, "w");
+    if (f)
+        fclose(f);
+    if (!f || !(log_file = fopen(path, "a")))
         fatal("cannot write the log %s", path);
 }
 
@@ -146,6 +164,10 @@ int main(int argc, char **argv)
             opt.fps = true;
         } else if (!strcmp(a, "--display") && i + 1 < argc) {
             opt.display = atoi(argv[++i]);
+        } else if (!strcmp(a, "--script") && i + 1 < argc) {
+            opt.script = argv[++i];
+        } else if (!strcmp(a, "--launched")) {
+            opt.launched = true;
         } else if (!strcmp(a, "--set") && i + 1 < argc)
             settings_override(argv[++i]);
         else if (!strcmp(a, "--log") && i + 1 < argc)
@@ -161,10 +183,23 @@ int main(int argc, char **argv)
      * data; a headless run keeps none, so tests never touch real data. */
     if (!opt.user_dir && !opt.headless)
         opt.user_dir = video_pref_path();
+    /* the log goes there first thing, before the game made any folder */
+    if (opt.user_dir && !SDL_CreateDirectory(opt.user_dir))
+        fatal("cannot make the user folder %s: %s", opt.user_dir, SDL_GetError());
     open_log(log_path);
     rt_log("ReSettlered IV %s", rt_revision);
     if (opt.user_dir)
         rt_log("user folder %s", opt.user_dir);
+    /* Without a game folder the program for players opens its launcher
+     * window; the build with make plays the folder it is started in. */
+    if (!opt.game_dir) {
+        if (!opt.headless) {
+            int code = module_launcher(argc, argv);
+            if (code >= 0)
+                exit(code);
+        }
+        opt.game_dir = ".";
+    }
 
     /* ExitProcess ends in exit() */
     atexit(video_save_screenshot);

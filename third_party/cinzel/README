@@ -1,0 +1,10 @@
+Cinzel by Natanael Gama and the Cinzel Project Authors, Roman capitals
+after the inscription on Trajan's column. Cinzel-Black.ttf is the weight
+900 instance of the variable font Google Fonts ships (github.com/google/fonts,
+ofl/cinzel/Cinzel[wght].ttf, commit 45071f0), made with fontTools:
+  python3 -m fontTools.varLib.instancer Cinzel[wght].ttf wght=900 \
+      --update-name-table -o Cinzel-Black.ttf
+stb_truetype cannot read variable fonts, so the launcher needs one fixed
+weight. SIL Open Font License 1.1, see OFL.txt (no Reserved Font Name).
+The title of the launcher window (runtime/ui.c); the build turns the file
+into C data (tools/bin2c.c). Taken from ReSettlered II.

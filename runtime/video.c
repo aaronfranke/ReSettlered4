@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "icon.h"
 #include "mod.h"
 #include "patchlist.h"
 #include "rt.h"
@@ -63,6 +64,29 @@ static SDL_DisplayID window_display(void)
     return id;
 }
 
+/* The logo as the window and task bar icon, in all its sizes (assets/,
+ * built in by tools/pngtoc.c); the largest comes first, as SDL takes the
+ * first one as the icon and the others as its smaller versions. */
+void video_window_icon(SDL_Window *w)
+{
+    SDL_Surface *icon = NULL;
+    for (int i = 0; i < icon_count; i++) {
+        const IconImage *im = &icon_images[i];
+        SDL_Surface *s = SDL_CreateSurfaceFrom(im->w, im->h, SDL_PIXELFORMAT_RGBA32, (void *)im->rgba, im->w * 4);
+        if (!s)
+            continue;
+        if (!icon) {
+            icon = s;
+            continue;
+        }
+        SDL_AddSurfaceAlternateImage(icon, s);
+        SDL_DestroySurface(s);
+    }
+    if (icon && !SDL_SetWindowIcon(w, icon))
+        rt_log("no window icon: %s", SDL_GetError());
+    SDL_DestroySurface(icon);
+}
+
 void video_set_mode(int w, int h)
 {
     mode_w = w;
@@ -85,6 +109,7 @@ void video_set_mode(int w, int h)
         SDL_DestroyProperties(p);
         if (!window)
             fatal("SDL window: %s", SDL_GetError());
+        video_window_icon(window);
         /* the GPU device only for the Direct3D path, so the software
          * path keeps the renderer it was tested with */
         struct SDL_GPUDevice *dev = render_on_gpu() ? gpu_device() : NULL;

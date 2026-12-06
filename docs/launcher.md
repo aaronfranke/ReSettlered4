@@ -81,13 +81,58 @@ Nothing derived from the game is distributed, as with the repository.
    except headless. On Windows, `libiconv-2.dll` must lie next to
    `SDL3.dll`: found through PATH instead (Git's, say), it garbled the
    command line SDL built for the translating process.
-2. **Launcher window** (next): the program started without `-g` opens
-   it. First start (game folder, translation with progress), main page
-   (Play, Settings, Patches, Tools, Quit), the game as a process of its
-   own, errors in a window above the page.
-3. **Settings, Patches and Tools pages.**
-4. **Packages and CI**: Windows installer and zip first.
+2. **Launcher window** (done, 2026-12-06): `resettlered4-tcc` started
+   without `-g` (and not headless) opens it (`runtime/launcher.c`, the
+   kit in `runtime/ui.c`), 800x600 design pixels scaled to the display,
+   in German or English as the system is set or as chosen in its
+   language window. The look, all drawn from noise and shapes, nothing
+   taken from the game: brown rock behind, panels of moss green stone in
+   a gold band with a blue gem at each corner, page titles on a bronze
+   plate, bronze buttons with a thin gold rim and white bold lettering
+   (Liberation Sans Bold, as the game's Arial), the title "ReSettlered
+   IV" in Cinzel's Roman capitals with the gold of the logo.
+   - First start: a framed window under the logo and title asks for the
+     game folder (the system's folder dialog). A folder without
+     `Exe/S4_Main.exe` is refused with a message; otherwise the folder
+     goes into `settings.ini` (`game_dir`) and the game is translated,
+     with a bar while it runs. A copy the configs do not know fails in
+     the recompiler, whose last message the error window shows.
+   - Main page, laid out like the game's main menu: one panel, the title
+     at the top right, a column of buttons below it (Play, Settings,
+     Patches, Tools, and Quit at the foot), the logo large on the left
+     where the game has its figures, the game folder and the version line
+     at the foot.
+   - Settings: language, drawing (graphics card or software, the
+     `software_render` patch), log (normal, or detailed: `-v` for the
+     game). Patches: the comfort group of `runtime/patchlist.h` with a
+     tick and a line on each (`drag_scroll`, `drag_board`). Tools:
+     another game folder, translating again, opening the saved games,
+     the data folder and the log.
+   - Play translates first when `gen/source.txt` is out of date, then
+     starts this program again with the window's own options and `-g
+     GAME --gen DATA/gen --launched`. The window hides meanwhile and reads
+     what the game prints; a `[fatal]` line or an exit code other than 0
+     opens the error window when the game ends. The game appends to the
+     window's `resettlered4.log` (both open it in append mode) and shows
+     no message box of its own.
+   - Test scripts: `--script FILE` with `click X Y`, `key NAME`, `choose
+     PATH` (the answer to the next folder dialog), `shot FILE` (BMP) and
+     `quit`, timed in seconds; with `SDL_VIDEO_DRIVER=offscreen` no window
+     appears, and the game the window starts inherits that. Tested so on
+     Windows: first start, translation, every page, Play and the window
+     coming back after the game. Not tested yet: the system's folder
+     dialog and opening folders, which need a desktop, and Linux.
+   - The logo and the icons come from `tools/logo.py` (`assets/`, see its
+     README): ReSettlered II's R with IV in place of II (owner,
+     2026-12-06). The windows of the launcher and the game have it as
+     their icon, the Windows program as its icon in Explorer.
+3. **Packages and CI**: Windows installer and zip first.
 5. **The optimising compiler in the background** (roadmap 5).
 6. **Updates** from the GitHub releases, as in ReSettlered II.
 7. **The game's pictures** behind the pages, and the Patches page inside
    the game.
+8. **The GOG installer as a source** (owner's wish, 2026-12-06, optional
+   and later): besides an installed game folder, the launcher takes the
+   offline installer from GOG (`setup_settlers_4_gold_*.exe` in the
+   Downloads folder, say) and unpacks it itself with innoextract into the
+   data folder, so the game need not be installed first.

@@ -14,9 +14,12 @@ and mods on top of the original game.
 
 Early. The game and all its DLLs are translated. It starts, its menus
 work with the mouse, and a free game on a single-player map starts and
-runs, drawn by the game's own software renderer (milestone 4 of
-[docs/roadmap.md](docs/roadmap.md)). Sound effects, music and the Bink
-videos play. Saving, loading and campaign missions work.
+runs (milestone 4 of [docs/roadmap.md](docs/roadmap.md)). Landscape and
+objects are drawn on the graphics card through SDL_GPU (Direct3D 12,
+Vulkan or Metal), or by the game's own software renderer where there is
+no usable card or the player turns `software_render` on. Sound effects,
+music and the Bink videos play. Saving, loading and campaign missions
+work.
 
 ## You need
 

@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "gpu_shaders.h"
+#include "patchlist.h"
 #include "rt.h"
 
 struct GpuTex {
@@ -133,10 +134,27 @@ static SDL_GPUGraphicsPipeline *pipeline(SDL_GPUShader *vs, SDL_GPUShader *fs, b
     return p;
 }
 
+/* The Direct3D path draws on the card unless the player turned
+ * software_render on or SDL_GPU finds no card it can use (old machines,
+ * some virtual ones): then GfxEngine runs its own software renderer, as
+ * on a Windows PC without 3D hardware. Decided once, at the first ask. */
+bool render_on_gpu(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        on = !patch_on(P_SOFTWARE_RENDER) && gpu_device();
+        if (!on && !patch_on(P_SOFTWARE_RENDER))
+            rt_log("no graphics card SDL_GPU can use: the game draws in software");
+    }
+    return on;
+}
+
 SDL_GPUDevice *gpu_device(void)
 {
-    if (device)
+    static bool tried;
+    if (device || tried)
         return device;
+    tried = true;
     if (!SDL_WasInit(SDL_INIT_VIDEO)) {
         /* headless: SDL_GPU still wants the video subsystem, though no
          * window will ever open */

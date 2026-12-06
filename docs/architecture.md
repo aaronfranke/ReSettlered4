@@ -374,7 +374,7 @@ chosen where the code sets its own.
 
 | Patch | Key | Default | What |
 |---|---|---|---|
-| `render.c` | `software_render` | on | GfxEngine is started (`InitEngine`, `RebuildRenderEnvironment`) with the LandscapeHardware and ObjectHardware flags cleared, so the game draws with its own software renderer; the settings stay untouched |
+| `render.c` | `software_render` | off | on, or without a card SDL_GPU can use (`render_on_gpu`), GfxEngine is started (`InitEngine`, `RebuildRenderEnvironment`) with the LandscapeHardware and ObjectHardware flags cleared, so the game draws with its own software renderer; the settings stay untouched |
 | `scroll.c` | `drag_scroll` | on | dragging with the right button scrolls also when scrolling at the screen border is on, which the game otherwise allows only outside fullscreen (a hook at 0x4c8287) |
 | `scroll.c` | `drag_board` | on | the right button grabs the map as in ReSettlered II: the map follows the pointer, which moves freely and stays where it was let go; the game's scroll mode still runs, so letting go is no right click (hooks at 0x4c82dc, 0x4c8378, 0x4c83cc, 0x4c8762) |
 

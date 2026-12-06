@@ -12,8 +12,9 @@ map**: start-up, GfxEngine's Direct3D capability check, Miles with
 DirectSound on SDL audio, the logo and intro videos (a click skips
 each), the main menu with music, then by mouse Single Player, Map Settings,
 Game Settings and the briefing, and the free game on "Aeneas" starts and
-runs, drawn by the game's own software renderer at 1280x1024 (the
-switchable patch `software_render`, on by default). Checked by
+runs at 1280x1024, drawn on the graphics card through SDL_GPU (the
+software renderer with `software_render` on or without a usable card;
+before 2026-12-06 software was the default). Checked by
 screenshots at each step, headless with scripted clicks (`--click`):
 landscape, buildings, settlers and the side panel look right. The owner
 has played free games and campaign missions; saving and loading work.
@@ -248,12 +249,14 @@ for the compiler decision, then threads and sound.
 
 Now: the hardware renderer (roadmap 7, the game's Direct3D 7 path on the
 graphics card, for 120 to 144 Hz), with SDL_GPU (owner's decision,
-2026-12-06). Working headless: with `--set software_render=0` the free
-game is drawn by the card (Direct3D 12 on this machine) at about 120 fps
-at 1280x1024, screenshots look right (`docs/architecture.md`, the
-DirectDraw and Direct3D paragraphs; `runtime/gpu.c`). The default is
-still the software path, and its renderer is the plain SDL one again
-(the GPU renderer only with `software_render` off). The in-game
+2026-12-06). The free game is drawn by the card (Direct3D 12 on this
+machine) at about 120 fps at 1280x1024 headless, screenshots look right
+(`docs/architecture.md`, the DirectDraw and Direct3D paragraphs;
+`runtime/gpu.c`). Since the owner's decision (2026-12-06) this is the
+default: `software_render` is off, and without a card SDL_GPU can use
+the runtime falls back to the software path by itself (`render_on_gpu`
+in `runtime/gpu.c`, logged); the window's renderer is the plain SDL one
+on the software path. The in-game
 graphics options work on both paths: the crash the owner saw there was
 the game passing a stale window handle (event 0x11, docs/game-notes.md,
 Graphics options), and a hardware landscape with software objects now
@@ -266,8 +269,9 @@ first Roman mission. Window tests while the owner uses the main monitor:
 `--display 2` with `SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0` in the environment
 and only `--click`/`--drag`, never SendInput (it takes the real pointer
 on any monitor); the runtime no longer warps the pointer without the
-input focus. Next: ask the owner whether `software_render` goes off by
-default, then the compiler decision (TinyCC on the GPU path). The map that "no longer scrolled" (owner, 2026-12-06)
+input focus. Next: the compiler decision (roadmap 5): TinyCC on the GPU
+path gives only about 20 fps headless (gcc about 120), so a hybrid or
+the background build is needed. The map that "no longer scrolled" (owner, 2026-12-06)
 was the original's rule: with BorderScroll on in the options and the
 game fullscreen, right-button dragging is off (docs/game-notes.md,
 Scrolling). Reproduced in a window with real input sent by SendInput

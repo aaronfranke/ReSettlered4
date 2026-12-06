@@ -238,6 +238,9 @@ typedef struct {
     int scissor[4];             /* x, y, width, height in target pixels */
 } GpuState;
 struct SDL_GPUDevice *gpu_device(void);      /* NULL without a usable card */
+/* whether GfxEngine's Direct3D path draws on the card: software_render
+ * off and a card SDL_GPU can use (patches/s4/render.c asks too) */
+bool render_on_gpu(void);
 GpuTex *gpu_tex_new(int w, int h);
 void gpu_tex_free(GpuTex *t);
 struct SDL_GPUTexture *gpu_tex_handle(GpuTex *t);

@@ -20,8 +20,9 @@ typedef struct {
 
 static const PatchDef patch_defs[P_COUNT] = {
     /* the game's own software renderer for landscape and objects; off,
-     * the Direct3D path draws on the graphics card (patches/s4/render.c) */
-    [P_SOFTWARE_RENDER] = {"software_render", 1},
+     * the Direct3D path draws on the graphics card, or in software anyway
+     * when there is no card SDL_GPU can use (patches/s4/render.c) */
+    [P_SOFTWARE_RENDER] = {"software_render", 0},
     /* scrolling by dragging with the right button also when scrolling at
      * the screen border is on (patches/s4/scroll.c) */
     [P_DRAG_SCROLL] = {"drag_scroll", 1},

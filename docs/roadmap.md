@@ -113,6 +113,12 @@ renderer (milestone 7): with it the expensive pixel work moves to the
 graphics card, and TinyCC or a small hybrid may be enough. Built with
 milestone 10.
 
+Measured with the hardware renderer (2026-12-06, headless, "Aeneas" at
+1280x1024): TinyCC alone about 20 frames per second, gcc about 120. The
+card took the pixel work, but TinyCC's code is still far too slow on its
+own; the hybrid or the background build stays necessary. Next: profile
+the TinyCC build on the GPU path to see where its time goes.
+
 ## 6. Sound, music and video: done
 
 1. Cooperative guest threads (owner's decision): own CPU state and guest
@@ -164,8 +170,9 @@ back from the card every frame, about 30 fps). Tested since
 and with Vulkan (about 100), scrolling (GfxEngine copies its scene onto
 itself, now done through a temporary texture), the zoom of the small
 view, the first Roman mission (about 250 fps headless). Not tested:
-Metal (needs a Mac). Next: the owner decides when `software_render` goes
-off by default.
+Metal (needs a Mac). Owner's decision (2026-12-06): the card is the
+default, `software_render` off, with a fallback to the software path
+when SDL_GPU finds no usable card. Done.
 
 ## 8. A whole game
 

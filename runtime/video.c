@@ -87,7 +87,7 @@ void video_set_mode(int w, int h)
             fatal("SDL window: %s", SDL_GetError());
         /* the GPU device only for the Direct3D path, so the software
          * path keeps the renderer it was tested with */
-        struct SDL_GPUDevice *dev = patch_on(P_SOFTWARE_RENDER) ? NULL : gpu_device();
+        struct SDL_GPUDevice *dev = render_on_gpu() ? gpu_device() : NULL;
         renderer = dev ? SDL_CreateGPURenderer(dev, window) : NULL;
         if (!renderer) {
             if (dev)

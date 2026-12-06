@@ -3,14 +3,14 @@
  * GfxEngine draws landscape and objects with Direct3D when the render
  * flags it is started with say so; S4_Main sets them from the settings
  * LandscapeHardware and ObjectHardware, which the GOG copy ships as 1.
- * The runtime's Direct3D 7 device passes the capability check but draws
- * nothing yet, so with the patch on (software_render, the default)
- * GfxEngine is started with both flags cleared and uses its own software
- * renderer. Only the copy passed to GfxEngine changes: the settings stay
- * as they are, because the game saves GameSettings.cfg whenever a value
- * changes, also during the graphics start, and a cleared setting would
- * end up in the player's file. Off, GfxEngine gets the flags as they
- * are. */
+ * The runtime draws that path on the graphics card. With software_render
+ * on, or without a card SDL_GPU can use (render_on_gpu), GfxEngine is
+ * started with both flags cleared and uses its own software renderer,
+ * whatever the options say. Only the copy passed to GfxEngine changes:
+ * the settings stay as they are, because the game saves GameSettings.cfg
+ * whenever a value changes, also during the graphics start, and a cleared
+ * setting would end up in the player's file. Otherwise GfxEngine gets the
+ * flags as they are. */
 #include "addr.h"
 #include "patchlist.h"
 
@@ -26,14 +26,14 @@ static void clear_hardware_flags(void)
 
 MOD_REPLACE(FN_GFX_INIT_ENGINE)
 {
-    if (patch_on(P_SOFTWARE_RENDER))
+    if (!render_on_gpu())
         clear_hardware_flags();
     MOD_ORIGINAL(FN_GFX_INIT_ENGINE);
 }
 
 MOD_REPLACE(FN_GFX_REBUILD_RENDER)
 {
-    if (patch_on(P_SOFTWARE_RENDER))
+    if (!render_on_gpu())
         clear_hardware_flags();
     MOD_ORIGINAL(FN_GFX_REBUILD_RENDER);
 }

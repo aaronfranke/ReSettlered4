@@ -335,8 +335,9 @@ static void dev_DrawPrimitive(void)
     uint32_t type = ARG(1), fvf = ARG(2), verts = ARG(3), n = ARG(4);
     need(type == D3DPT_TRIANGLELIST, "primitive type", type);
     need(fvf == FVF_TLVERTEX, "vertex format", fvf);
-    if (!gpu_device())
-        fatal("the Direct3D path needs a graphics card SDL_GPU can use; turn software_render on");
+    if (!render_on_gpu())
+        fatal("a Direct3D draw although the game was started for software rendering, called from 0x%08x",
+              RD(ESP));
     const uint32_t *rs = d->rs, *t0 = d->tss[0];
     need(!rs[RS_ZENABLE], "ZENABLE", rs[RS_ZENABLE]);
     need(!rs[RS_ALPHATESTENABLE], "ALPHATESTENABLE", rs[RS_ALPHATESTENABLE]);

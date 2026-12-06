@@ -42,6 +42,7 @@ static const struct {
     S(mod_hook) S(rt_bad_hook) S(mod_note_hook)
     /* runtime, for the patches */
     S(mod_note_replace) S(mod_register) S(rt_log) S(host_time_us) S(settings_get) S(fatal)
+    S(render_on_gpu)
     /* C library, as declared in runtime/tcclibc */
     S(memcpy) S(memmove) S(memset) S(memcmp) S(strlen) S(strcmp)
     S(fabs) S(floor) S(ceil) S(trunc) S(nearbyint) S(sqrt) S(sin) S(cos) S(tan) S(atan2) S(exp2) S(log2)

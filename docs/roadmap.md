@@ -58,10 +58,10 @@ Next, in this order:
    campaigns).
 2. The other menu screens (options, statistics, the end of a game), a
    campaign mission played to its end.
-4. Language from the host locale, with a command-line override and
+3. Language from the host locale, with a command-line override and
    English as the fallback (owner's decision); first find out why the
    menu is English today.
-5. Keyboard tested in a game (shortcuts, typing a name).
+4. Keyboard tested in a game (shortcuts, typing a name).
 
 Reached when: a free game and a campaign mission can be started, saved,
 loaded and finished without a stop.
@@ -208,7 +208,7 @@ LAN games over the game's own Winsock code, if the owner wants them.
   2026-12-06). Not looked into; a guess is that Miles mixes far ahead
   into its 0.78 s secondary buffer, which a frame rate change would not
   fix.
-- Direct3D 7 has a device but draws nothing; any drawing call stops
-  (the software-rendering patch keeps the game off it).
+- The Direct3D 7 path on the graphics card is tested headless on one
+  map only (milestone 7).
 - The menu shows English labels although the game is told German; not
   understood yet (`docs/game-notes.md`, Open questions).

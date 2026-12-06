@@ -66,11 +66,12 @@ Make 4.4 and newer; older versions ignore that and need `-j`). It reruns
 the recompiler when the sources of `recomp/`, Capstone or `config/*.json`
 change, and rebuilds only the generated files whose text changed. A
 rebuilt recompiler binary alone (after `make clean`) does not regenerate:
-the same sources give the same files. Regenerating takes about 5 minutes;
-compiling the generated code (about 200 files) about 3 minutes on 16
-cores. `make clean` is rarely needed; a generated object is written under
-a temporary name first, so a build stopped with Ctrl+C cannot leave a
-broken one behind.
+the same sources give the same files. Measured on 16 cores (December
+2026): the recompiler about 6 seconds, compiling the generated code (about
+200 files) about 1.5 minutes, linking the 200 MB program with its debug
+information about 75 seconds with GNU ld. `make clean` is rarely needed;
+a generated object is written under a temporary name first, so a build
+stopped with Ctrl+C cannot leave a broken one behind.
 
 ## Running
 

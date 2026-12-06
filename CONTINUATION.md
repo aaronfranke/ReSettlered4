@@ -58,10 +58,11 @@ the owner asks; one-line message, no body, no trailers.
 6. `make` (from another Windows shell:
    `MSYSTEM=UCRT64 /c/msys64/usr/bin/bash.exe -lc "cd /c/path/to/checkout && make"`).
    It uses every core unless `-j` is given (GNU Make 4.4; older versions
-   need `-j`). The first build regenerates `gen/` from the game (about 5
-   minutes) and compiles about 200 files; after `make clean` only the
-   compiling is left, about 3 minutes on 16 cores. `make clean` is rarely
-   needed: make rebuilds what changed.
+   need `-j`). A full build takes about 3 minutes on 16 cores: the
+   recompiler writes `gen/` in about 6 seconds, gcc compiles its 200 files
+   in about 1.5 minutes, and GNU ld links the 200 MB program (with debug
+   information) in about 75 seconds. `make clean` is rarely needed: make
+   rebuilds what changed.
 
 ## Running and testing
 

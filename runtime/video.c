@@ -34,13 +34,33 @@ static GpuTex *gpu_view_of;
 
 /* The largest whole multiple of the mode that fits 80% of the desktop:
  * an 800x600 menu would be tiny on a modern screen at 1:1. */
-static int window_scale(int w, int h)
+static int window_scale(SDL_DisplayID display, int w, int h)
 {
-    const SDL_DisplayMode *dm = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+    const SDL_DisplayMode *dm = SDL_GetDesktopDisplayMode(display);
     int scale = 1;
     while (dm && (scale + 1) * w <= dm->w * 4 / 5 && (scale + 1) * h <= dm->h * 4 / 5)
         scale++;
     return scale;
+}
+
+/* --display N: a test window on another monitor than the one being
+ * played on (SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0 in the environment keeps
+ * it from taking the focus) */
+static SDL_DisplayID window_display(void)
+{
+    if (!opt.display)
+        return SDL_GetPrimaryDisplay();
+    int n = 0;
+    SDL_DisplayID *ids = SDL_GetDisplays(&n);
+    if (!ids || opt.display < 1 || opt.display > n)
+        fatal("--display %d: there are %d displays", opt.display, n);
+    SDL_DisplayID id = ids[opt.display - 1];
+    SDL_free(ids);
+    SDL_Rect r;
+    SDL_GetDisplayBounds(id, &r);
+    rt_log("window on display %d, \"%s\", %dx%d at %d,%d", opt.display, SDL_GetDisplayName(id), r.w, r.h, r.x,
+           r.y);
+    return id;
 }
 
 void video_set_mode(int w, int h)
@@ -52,8 +72,17 @@ void video_set_mode(int w, int h)
     if (!window) {
         if (!SDL_Init(SDL_INIT_VIDEO))
             fatal("SDL_Init: %s", SDL_GetError());
-        int s = window_scale(w, h);
-        window = SDL_CreateWindow("The Settlers IV", w * s, h * s, SDL_WINDOW_RESIZABLE);
+        SDL_DisplayID display = window_display();
+        int s = window_scale(display, w, h);
+        SDL_PropertiesID p = SDL_CreateProperties();
+        SDL_SetStringProperty(p, SDL_PROP_WINDOW_CREATE_TITLE_STRING, "The Settlers IV");
+        SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_X_NUMBER, SDL_WINDOWPOS_CENTERED_DISPLAY(display));
+        SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_Y_NUMBER, SDL_WINDOWPOS_CENTERED_DISPLAY(display));
+        SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, w * s);
+        SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, h * s);
+        SDL_SetBooleanProperty(p, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
+        window = SDL_CreateWindowWithProperties(p);
+        SDL_DestroyProperties(p);
         if (!window)
             fatal("SDL window: %s", SDL_GetError());
         /* the GPU device only for the Direct3D path, so the software
@@ -420,10 +449,12 @@ void video_show_cursor(bool show)
 
 /* SDL reports the warp as a motion to the same spot, which becomes the
  * WM_MOUSEMOVE Windows sends after SetCursorPos too. Where the system
- * forbids warping (Wayland) SDL does what it can. */
+ * forbids warping (Wayland) SDL does what it can. Only with the input
+ * focus: Windows would move the pointer for a game in the background
+ * too, taking it from whatever the player switched to. */
 void video_warp_mouse(int x, int y)
 {
-    if (!window)
+    if (!window || !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS))
         return;
     float wx, wy;
     if (SDL_RenderCoordinatesToWindow(renderer, (float)x + 0.5f, (float)y + 0.5f, &wx, &wy))

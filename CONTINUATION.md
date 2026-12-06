@@ -259,8 +259,15 @@ the game passing a stale window handle (event 0x11, docs/game-notes.md,
 Graphics options), and a hardware landscape with software objects now
 takes the render surface back from the card on `Lock`. The statistics
 screen needed `LineDDA`. Not tested: a
-window on the GPU path, Vulkan and Metal, campaign maps, scrolling and
-zooming there. The map that "no longer scrolled" (owner, 2026-12-06)
+Metal. Tested on the GPU path: a window with Direct3D 12 and with
+Vulkan (`SDL_GPU_DRIVER=vulkan`, windows only; headless has no Vulkan),
+scrolling (needed a self blit on the card), the small view's zoom, the
+first Roman mission. Window tests while the owner uses the main monitor:
+`--display 2` with `SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0` in the environment
+and only `--click`/`--drag`, never SendInput (it takes the real pointer
+on any monitor); the runtime no longer warps the pointer without the
+input focus. Next: ask the owner whether `software_render` goes off by
+default, then the compiler decision (TinyCC on the GPU path). The map that "no longer scrolled" (owner, 2026-12-06)
 was the original's rule: with BorderScroll on in the options and the
 game fullscreen, right-button dragging is off (docs/game-notes.md,
 Scrolling). Reproduced in a window with real input sent by SendInput
@@ -273,8 +280,8 @@ tests dragging headless. Then, by the owner's wish (ReSettlered II is the
 model), `drag_board`: the right button grabs the map, the pointer moves
 along and stays where it was let go; checked in a window with real input
 and the owner's settings (pointer and map both moved 180 pixels). Then, by the owner's order: a whole game,
-a whole game, ReSettlered features (Patches page, camera patch like
-ReSettlered II's), releases with a launcher, maybe multiplayer.
+ReSettlered features (Patches page, camera patch like ReSettlered II's),
+releases with a launcher, Android, maybe multiplayer.
 
 ## Known gaps
 

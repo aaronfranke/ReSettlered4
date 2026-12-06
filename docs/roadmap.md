@@ -159,10 +159,13 @@ frames per second at 1280x1024 headless (the software path: about 70).
 Switching the engines in the in-game options works on both paths
 (tested headless: software, back to hardware, objects back to hardware;
 the mix of hardware landscape and software objects takes the surface
-back from the card every frame, about 30 fps). Not tested yet: a window
-(only headless runs so far), Vulkan and Metal, the campaign and other
-maps, scrolling and zooming on this path. Next: those tests, then the
-owner decides when `software_render` goes off by default.
+back from the card every frame, about 30 fps). Tested since
+(2026-12-06): in a window with Direct3D 12 (about 95 fps at 1280x1024)
+and with Vulkan (about 100), scrolling (GfxEngine copies its scene onto
+itself, now done through a temporary texture), the zoom of the small
+view, the first Roman mission (about 250 fps headless). Not tested:
+Metal (needs a Mac). Next: the owner decides when `software_render` goes
+off by default.
 
 ## 8. A whole game
 

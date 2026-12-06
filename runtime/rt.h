@@ -43,6 +43,7 @@ typedef struct {
     const char *gen_dir;        /* make tcc: the generated sources to compile */
     bool fps;                   /* log the frames shown per second */
     const char *wav;            /* tests: a copy of the sound output */
+    int display;                /* the window opens on this display (1 = SDL's first), 0 the primary */
     int verbose;
 } Options;
 extern Options opt;

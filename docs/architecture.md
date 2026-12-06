@@ -231,7 +231,12 @@ buffer, which takes the back buffer to the card too) are drawn as quads.
 A `Lock` or `GetDC` on such a surface downloads its pixels into guest
 memory and gives it back to the CPU; the next Direct3D use uploads only
 what the CPU changed (GfxEngine does this every frame with hardware
-landscape and software objects). `Flip` moves the card's textures along
+landscape and software objects). A blit of such a surface onto itself
+(GfxEngine moves its scene while the map scrolls) goes through a
+temporary texture, since one pass cannot read and draw the same one.
+SDL_GPU picks Direct3D 12 on Windows; Vulkan (`SDL_GPU_DRIVER=vulkan`)
+works in a window but not headless, where SDL's offscreen video driver
+offers no Vulkan. `Flip` moves the card's textures along
 the chain like the pixels, and a
 primary on the card is presented by `video.c` through its renderer,
 which then runs on the same SDL_GPU device (`SDL_CreateGPURenderer`, only

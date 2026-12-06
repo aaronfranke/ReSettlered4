@@ -67,6 +67,7 @@ static void usage(void)
             "                  for a second (for tests, repeatable)\n"
             "  --type MS:TEXT type TEXT after MS milliseconds, '|' is Enter (for tests, repeatable)\n"
             "  --wav FILE      also write the sound to FILE (WAV, for tests)\n"
+            "  --display N     open the window on display N (1 is the first SDL lists)\n"
             "  --set KEY=N    a runtime setting or patch switch, over settings.ini (repeatable)\n"
             "  -v              log every native call\n");
     exit(1);
@@ -115,6 +116,8 @@ int main(int argc, char **argv)
             opt.wav = argv[++i];
         } else if (!strcmp(a, "--fps")) {
             opt.fps = true;
+        } else if (!strcmp(a, "--display") && i + 1 < argc) {
+            opt.display = atoi(argv[++i]);
         } else if (!strcmp(a, "--set") && i + 1 < argc)
             settings_override(argv[++i]);
         else if (!strcmp(a, "--log") && i + 1 < argc)

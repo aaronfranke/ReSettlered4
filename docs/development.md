@@ -88,10 +88,11 @@ build/resettlered4 -g orig --headless --user-dir SCRATCH/user
 | `--screenshot F` | write the last frame to `F` (BMP) at exit and on a stop |
 | `--exit-after MS` | leave after `MS` milliseconds; with `--screenshot` a test of what the game shows |
 | `--click MS:X,Y` | left click at `X,Y` (display mode pixels) after `MS` milliseconds; repeatable, works headless |
-| `--drag MS:X,Y:DX,DY` | press the right button at `X,Y` after `MS` milliseconds, move the pointer by `DX,DY` every 16 ms for a second from wherever the game put it, release; for testing scrolling headless (at most one step per pass of the message loop, so a slow run moves less; a window test with real input is in CONTINUATION.md) |
+| `--drag MS:X,Y:DX,DY` | press the right button at `X,Y` after `MS` milliseconds, move the pointer by `DX,DY` every 16 ms for a second from wherever the game put it, release; for testing scrolling headless or in a window without touching the real pointer (at most one step per pass of the message loop, so a slow run moves less; a window test with real input is in CONTINUATION.md) |
 | `--type MS:TEXT` | type `TEXT` after `MS` milliseconds as key presses and `WM_CHAR`; `|` is Enter; repeatable |
 | `--wav FILE` | also write the sound output to `FILE` (WAV, 48 kHz, 16-bit stereo), to check sound in headless runs |
 | `--fps` | log the frames shown per second every five seconds |
+| `--display N` | open the window on display `N`, counted in SDL's order from 1 (the log names it); with `SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0` in the environment the window does not take the focus, so a test window can run on a second monitor while someone uses the first |
 | `--profile MS:FILE` | from `MS` milliseconds on, sample which game function runs every millisecond; the report (per module, top functions) goes to `FILE` at exit (give a Windows path on Windows) |
 | `--gen DIR` | `make tcc` build: the generated sources to compile (default `gen`) |
 | `--set KEY=N` | a runtime setting or patch switch (`runtime/patchlist.h`) over `settings.ini` in the user folder; repeatable |

@@ -656,7 +656,10 @@ off, by logging every Direct3D call while drawing nothing (2026-12-06):
   live on the graphics card.
 - The device does not draw into the back buffer itself: GfxEngine
   renders into a 3D surface of its own and copies that to the back
-  buffer with the `Blt` at 0x18c04632.
+  buffer with the `Blt` at 0x18c04632. While the map scrolls, the same
+  `Blt` also copies that surface onto itself, moved by the scroll.
+- The magnifier buttons under the resource panel zoom only the small
+  view below them; no zoom of the main view was found.
 - With the landscape in hardware and the objects in software (the game
   sets this itself when the landscape is switched back to hardware in
   the options), the objects are drawn into that same 3D surface after

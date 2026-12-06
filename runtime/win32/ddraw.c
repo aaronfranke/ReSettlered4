@@ -847,9 +847,22 @@ static void blit(Surface *d, int dx0, int dy0, int dx1, int dy1, const Surface *
         /* GfxEngine draws its scene into a surface of its own and blits
          * that to the back buffer: the back buffer follows it onto the
          * card, and the copy stays there */
-        if (d == s || keyed)
-            fatal("a %s blit from a surface on the graphics card (not seen in the game yet), called from 0x%08x",
-                  d == s ? "self" : "colour keyed", RD(ESP));
+        if (keyed)
+            fatal("a colour keyed blit from a surface on the graphics card (not seen in the game yet), called "
+                  "from 0x%08x",
+                  RD(ESP));
+        if (d == s) {
+            /* GfxEngine moves its scene surface onto itself while the
+             * map scrolls (0x18c04632). A texture cannot be read and
+             * drawn into in one pass, so the copy goes through another;
+             * freeing it records the draws first, and SDL keeps it until
+             * the card is done. */
+            GpuTex *tmp = gpu_tex_new(sw, sh);
+            gpu_blit(tmp, 0, 0, sw, sh, s->gpu, sx0, sy0, sx1, sy1, false);
+            gpu_blit(d->gpu, dx0, dy0, dx1, dy1, tmp, 0, 0, sw, sh, false);
+            gpu_tex_free(tmp);
+            return;
+        }
         own_on_gpu(d);
         gpu_blit(d->gpu, dx0, dy0, dx1, dy1, s->gpu, sx0, sy0, sx1, sy1, false);
         return;

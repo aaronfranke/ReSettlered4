@@ -96,6 +96,10 @@ uint32_t resolve_import(const char *dll, const char *name, uint16_t ordinal);
  * language is taken. */
 uint32_t module_resource(uint32_t hmodule, uint32_t type, uint32_t name, uint32_t *size);
 void run_dll_mains(void);
+/* settings.c, mod.c */
+void settings_load(void);
+void settings_override(const char *key_value);
+void mods_init(void);
 uint32_t module_load_library(const char *name);
 bool module_is_loaded(uint32_t base);
 _Noreturn void run_entry(void);
@@ -155,6 +159,7 @@ extern const NativeExport ddraw_exports[];
 extern const NativeExport d3d_exports[];
 extern const NativeExport gdi32_exports[];
 extern const NativeExport dsound_exports[];
+extern const NativeExport oleaut32_exports[];
 /* a device-dependent bitmap from a DIB in guest memory (BITMAPINFOHEADER,
  * colors, bits), as LoadBitmapA makes of a resource */
 uint32_t gdi_bitmap_from_dib(uint32_t bitmapinfo);

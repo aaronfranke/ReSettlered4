@@ -39,18 +39,18 @@ in its main loop (`docs/game-notes.md`, Start-up, steps 1 to 16).
 
 ## 4. Input and the menus: in progress
 
-Done: mouse and keyboard reach the game's window; a click on "Single
-Player" opens that screen (tested with `--click`). Keyboard input is
-not tested yet.
+Done: mouse and keyboard reach the game's window; the patch
+infrastructure and the switchable software-rendering patch; a free game
+on "Aeneas" starts from the menus (Single Player, Map Settings, Game
+Settings, briefing) and runs, drawn by the game's software renderer at
+1280x1024 (tested with `--click`, checked by screenshot). Keyboard input
+is not tested yet.
 
 Next:
-- the other menu screens, keyboard tested;
+- playing on the map: scrolling, selecting, building; keyboard tested;
+- the other menu screens (campaigns, load game, options);
 - the language from the host locale with a command-line override,
-  English as fallback (owner's decision);
-- the switchable software-rendering patch (LandscapeHardware and
-  ObjectHardware off, owner's decision) so a map can draw without
-  Direct3D;
-- starting a single-player map.
+  English as fallback (owner's decision).
 
 ## 5. Sound and video
 

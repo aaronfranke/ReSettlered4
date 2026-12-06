@@ -69,6 +69,11 @@ else
 RT_SRCS := $(filter-out runtime/host_win32.c,$(RT_SRCS))
 LIBS := $(SDL_LIBS) -lm -lpthread
 endif
+# Patches on top of the game (switchable, runtime/patchlist.h), with the
+# address table of the supported version on the include path
+PATCH_SRCS := $(wildcard patches/s4/*.c)
+PATCH_CFLAGS := -Ipatches/s4/gog
+RT_SRCS += $(PATCH_SRCS)
 RT_OBJS := $(RT_SRCS:%.c=$(BUILD)/rt/%.o)
 RT_CFLAGS := -Iruntime -Icommon -Ithird_party/stb
 
@@ -123,7 +128,7 @@ $(BIN): $(RT_OBJS) $(GEN_OBJS) $(FONT_OBJ)
 
 $(BUILD)/rt/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(OPT) $(CFLAGS) $(WARN) $(RT_CFLAGS) $(SDL_CFLAGS) -c -o $@ $<
+	$(CC) $(OPT) $(CFLAGS) $(WARN) $(RT_CFLAGS) $(PATCH_CFLAGS) $(SDL_CFLAGS) -c -o $@ $<
 
 ifdef SDL_DLL
 $(SDL_DLL): $(SDL_DLL_SRC)

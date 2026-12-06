@@ -294,8 +294,13 @@ static Body *build_body(Program *p, uint32_t F)
     return b;
 }
 
-/* per-instruction live-out flag masks */
-static void liveness(Program *p, Body *b)
+/* flags live on entry to each function, so a jump or fall-through into
+ * another function keeps the flags that function reads (a function the
+ * analysis split in two may test flags its first half set) */
+static int *entrylive_arr;
+
+/* per-instruction live-out flag masks; returns the flags live on entry */
+static int liveness(Program *p, Body *b)
 {
     long F = entry_index(p, b->entry);
     int *use = xcalloc(b->n + 1, sizeof *use), *dfn = xcalloc(b->n + 1, sizeof *dfn);
@@ -319,6 +324,11 @@ static void liveness(Program *p, Body *b)
             for (size_t k = 0; k < b->succ[j].n; k++)
                 if (succ_idx[j][k] >= 0)
                     o |= live_in[succ_idx[j][k]];
+            for (size_t k = 0; k < b->tail[j].n; k++) {
+                long t = entry_index(p, b->tail[j].v[k]);
+                if (t >= 0)
+                    o |= entrylive_arr[t];
+            }
             int in = use[j] | (o & ~dfn[j]);
             if (o != b->live_out[j] || in != live_in[j]) {
                 b->live_out[j] = o;
@@ -327,6 +337,8 @@ static void liveness(Program *p, Body *b)
             }
         }
     }
+    long e = body_index(b, b->entry);
+    int entry_live = e >= 0 ? live_in[e] : 0;
     for (size_t i = 0; i < b->n; i++)
         free(succ_idx[i]);
     free(succ_idx);
@@ -334,12 +346,15 @@ static void liveness(Program *p, Body *b)
     free(dfn);
     free(extra);
     free(live_in);
+    return entry_live;
 }
 
 void prog_solve(Program *p, bool quiet)
 {
     free(retlive_arr);
     retlive_arr = xcalloc(p->nentries + 1, sizeof *retlive_arr);
+    free(entrylive_arr);
+    entrylive_arr = xcalloc(p->nentries + 1, sizeof *entrylive_arr);
     for (size_t i = 0; i < p->nentries; i++)
         map_put(&p->bodies, p->sorted_entries[i], build_body(p, p->sorted_entries[i]));
     int indirect_need = 0;
@@ -348,7 +363,11 @@ void prog_solve(Program *p, bool quiet)
         int new_ind = indirect_need;
         for (size_t e = 0; e < p->nentries; e++) {
             Body *b = map_get(&p->bodies, p->sorted_entries[e]);
-            liveness(p, b);
+            int el = liveness(p, b);
+            if ((entrylive_arr[e] | el) != entrylive_arr[e]) {
+                entrylive_arr[e] |= el;
+                changed = true;
+            }
             int rl = retlive_arr[e];
             for (size_t i = 0; i < b->n; i++) {
                 const Insn *ins = map_get(p->insns, b->addrs[i]);

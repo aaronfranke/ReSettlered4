@@ -910,8 +910,20 @@ void an_run(Analyzer *an, const uint32_t *extra, size_t nextra, const uint32_t *
             const char *rej = map_get(&an->rejected, t);
             if (map_has(&an->funcs, t) || (rej && !strcmp(rej, "final")))
                 continue;
+            bool from_data = (uintptr_t)map_get(&cands, t) == 2;
             if (map_has(&an->insns, t)) {
-                /* a known instruction (mid-function pointer): make it an entry */
+                /* A known instruction (mid-function pointer): make it an
+                 * entry. From the data of a module without relocations any
+                 * number can point into code, so there only a 16-byte
+                 * boundary counts, where VC6 starts functions (static
+                 * constructors in the _initterm table, decoded before as
+                 * the tail of the function above them). In S4_Main.exe the
+                 * text "ATE" of a string ending in "_GATE" (0x00455441) had
+                 * cut a function in two between a cmp and its jae. */
+                if (!an->img.relocs && from_data && (t & 15)) {
+                    map_put(&an->rejected, t, "final");
+                    continue;
+                }
                 SET_ADD(&an->funcs, t);
                 changed = true;
                 continue;
@@ -920,7 +932,6 @@ void an_run(Analyzer *an, const uint32_t *extra, size_t nextra, const uint32_t *
                 map_put(&an->rejected, t, "final");
                 continue;
             }
-            bool from_data = (uintptr_t)map_get(&cands, t) == 2;
             /* Without relocations any number that happens to point into code
              * is a candidate, and one garbage function accepted early blocks
              * real ones by overlapping them. VC6 starts functions on 16-byte

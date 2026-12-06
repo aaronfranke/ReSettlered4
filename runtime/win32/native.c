@@ -21,7 +21,7 @@ static Slot slots[NATIVE_MAX];
 static uint32_t nslots;
 
 static const NativeExport *const tables[] = {kernel32_exports, winmm_exports, version_exports, advapi32_exports,
-                                             seh_exports, user32_exports, window_exports, ddraw_exports, d3d_exports, gdi32_exports, dsound_exports,
+                                             seh_exports, user32_exports, window_exports, ddraw_exports, d3d_exports, gdi32_exports, dsound_exports, oleaut32_exports,
                                              dbghelp_exports};
 
 static char *dll_key(const char *dll)
@@ -44,9 +44,28 @@ static NativeFn lookup(const char *dll, const char *name)
     return NULL;
 }
 
+/* Imports by ordinal get the name Windows exports at that ordinal, so
+ * they are implemented and reported by name. Only the ordinals the game's
+ * modules use; others stay "#n". */
+static const struct {
+    const char *dll;
+    uint16_t ordinal;
+    const char *name;
+} ordinal_names[] = {
+    {"oleaut32", 2, "SysAllocString"},   {"oleaut32", 6, "SysFreeString"},
+    {"oleaut32", 7, "SysStringLen"},     {"oleaut32", 8, "VariantInit"},
+    {"oleaut32", 9, "VariantClear"},     {"oleaut32", 12, "VariantChangeType"},
+    {"oleaut32", 200, "GetErrorInfo"},   {"oleaut32", 201, "SetErrorInfo"},
+    {"oleaut32", 202, "CreateErrorInfo"}, {"dsound", 1, "DirectSoundCreate"},
+    {"dsound", 2, "DirectSoundEnumerateA"}, {"dsound", 3, "DirectSoundEnumerateW"},
+};
+
 uint32_t native_address(const char *dll, const char *name, uint16_t ordinal)
 {
     char *key = dll_key(dll), ordname[16];
+    for (size_t i = 0; !name && i < sizeof ordinal_names / sizeof *ordinal_names; i++)
+        if (!strcmp(ordinal_names[i].dll, key) && ordinal_names[i].ordinal == ordinal)
+            name = ordinal_names[i].name;
     if (!name) {
         snprintf(ordname, sizeof ordname, "#%u", ordinal);
         name = ordname;

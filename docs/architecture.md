@@ -101,11 +101,17 @@ DLLs the game and Miles load themselves: the three Miles plugins,
    negative values and reads its neighbour. Where no bounds check marks
    the table at all (MSVCRT's `memcpy` tail at 0x7801022c), its targets
    are listed in the config's `extra_entries`.
+   A pointer from the data of a module without relocations into code the
+   analysis already knows becomes a function entry only on a 16-byte
+   boundary: any number there can look like a code address, and one that
+   lands inside a function cuts it in two.
 4. **Generate** (`codegen.c`): one C function per guest function,
    `f_XXXXXXXX_orig`, with `f_XXXXXXXX` as a weak alias so a patch can
    replace it. x87 instructions use `runtime/fpu.h`, MMX instructions
    `runtime/mmx.h`. Instructions the generator does not support become a
-   loud `rt_unimpl` call; there are none in the current modules.
+   loud `rt_unimpl` call; there are none in the current modules. Flags
+   are computed only where something reads them; a jump or fall-through
+   into another function counts that function's flags on entry as read.
 
 Output in `gen/`: `funcs.h`, `code_NNN.c` (150 functions per file),
 `functable.c` (address to function, sorted), `modules.c` (name, file,
@@ -199,6 +205,10 @@ cursors, bitmaps) are found with `module_resource()` in `loader.c`.
 File mappings are read-only copies of the file in a fresh memory region:
 the game maps its `.gfx` sets and `0.snd` whole and only reads them.
 
+OLEAUT32 (`oleaut32.c`) has BSTRs and VARIANTs for MapAccess and
+SaveGameAccess. Imports by ordinal get the name Windows exports at that
+ordinal (`native.c`), so `oleaut32!#2` is `SysAllocString`.
+
 COM objects (`com.c`) live in guest memory: a vtable pointer and the
 index of the host object. Every vtable slot is a native address named
 `Interface::Method`, so a method nobody implemented stops with its name.
@@ -284,6 +294,23 @@ everything written; a file the game opens for writing is copied into the
 user folder first. Names match case-insensitively on every host. Paths
 outside the root do not exist. The runtime never writes to the game
 folder.
+
+### Patches
+
+`runtime/mod.h` is the interface, as in ReSettlered II: `MOD`,
+`MOD_REPLACE(addr)` (defines the strong `f_<addr>`, which wins over the
+weak alias), `MOD_ORIGINAL(addr)`, `MOD_RETURN`. `mod.c` checks at start
+that every replacement names a real function and is linked in.
+`patches/s4/` holds the patches that come with the recompiler; they name
+game addresses only through `patches/s4/gog/addr.h`, which the Makefile
+puts on the include path. Each patch is a switch in
+`runtime/patchlist.h`, read from `settings.ini` in the user folder or
+`--set key=value` (`settings.c`); a patch that is off falls through to
+the original function.
+
+| Patch | Key | Default | What |
+|---|---|---|---|
+| `render.c` | `software_render` | on | the graphics start sees LandscapeHardware and ObjectHardware as 0, so the game draws with its own software renderer; the settings file keeps its values |
 
 ### Threads
 

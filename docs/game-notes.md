@@ -378,6 +378,28 @@ IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE)` (or `downsell<n>.bmp`, chosen by
 copy has none of these files, so the screen ends at once and the main
 menu follows (`StateMainMenu.cpp`).
 
+#### Starting a free game
+
+Main menu "Single Player" (the button at 630,254 of the 800x600 menu),
+then the map picture opens "Map Settings": `_findfirst` over `Map\`
+(MSVCRT, needs `FileTimeToLocalFileTime`), and `MapAccess.dll` reads
+each map's header and returns names as BSTRs (`SysAllocString`). The
+right gem (700,548) goes on to "Game Settings" (players and peoples;
+the game copies the map with `CopyFileA` at 0x4d0acf), then to the
+briefing, then the map loads. The bottom left gem goes back.
+
+`f_004ec270` builds the render flags and starts GfxEngine again for the
+game, at `gfxwidth` x `gfxheight` (1280x1024 here). With software
+landscape and objects GfxEngine logs "Software init ok", reads all
+texture pages and sets up its luminance tables.
+
+Map objects get numbers from `f_00475f50`: the first free slot of the
+table at 0x738a4c (pointers, up to 0xffff entries, ids from 1), searched
+from the hint at 0x62c978; `f_00475fe0` enters an object. A settler is
+made by `f_00455420` (this = 0x72c450, the settler pool): it fails with
+"No more settler allowed!" (0x62bc88) when its counter (word at
+0x72c468) reaches 0x7fff, and returns 0 then.
+
 #### Menu text
 
 `GuiEngine2` creates its fonts at start from a table of 19 entries of
@@ -500,6 +522,8 @@ the DirectDraw surface.
   actually use (DirectDraw 1, or `IDirectDraw7` through `QueryInterface`)?
 - Which `DSOUND` function is ordinal 2 for this import, and does Miles or
   `SoundEngine` call it?
+- The game logs "Handle internal error in InputProcessor" twice right
+  after a map starts. What does it mean, and does it matter?
 - The main menu shows English labels although the runtime reports a
   German locale and the game logs language 1. Where do the menu labels
   come from?

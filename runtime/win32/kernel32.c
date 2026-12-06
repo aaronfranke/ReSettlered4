@@ -965,6 +965,35 @@ static void k_SetEndOfFile(void)
     fatal("SetEndOfFile on %s is not implemented", handle_get(ARG(0)) ? handle_get(ARG(0))->name : "?");
 }
 
+/* CopyFileA(from, to, fail if exists): the copy lands in the user folder
+ * like every write; the source may be in the game folder */
+static void k_CopyFileA(void)
+{
+    const char *from = gstr(ARG(0)), *to = gstr(ARG(1));
+    char src[700], dst[700];
+    uint32_t err = 0;
+    FILE *in = NULL, *out = NULL;
+    if (!vfs_lookup(from, src, sizeof src) || vfs_attributes(from) == 0xffffffffu || !(in = fopen(src, "rb")))
+        err = 2;                /* ERROR_FILE_NOT_FOUND */
+    else if (ARG(2) && vfs_attributes(to) != 0xffffffffu)
+        err = 80;               /* ERROR_FILE_EXISTS */
+    else if (!vfs_write_path(to, dst, sizeof dst) || !(out = fopen(dst, "wb")))
+        err = 5;                /* ERROR_ACCESS_DENIED */
+    char buf[65536];
+    size_t n;
+    while (!err && (n = fread(buf, 1, sizeof buf, in)) > 0)
+        if (fwrite(buf, 1, n, out) != n)
+            err = 112;          /* ERROR_DISK_FULL */
+    if (in)
+        fclose(in);
+    if (out && fclose(out) && !err)
+        err = 112;
+    LOGV("CopyFileA(\"%s\", \"%s\") = %u", from, to, err);
+    if (err)
+        win_set_last_error(err);
+    RET_STD(3, !err);
+}
+
 static void k_DeleteFileA(void)
 {
     const char *path = gstr(ARG(0));
@@ -1125,17 +1154,58 @@ static void k_GetSystemTime(void)
     RET_STD(1, 0);
 }
 
-static void k_GetTimeZoneInformation(void)
+/* Minutes to add to local time for UTC: the host's current offset,
+ * without daylight saving rules. GetTimeZoneInformation and
+ * FileTimeToLocalFileTime both use it, so the guest's times agree. */
+static long tz_bias_minutes(void)
 {
-    /* the host's current offset, without daylight saving rules: enough for
-     * localtime() in the guest to agree with GetLocalTime */
     time_t now = time(NULL);
     struct tm lt = *localtime(&now), gt = *gmtime(&now);
     lt.tm_isdst = 0;
-    long bias = (long)difftime(mktime(&gt), mktime(&lt)) / 60;
+    return (long)difftime(mktime(&gt), mktime(&lt)) / 60;
+}
+
+static void k_GetTimeZoneInformation(void)
+{
     memset(MEM + ARG(0), 0, 172);
-    WD(ARG(0), (uint32_t)(int32_t)bias);
+    WD(ARG(0), (uint32_t)(int32_t)tz_bias_minutes());
     RET_STD(1, 0);              /* TIME_ZONE_ID_UNKNOWN */
+}
+
+static uint64_t get_filetime(uint32_t p) { return RD(p) | (uint64_t)RD(p + 4) << 32; }
+
+static void put_filetime(uint32_t p, uint64_t ft)
+{
+    WD(p, (uint32_t)ft);
+    WD(p + 4, (uint32_t)(ft >> 32));
+}
+
+/* FileTimeToLocalFileTime(utc, local): 100 ns units */
+static void k_FileTimeToLocalFileTime(void)
+{
+    put_filetime(ARG(1), get_filetime(ARG(0)) - (uint64_t)(int64_t)tz_bias_minutes() * 600000000ull);
+    RET_STD(2, 1);
+}
+
+/* FileTimeToSystemTime(filetime, SYSTEMTIME *): the calendar date of a
+ * FILETIME, no time zone involved */
+static void k_FileTimeToSystemTime(void)
+{
+    uint64_t ft = get_filetime(ARG(0));
+    if (ft >> 63) {
+        win_set_last_error(87);
+        RET_STD(2, 0);
+        return;
+    }
+    time_t t = (time_t)((int64_t)(ft / 10000000ull) - 11644473600ll);
+    const struct tm *tm = gmtime(&t);   /* NULL before 1970 on some hosts */
+    if (!tm) {
+        win_set_last_error(87);
+        RET_STD(2, 0);
+        return;
+    }
+    put_systemtime(ARG(1), tm, (unsigned)(ft / 10000ull % 1000));
+    RET_STD(2, 1);
 }
 
 static void k_GetSystemTimeAsFileTime(void)
@@ -1390,6 +1460,7 @@ const NativeExport kernel32_exports[] = {
     {"kernel32", "OutputDebugStringA", k_OutputDebugStringA},
     {"kernel32", "IsBadReadPtr", k_IsBadPtr},
     {"kernel32", "GetComputerNameA", k_GetComputerNameA},
+    {"kernel32", "CopyFileA", k_CopyFileA},
     {"kernel32", "CreateFileMappingA", k_CreateFileMappingA},
     {"kernel32", "MapViewOfFile", k_MapViewOfFile},
     {"kernel32", "UnmapViewOfFile", k_UnmapViewOfFile},
@@ -1466,6 +1537,8 @@ const NativeExport kernel32_exports[] = {
     {"kernel32", "GetSystemTime", k_GetSystemTime},
     {"kernel32", "GetSystemTimeAsFileTime", k_GetSystemTimeAsFileTime},
     {"kernel32", "GetTimeZoneInformation", k_GetTimeZoneInformation},
+    {"kernel32", "FileTimeToLocalFileTime", k_FileTimeToLocalFileTime},
+    {"kernel32", "FileTimeToSystemTime", k_FileTimeToSystemTime},
     {"kernel32", "GetACP", k_GetACP},
     {"kernel32", "GetOEMCP", k_GetOEMCP},
     {"kernel32", "GetCPInfo", k_GetCPInfo},

@@ -7,26 +7,30 @@ Delete this file when its points live in the docs.
 
 ## State in one paragraph
 
-The whole game is translated (22 modules) and runs natively up to the
-**main menu**: start-up, GfxEngine's Direct3D capability check, Miles
-without a sound device, the graphics and sound archives mapped, the
-slideshow skipped, then the menu drawn frame after frame in the main
-loop and shown in an SDL3 window. Checked by screenshot (background, ten
-buttons with labels, copyright and version line, colours right). Mouse
-input works: a scripted click (`--click 22000:630,254`) on "Single
-Player" opens that screen, checked by screenshot, headless and windowed.
-Keyboard input is implemented (virtual keys, `WM_CHAR`) but **not
-tested**. Also not tested: a full Linux build (recompiler and runtime
-objects compile there, the program has not been linked or run).
+The whole game is translated (22 modules) and runs natively **into a
+map**: start-up, GfxEngine's Direct3D capability check, Miles without a
+sound device, the main menu, then by mouse Single Player, Map Settings,
+Game Settings and the briefing, and the free game on "Aeneas" starts and
+runs, drawn by the game's own software renderer at 1280x1024 (the
+switchable patch `software_render`, on by default). Checked by
+screenshots at each step, headless with scripted clicks (`--click`):
+landscape, buildings, settlers and the side panel look right. **Not
+tested:** playing (scrolling, selecting, building), keyboard input
+(implemented: virtual keys, `WM_CHAR`), a windowed run into the map, a
+full Linux build (recompiler and runtime objects compile there, the
+program has not been linked or run).
 
-Milestones 1 to 3 of `docs/roadmap.md` are done, milestone 4 (input and
-the menus) has started.
+Milestones 1 to 3 of `docs/roadmap.md` are done; milestone 4 (input and
+the menus) is nearly done.
 
 ## Git: what is committed
 
 Everything is committed and pushed to `main`: milestone 1 in `b3f4466`,
 milestones 2 and 3 (up to the main menu) in `8b95617`, the SDL3 header
-fallback for Linux in the commit after `7de476e`. Commit only when
+fallback for Linux in `e3205eb`, mouse and keyboard input in `a8ad77c`.
+The map start (patches, recompiler fixes, the work since `a8ad77c`) is
+committed only if the owner asked for it after this was written: check
+`git status`. Commit only when
 the owner asks; one-line message, no body, no trailers.
 
 ## Setting up a machine
@@ -146,10 +150,23 @@ far:
 | `runtime/win32/seh.c`, `advapi32.c`, `dbghelp.c`, `version.c`, `winmm.c`, `native.c` | SEH, registry in memory, debug help, version resources, timers, export tables |
 | `tools/bin2c.c` | builds the two Liberation Sans faces into the program |
 
-Recompiler changes this round: `"on_demand": true` per module in
+Recompiler changes so far: `"on_demand": true` per module in
 `config/modules.json` (`ModuleInfo.on_demand`); `wait` accepted next to
 x87 code (`looks_junk` in `recomp/an.c`); MSVCRT `memcpy` tail table
-targets in `config/msvcrt-6.00.8797.json` `extra_entries`.
+targets in `config/msvcrt-6.00.8797.json` `extra_entries`; data pointers
+into known code of S4_Main become entries only on 16-byte boundaries;
+flags live across a jump into another function (`entrylive_arr` in
+`recomp/codegen.c`). The last two fixed a real bug: the string fragment
+"ATE" (0x00455441) had split `f_00455420` between `cmp` and `jae`, the
+`cmp` was dropped, and the game said "No more settler allowed!" and
+crashed while loading the map.
+
+Patches: `runtime/mod.h`, `mod.c`, `settings.c`, `patchlist.h`,
+`patches/s4/render.c`, addresses in `patches/s4/gog/addr.h` (see
+`docs/architecture.md`, Patches). A temporary debug patch (a `.c` file
+in `patches/s4/` with `MOD_REPLACE` around a game function that logs
+registers and memory) is a quick way to look inside the game; delete it
+afterwards.
 
 ## Key facts about the game (details in docs/game-notes.md)
 
@@ -174,33 +191,26 @@ targets in `config/msvcrt-6.00.8797.json` `extra_entries`.
 
 ## Next, in order
 
-1. **The other menu screens.** Click through them with `--click`
-   (several per run, each with its own time) and implement what stops.
-   Mouse messages go to the visible window under the pointer; the game's
-   window becomes visible when DirectDraw sets the fullscreen mode
-   (`window_cover_screen`). Single Player opens; its buttons and the
-   map list are next.
-2. **Keyboard.** Implemented in `video.c` (SDL to virtual keys, text to
-   `WM_CHAR`) and `window.c` (`window_key`, key table for `GetKeyState`
-   and `GetAsyncKeyState`); test it windowed, for example a player name
-   field. A `--key` test option like `--click` may help.
+1. **Play on the map.** Windowed run into the map (see the click chain in
+   `docs/development.md`), then scroll, select settlers, build. Mouse
+   input is in place; keyboard is implemented but untested. Watch for
+   new stops (DirectDraw paths of the game screen, GDI, timing).
+   "Handle internal error in InputProcessor" appears twice after the map
+   starts; find out what it is (`docs/game-notes.md`, Open questions).
+2. **The other menu screens**: campaigns, load game, options, the
+   settings screen. Click through them with `--click` and implement what
+   stops.
 3. **Language** (owner's decision): host locale to `GetLocaleInfoA`
    (types `LOCALE_SABBREVLANGNAME` 0x03 and `LOCALE_ILANGUAGE` 0x01 so
    far), a command-line option to override, English as fallback. First
    find out why the menu is English while the runtime reports German
    (`DEU`) and the game logs "language 1".
-4. **Software-rendering patch** (owner's decision): switchable, original
-   behaviour available, sets LandscapeHardware and ObjectHardware off at
-   the flags above. `patches/s4/` exists and is empty; look at how
-   ReSettlered II (`C:\Users\fthom\projects\ReSettlered` on the owner's
-   machine) switches its patches and follow that.
-5. **Start a single-player map**; expect new DirectDraw paths (Lock-heavy
-   software rendering) and file formats.
-6. **Cooperative guest threads** (owner's decision): own CPU state and
+4. **Cooperative guest threads** (owner's decision): own CPU state and
    guest stack per thread, coroutines on the one host thread, switched in
    `Sleep`, `WaitForSingleObject`, the message functions and timers.
    Then DirectSound and `waveOut` on SDL audio so Miles plays, and Bink
    videos. `mp3dec.asi` is only 48% covered: expect `extra_entries`.
+5. **Saving and loading** (`SaveGameAccess.dll` is only 49% covered).
 
 ## Known gaps
 
@@ -208,7 +218,7 @@ targets in `config/msvcrt-6.00.8797.json` `extra_entries`.
   `mp3dec.asi` 48%, `S4_BBGCClient.dll` 79%, `EconomyAI.dll` 84%
   (full table in `docs/architecture.md`).
 - Direct3D draws nothing; any drawing method stops with its name.
-- No sound, no keyboard, critical sections do nothing.
+- No sound, keyboard untested, critical sections do nothing.
 - `Gfx\0.p24` (the 4444 palette) is missing in the GOG copy; the game
   logs it and goes on.
 

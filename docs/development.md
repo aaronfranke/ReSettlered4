@@ -72,6 +72,12 @@ build/resettlered4 -g orig --headless --user-dir SCRATCH/user
 | `--screenshot F` | write the last frame to `F` (BMP) at exit and on a stop |
 | `--exit-after MS` | leave after `MS` milliseconds; with `--screenshot` a test of what the game shows |
 | `--click MS:X,Y` | left click at `X,Y` (display mode pixels) after `MS` milliseconds; repeatable, works headless |
+| `--set KEY=N` | a runtime setting or patch switch (`runtime/patchlist.h`) over `settings.ini` in the user folder; repeatable |
+
+A free game on the first map, headless:
+`--click 22000:630,254 --click 27000:550,420 --click 33000:700,548 --click 40000:700,548 --click 47000:700,548 --exit-after 120000`
+(Single Player, the map picture, start, start, start); the map runs
+from about 60 seconds.
 
 The main menu is up about 15 to 20 seconds into a headless run. For
 example, `--click 22000:630,254 --exit-after 30000 --screenshot shot.bmp`

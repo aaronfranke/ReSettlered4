@@ -116,8 +116,12 @@ milestone 10.
 Measured with the hardware renderer (2026-12-06, headless, "Aeneas" at
 1280x1024): TinyCC alone about 20 frames per second, gcc about 120. The
 card took the pixel work, but TinyCC's code is still far too slow on its
-own; the hybrid or the background build stays necessary. Next: profile
-the TinyCC build on the GPU path to see where its time goes.
+own; the hybrid or the background build stays necessary.
+
+Profiled on a laptop (2026-12-07, `docs/tests/performance.md`): on the
+GPU path at 800x600 TinyCC gives 25 to 30 fps and gcc 370 to 840. Half of
+TinyCC's time goes to Miles' MP3 decoder `mp3dec.asi` (2.4 % with gcc),
+37 % to GfxEngine; `MusicEnabled = 0` does not stop the decoding.
 
 ## 6. Sound, music and video: done
 

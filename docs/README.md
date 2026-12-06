@@ -8,3 +8,4 @@
 | [game-notes.md](game-notes.md) | What is known about Die Siedler IV Gold (GOG): files, addresses, start-up |
 | [roadmap.md](roadmap.md) | Milestones and known gaps |
 | [launcher.md](launcher.md) | The program for players: translating on their machine, the launcher window, packages |
+| [tests/performance.md](tests/performance.md) | Frame rates and profiles of the TinyCC and gcc builds on a laptop |

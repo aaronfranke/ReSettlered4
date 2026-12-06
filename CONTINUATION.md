@@ -21,9 +21,9 @@ has played free games and campaign missions; saving and loading work.
 Sound was checked with `--wav`: video sound and menu music match
 ffmpeg's decodes of the same files. The owner heard sound,
 music and videos on a real device. **Not tested:** keyboard input
-(implemented: virtual keys, `WM_CHAR`), a windowed run into the map, a
-full Linux build (recompiler and runtime objects compile there, the
-program has not been linked or run).
+(implemented: virtual keys, `WM_CHAR`), a windowed run into the map.
+Linux x86-64 (2026-12-07): both builds link and run headless into a free
+game; the owner ran the TinyCC build there in a window.
 
 Milestones 1 to 3 of `docs/roadmap.md` are done; milestone 4 (input and
 the menus) is nearly done.
@@ -245,7 +245,9 @@ for the compiler decision, then threads and sound.
    the game itself (docs/launcher.md, step 1).
    Then measured: the time is GfxEngine's software renderer. gcc 75 fps,
    TinyCC 14, hybrid (GfxEngine by gcc, rest TinyCC) 51 fps at 13 s of
-   gcc. Proposal to the owner: compile only hot code (GfxEngine plus a
+   gcc. On a laptop with the GPU path (2026-12-07,
+   `docs/tests/performance.md`): TinyCC 25 to 30 fps, gcc 370 to 840;
+   half of TinyCC's time is Miles' MP3 decoder, even with the music off. Proposal to the owner: compile only hot code (GfxEngine plus a
    "hot list" of S4_Main functions in the config) optimised, the rest with
    TinyCC. The experiment's pieces were in the scratch folder only:
    `module_tcc.c` skipped the GfxEngine files and `tcc_add_symbol`-ed
@@ -334,6 +336,11 @@ releases with a launcher, Android, maybe multiplayer.
   Players who ran those builds have 0 there; it matters once the
   hardware renderer exists (set them back to 1 in the file or the
   options).
+- A fresh user folder gets `LandscapeHardware = 1` and
+  `ObjectHardware = 0` when the game folder has no
+  `Config/GameSettings.cfg` (seen 2026-12-07): the mode that reads the
+  surface back from the card every frame, 3 to 4 fps on a laptop with
+  TinyCC (`docs/tests/performance.md`).
 
 - Coverage below 90%: `MapAccess.dll` 51%, `SaveGameAccess.dll` 49%,
   `S4_BBGCClient.dll` 79%, `EconomyAI.dll` 84%

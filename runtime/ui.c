@@ -66,7 +66,7 @@ static int nkeys;
 static int focus = -1, activated = -1;
 static bool show_focus;
 static int nbuttons, last_nbuttons;
-static bool over_button, blocked, disabled;
+static bool over_button, blocked, disabled, ink;
 
 /* text quads and shapes, sent to the renderer in batches */
 #define MAXQUADS 1024
@@ -671,7 +671,8 @@ static void shadowed(Font *ft, float x, float base, UiColor c0, UiColor c1, floa
 {
     float d = SDL_max(1.f, roundf(1.5f * scale));
     UiColor dark = {0, 0, 0, 0xe0};
-    run(ft, x + d, base + d, dark, dark, 0, 1, s, true);
+    if (!ink)
+        run(ft, x + d, base + d, dark, dark, 0, 1, s, true);
     run(ft, x, base, c0, c1, g0, gh, s, true);
 }
 
@@ -809,6 +810,20 @@ void ui_image(SDL_Texture *t, float x, float y, float w, float h)
     SDL_RenderTexture(renderer, t, NULL, &r);
 }
 
+void ui_image_part(SDL_Texture *t, float sx, float sy, float sw, float sh, float x, float y, float w, float h)
+{
+    if (!t)
+        return;
+    flush();
+    SDL_FRect r = rect(x, y, w, h), src = {sx, sy, sw, sh};
+    SDL_RenderTexture(renderer, t, &src, &r);
+}
+
+void ui_ink(bool on)
+{
+    ink = on;
+}
+
 bool ui_picture_button(float x, float y, float w, float h, SDL_Texture *up, SDL_Texture *down, const char *label)
 {
 #define IN(px, py) ((px) >= x && (px) < x + w && (py) >= y && (py) < y + h)
@@ -830,7 +845,10 @@ bool ui_picture_button(float x, float y, float w, float h, SDL_Texture *up, SDL_
     Font *ft = &fonts[FONT_BUTTON];
     float tw = run(ft, 0, 0, UI_TEXT, UI_TEXT, 0, 1, label, false);
     float tx = roundf(r.x + (r.w - tw) / 2), base = roundf(r.y + r.h / 2 + ft->size * scale * 0.36f);
+    bool was = ink;
+    ink = false;
     shadowed(ft, tx, base, disabled ? UI_MUTED : UI_TEXT, disabled ? UI_MUTED : UI_TEXT, 0, 1, label);
+    ink = was;
     if (show_focus && focus == id)
         focus_ring(r);
     return hit;
@@ -1016,6 +1034,7 @@ void ui_begin(void)
     over_button = false;
     blocked = false;
     disabled = false;
+    ink = false;
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0xff);
     SDL_RenderClear(renderer);
     /* the rock fills the whole window, past the design's edges */

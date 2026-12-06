@@ -740,6 +740,10 @@ screen, measured on the game's own menus):
   206, 208 below). The labels are GDI text over them.
 - Wooden bars of the other screens: 151 to 166 (271 by 30) and 167 to
   182 (251 by 30), in pairs as the buttons.
+- A parchment scroll: 214 (646 by 97) the top roll, rock below its row
+  60; 216 (586 by 458) a sheet with an iron hanger down to row 102; 215
+  (634 by 74) the bottom rod. 254 to 256 (618 by 442) are mission
+  pictures.
 
 ## Sound and video path
 

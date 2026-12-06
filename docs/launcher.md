@@ -139,7 +139,10 @@ Nothing derived from the game is distributed, as with the repository.
      architecture, revision and the game edition where and as the game
      writes its copyright: small, yellow, with a black shadow. Settings, Patches and Tools are the game's
      empty panel with the title on its plate, the same size as the main
-     page, with the game's wooden bars as buttons. When the pictures
+     page, with the game's wooden bars as buttons. The windows above a
+     page (translating, an error, the languages) are the game's
+     parchment scroll: its roll, the sheet below its hanger and its rod,
+     with dark ink text and wooden bars as buttons. When the pictures
      cannot be read, the pages keep the drawn look described above.
 3. **Packages and CI**: Windows installer and zip first.
 5. **The optimising compiler in the background** (roadmap 5).

@@ -1,5 +1,6 @@
 /* The launcher window (docs/launcher.md). The game runs as a child process,
  * this program again with -g, --gen and --launched, and shares the log. */
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -51,7 +52,7 @@ static bool language_open;
 /* the game's menu pictures (s4pics.c); without them the window draws its own look */
 static struct {
     bool ok;
-    SDL_Texture *main, *sub, *button[5][2], *bar[2];
+    SDL_Texture *main, *sub, *button[5][2], *bar[2], *roll, *page, *rod;
 } pics;
 
 static void load_pictures(void);
@@ -408,7 +409,7 @@ static void play(void)
 
 static void free_pictures(void)
 {
-    SDL_Texture **all[] = {&pics.main, &pics.sub, &pics.bar[0], &pics.bar[1]};
+    SDL_Texture **all[] = {&pics.main, &pics.sub, &pics.bar[0], &pics.bar[1], &pics.roll, &pics.page, &pics.rod};
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (*all[i])
             SDL_DestroyTexture(*all[i]);
@@ -470,6 +471,13 @@ static void load_pictures(void)
             ok = ok && (pics.button[i][k] = picture_texture(buttons[i] + k));
     /* the wooden bars of the game's other pages */
     ok = ok && (pics.bar[0] = picture_texture(151)) && (pics.bar[1] = picture_texture(152));
+    /* the windows' scroll: roll (214, cut above its rock), sheet (216), rod (215) */
+    Picture roll;
+    if (ok && picture_load(214, &roll)) {
+        pics.roll = ui_texture(roll.argb, roll.w, roll.h < 60 ? roll.h : 60);
+        picture_free(&roll);
+    }
+    ok = ok && pics.roll && (pics.page = picture_texture(216)) && (pics.rod = picture_texture(215));
     pictures_close();
     pics.ok = ok && pics.main && pics.sub;
     if (!pics.ok) {
@@ -496,10 +504,57 @@ static void version_line(float x, float y)
     ui_gold(FONT_SMALL, x, y, v);
 }
 
+/* h design pixels of the game's parchment between roll and rod; returns the
+ * top of the writing and sets scroll_bottom to the rod */
+#define SCROLL_X 160.f
+#define SCROLL_W 480.f
+static float scroll_bottom;
+
+static float scroll(float h)
+{
+    /* the sheet's iron hanger ends at row 102 */
+    h = SDL_min(h, 350.f);
+    float y0 = roundf((UI_H - (52 + h + 46)) / 2);
+    ui_image_part(pics.page, 0, 106, 586, h, 107, y0 + 52, 586, h);
+    ui_image(pics.roll, 77, y0, 646, 60);
+    ui_image(pics.rod, 83, y0 + 52 + h - 28, 634, 74);
+    scroll_bottom = y0 + 52 + h - 28;
+    return y0 + 72;
+}
+
+static float scroll_title(float y, const char *t)
+{
+    ui_text(FONT_PAGE, (UI_W - ui_text_width(FONT_PAGE, t)) / 2, y, UI_INK, t);
+    return y + ui_line_height(FONT_PAGE) + 10;
+}
+
 static void language_window(void)
 {
     ui_dim();
     ui_block(false);
+    if (pics.ok) {
+        ui_ink(true);
+        float y = scroll_title(scroll(220), tr(T_LANGUAGE_TITLE));
+        ui_ink(false);
+        static const struct {
+            const char *name;
+            int setting;
+        } choices[] = {{"English", 0}, {"Deutsch", 1}};
+        for (size_t i = 0; i < sizeof choices / sizeof choices[0]; i++, y += 40) {
+            bool now = (texts == launcher_de) == (choices[i].setting == 1);
+            char label[64];
+            snprintf(label, sizeof label, now ? "> %s <" : "%s", choices[i].name);
+            if (ui_picture_button((UI_W - 260) / 2, y, 260, 30, pics.bar[0], pics.bar[1], label)) {
+                settings_set(SET_LANGUAGE, choices[i].setting);
+                choose_language();
+                language_open = false;
+            }
+        }
+        if (ui_picture_button((UI_W - 260) / 2, scroll_bottom - 46, 260, 30, pics.bar[0], pics.bar[1], tr(T_BACK)) ||
+            ui_key(SDLK_ESCAPE))
+            language_open = false;
+        return;
+    }
     float w = 340, h = 230, x = (UI_W - w) / 2, y0 = (UI_H - h) / 2;
     float y = ui_frame(x, y0, w, h, tr(T_LANGUAGE_TITLE)) + 4;
     static const struct {
@@ -556,8 +611,17 @@ static void page_translate(void)
 {
     if (first_start)
         header();
-    else if (pics.ok)
+    else if (pics.ok) {
         ui_image(pics.main, 0, 0, UI_W, UI_H);
+        ui_dim();
+        float h = 70 + ui_paragraph_height(FONT_BODY, SCROLL_W, tr(T_TRANSLATE_TEXT)) + 70;
+        ui_ink(true);
+        float y = scroll_title(scroll(h), tr(T_TRANSLATE_TITLE));
+        y += 6 + ui_paragraph(FONT_BODY, SCROLL_X, y, SCROLL_W, UI_INK, tr(T_TRANSLATE_TEXT));
+        ui_ink(false);
+        ui_progress(SCROLL_X, y + 10, SCROLL_W, 24, -1);
+        return;
+    }
     float y = first_start ? ui_frame(WIN_X, WIN_Y, WIN_W, WIN_H, tr(T_TRANSLATE_TITLE))
                           : ui_frame(110, 170, 580, 250, tr(T_TRANSLATE_TITLE));
     float x = first_start ? IN_X : 144, w = first_start ? IN_W : 512;
@@ -751,6 +815,26 @@ static void draw_modal(void)
 {
     ui_dim();
     ui_block(false);
+    if (pics.ok) {
+        float th = ui_paragraph_height(FONT_BODY, SCROLL_W, modal.text);
+        float dh = modal.detail[0] ? ui_paragraph_height(FONT_SMALL, SCROLL_W, modal.detail) + 8 : 0;
+        ui_ink(true);
+        float y = scroll_title(scroll(ui_line_height(FONT_PAGE) + th + dh + 130), tr(T_ERROR));
+        y += 6 + ui_paragraph(FONT_BODY, SCROLL_X, y, SCROLL_W, UI_INK_RED, modal.text);
+        if (modal.detail[0])
+            ui_paragraph(FONT_SMALL, SCROLL_X, y + 2, SCROLL_W, UI_INK, modal.detail);
+        ui_ink(false);
+        float by = scroll_bottom - 46;
+        if (ui_picture_button(SCROLL_X, by, 200, 30, pics.bar[0], pics.bar[1], tr(T_OPEN_LOG_SHORT))) {
+            char path[1200];
+            snprintf(path, sizeof path, "%s/resettlered4.log", data_dir);
+            open_path(path);
+        }
+        if (ui_picture_button(SCROLL_X + SCROLL_W - 150, by, 150, 30, pics.bar[0], pics.bar[1], tr(T_OK)) ||
+            ui_key(SDLK_RETURN) || ui_key(SDLK_ESCAPE))
+            modal.open = false;
+        return;
+    }
     float x = 120, w = UI_W - 2 * x, bh = 32;
     float h = 130 + bh + ui_paragraph_height(FONT_BODY, w - 70, modal.text) +
               (modal.detail[0] ? ui_paragraph_height(FONT_SMALL, w - 70, modal.detail) + 10 : 0);

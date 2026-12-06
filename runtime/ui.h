@@ -29,6 +29,8 @@ typedef struct {
 #define UI_MUTED ((UiColor){0xd0, 0xc8, 0xae, 0xff})
 #define UI_GOLD  ((UiColor){0xff, 0xd2, 0x5a, 0xff})
 #define UI_ERROR ((UiColor){0xff, 0xa0, 0x88, 0xff})
+#define UI_INK ((UiColor){0x3c, 0x24, 0x0c, 0xff})
+#define UI_INK_RED ((UiColor){0x8c, 0x1c, 0x0c, 0xff})
 /* the yellow of the game's copyright and version lines */
 #define UI_GAME_YELLOW ((UiColor){0xf8, 0xfc, 0x00, 0xff})
 
@@ -79,6 +81,10 @@ float ui_paragraph_height(UiFont f, float w, const char *s);
 /* A picture of the game (ARGB with alpha) as a texture, and drawing one */
 SDL_Texture *ui_texture(const uint32_t *argb, int w, int h);
 void ui_image(SDL_Texture *t, float x, float y, float w, float h);
+/* the part sx, sy, sw, sh of t (texels) into x, y, w, h */
+void ui_image_part(SDL_Texture *t, float sx, float sy, float sw, float sh, float x, float y, float w, float h);
+/* text without the shadow, as ink on the game's parchment */
+void ui_ink(bool on);
 /* One of the game's button pictures: up, or down while pressed, drawn a pixel up
  * and left as the game does; the label in the game's white letters. */
 bool ui_picture_button(float x, float y, float w, float h, SDL_Texture *up, SDL_Texture *down, const char *label);

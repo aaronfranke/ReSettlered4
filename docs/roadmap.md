@@ -156,10 +156,13 @@ Done too: the backend (`runtime/gpu.c`, SDL_GPU). With `--set
 software_render=0` a free game on "Aeneas" is drawn by the graphics card
 (Direct3D 12 here), looks right in screenshots, and runs at about 120
 frames per second at 1280x1024 headless (the software path: about 70).
-Not tested yet: a window (only headless runs so far), Vulkan and Metal,
-the campaign and other maps, scrolling and zooming on this path. Next:
-those tests, then the owner decides when `software_render` goes off by
-default.
+Switching the engines in the in-game options works on both paths
+(tested headless: software, back to hardware, objects back to hardware;
+the mix of hardware landscape and software objects takes the surface
+back from the card every frame, about 30 fps). Not tested yet: a window
+(only headless runs so far), Vulkan and Metal, the campaign and other
+maps, scrolling and zooming on this path. Next: those tests, then the
+owner decides when `software_render` goes off by default.
 
 ## 8. A whole game
 
@@ -190,8 +193,9 @@ in the background, its result cached per game version.
 
 Much later: Android, as ReSettlered II does it (`../ReSettlered`,
 `android/`, `docs/android.md`: libtcc on arm64, `fpreg` as `double`).
+Android comes before multiplayer (owner, 2026-12-06).
 
-## 11. Multiplayer (later, optional)
+## 11. Multiplayer (later, optional, after Android)
 
 LAN games over the game's own Winsock code, if the owner wants them.
 

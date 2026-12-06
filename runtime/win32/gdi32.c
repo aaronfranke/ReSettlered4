@@ -652,7 +652,45 @@ static void u_DrawTextA(void)
     RET_STD(5, (uint32_t)total);
 }
 
+/* LineDDA(x1, y1, x2, y2, LINEDDAPROC, LPARAM): calls the game's
+ * procedure (stdcall: x, y, lparam) for each point of the line, the end
+ * point left out as on Windows. The statistics screen draws its graphs
+ * with it (0x56b583). Steps along the longer axis, Bresenham style. */
+static void g_LineDDA(void)
+{
+    int x = (int)ARG(0), y = (int)ARG(1);
+    int dx = (int)ARG(2) - x, dy = (int)ARG(3) - y;
+    uint32_t proc = ARG(4), data = ARG(5);
+    int sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1;
+    dx = abs(dx);
+    dy = abs(dy);
+    bool flat = dx > dy;
+    int n = flat ? dx : dy, minor = flat ? dy : dx;
+    int err = 2 * minor - n;
+    for (int i = 0; i < n; i++) {
+        PUSH32(data);
+        PUSH32((uint32_t)y);
+        PUSH32((uint32_t)x);
+        if (!guest_call(proc))
+            return;
+        if (err > 0) {
+            if (flat)
+                y += sy;
+            else
+                x += sx;
+            err -= 2 * n;
+        }
+        err += 2 * minor;
+        if (flat)
+            x += sx;
+        else
+            y += sy;
+    }
+    RET_STD(6, 1);
+}
+
 const NativeExport gdi32_exports[] = {
+    {"gdi32", "LineDDA", g_LineDDA},
     {"gdi32", "CreateCompatibleDC", g_CreateCompatibleDC},
     {"gdi32", "DeleteDC", g_DeleteDC},
     {"gdi32", "GetDeviceCaps", g_GetDeviceCaps},

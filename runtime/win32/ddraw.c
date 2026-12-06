@@ -301,6 +301,7 @@ static void touch_rect(Surface *s, int x0, int y0, int x1, int y1)
 
 static void touch(Surface *s) { touch_rect(s, 0, 0, s->w, s->h); }
 static void own_on_gpu(Surface *s);
+static void own_on_cpu(Surface *s);
 
 static Surface *primary(void)
 {
@@ -732,10 +733,7 @@ static bool get_rect(const Surface *s, uint32_t r, int *x0, int *y0, int *x1, in
 static void surf_Lock(void)
 {
     Surface *s = surface_of(ARG(0), "IDirectDrawSurface7::Lock");
-    if (s->gpu_owned)
-        fatal("IDirectDrawSurface7::Lock of a surface on the graphics card (not seen in the game yet), called "
-              "from 0x%08x",
-              RD(ESP));
+    own_on_cpu(s);
     int x0, y0, x1, y1;
     if (!get_rect(s, ARG(1), &x0, &y0, &x1, &y1)) {
         RET_STD(5, DDERR_INVALIDRECT);
@@ -773,10 +771,7 @@ static void surf_GetDC(void)
     rgb565_format(rgb565);
     if (memcmp(s->pf + 4, rgb565 + 4, 28))
         fatal("IDirectDrawSurface7::GetDC on a surface that is not RGB565, called from 0x%08x", RD(ESP));
-    if (s->gpu_owned)
-        fatal("IDirectDrawSurface7::GetDC of a surface on the graphics card (not seen in the game yet), called "
-              "from 0x%08x",
-              RD(ESP));
+    own_on_cpu(s);
     s->locks++;
     WD(ARG(1), gdi_surface_dc(s->pixels, s->pitch, s->w, s->h));
     RET_STD(2, DD_OK);
@@ -1042,6 +1037,36 @@ static void own_on_gpu(Surface *s)
         s->gpu_owned = true;
         LOGV("surface %d now on the graphics card", (int)(s - surfaces));
     }
+}
+
+/* The CPU wants the pixels of a surface the card owns: they come back
+ * into guest memory and the surface is the CPU's again; the next Direct3D
+ * use uploads only what the CPU changed. GfxEngine does this every frame
+ * with the landscape in hardware and the objects in software, a mix the
+ * game sets itself after a change in the graphics options: Direct3D draws
+ * the landscape, then the objects are drawn into the same surface through
+ * Lock. On Windows that was a lock of video memory, slow there as well. */
+static void own_on_cpu(Surface *s)
+{
+    if (!s->gpu_owned)
+        return;
+    uint8_t rgb565[32];
+    rgb565_format(rgb565);
+    if (memcmp(s->pf + 4, rgb565 + 4, 28))
+        fatal("a surface on the graphics card that is not RGB565 goes back to the CPU, called from 0x%08x",
+              RD(ESP));
+    uint16_t *px = malloc((size_t)s->w * s->h * 2);
+    if (!px)
+        fatal("out of memory for a surface download");
+    gpu_download_rgb565(s->gpu, px);
+    for (int y = 0; y < s->h; y++)
+        memcpy(MEM + s->pixels + (uint32_t)y * s->pitch, px + (size_t)y * s->w, (size_t)s->w * 2);
+    free(px);
+    s->gpu_owned = false;
+    s->gpu_version = s->version;
+    s->gpu_keyed = false;
+    s->dirty[0] = s->dirty[2] = 0;
+    LOGV("surface %d back from the graphics card", (int)(s - surfaces));
 }
 
 /* d3d.c: a texture as the card has to see it */

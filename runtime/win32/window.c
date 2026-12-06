@@ -130,6 +130,22 @@ static Window *need_win(uint32_t hwnd, const char *fn)
     return w;
 }
 
+/* A window handle a query function receives: Windows fails the call with
+ * ERROR_INVALID_WINDOW_HANDLE, and the game depends on that. Its handler
+ * for event 0x11 (0x4ea8cc) reads a handle 0x18 bytes into an event that
+ * is only 0x18 bytes long, so after a graphics option it passes stack
+ * garbage to ClientToScreen and GetWindowRect, having zeroed the point
+ * first (docs/game-notes.md, Graphics options). */
+static Window *query_win(uint32_t hwnd, const char *fn)
+{
+    Window *w = win(hwnd);
+    if (!w) {
+        rt_log("%s: no window 0x%08x, called from 0x%08x; fails as on Windows", fn, hwnd, RD(ESP));
+        win_set_last_error(1400);       /* ERROR_INVALID_WINDOW_HANDLE */
+    }
+    return w;
+}
+
 /* Send a message: call the window procedure now. False when the procedure
  * left through an exception (see guest_call); the native function must
  * then return at once. */
@@ -491,21 +507,33 @@ static void put_rect(uint32_t r, int32_t l, int32_t t, int32_t rr, int32_t b)
 /* The windows have no frame: the client area is the whole window. */
 static void u_GetClientRect(void)
 {
-    Window *w = need_win(ARG(0), "GetClientRect");
+    Window *w = query_win(ARG(0), "GetClientRect");
+    if (!w) {
+        RET_STD(2, 0);
+        return;
+    }
     put_rect(ARG(1), 0, 0, w->w, w->h);
     RET_STD(2, 1);
 }
 
 static void u_GetWindowRect(void)
 {
-    Window *w = need_win(ARG(0), "GetWindowRect");
+    Window *w = query_win(ARG(0), "GetWindowRect");
+    if (!w) {
+        RET_STD(2, 0);
+        return;
+    }
     put_rect(ARG(1), w->x, w->y, w->x + w->w, w->y + w->h);
     RET_STD(2, 1);
 }
 
 static void u_ClientToScreen(void)
 {
-    Window *w = need_win(ARG(0), "ClientToScreen");
+    Window *w = query_win(ARG(0), "ClientToScreen");
+    if (!w) {
+        RET_STD(2, 0);
+        return;
+    }
     uint32_t p = ARG(1);
     WD(p, RD(p) + (uint32_t)w->x);
     WD(p + 4, RD(p + 4) + (uint32_t)w->y);
@@ -514,7 +542,11 @@ static void u_ClientToScreen(void)
 
 static void u_ScreenToClient(void)
 {
-    Window *w = need_win(ARG(0), "ScreenToClient");
+    Window *w = query_win(ARG(0), "ScreenToClient");
+    if (!w) {
+        RET_STD(2, 0);
+        return;
+    }
     uint32_t p = ARG(1);
     WD(p, RD(p) - (uint32_t)w->x);
     WD(p + 4, RD(p + 4) - (uint32_t)w->y);

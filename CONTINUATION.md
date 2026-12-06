@@ -253,7 +253,12 @@ game is drawn by the card (Direct3D 12 on this machine) at about 120 fps
 at 1280x1024, screenshots look right (`docs/architecture.md`, the
 DirectDraw and Direct3D paragraphs; `runtime/gpu.c`). The default is
 still the software path, and its renderer is the plain SDL one again
-(the GPU renderer only with `software_render` off). Not tested: a
+(the GPU renderer only with `software_render` off). The in-game
+graphics options work on both paths: the crash the owner saw there was
+the game passing a stale window handle (event 0x11, docs/game-notes.md,
+Graphics options), and a hardware landscape with software objects now
+takes the render surface back from the card on `Lock`. The statistics
+screen needed `LineDDA`. Not tested: a
 window on the GPU path, Vulkan and Metal, campaign maps, scrolling and
 zooming there. The map that "no longer scrolled" (owner, 2026-12-06)
 was the original's rule: with BorderScroll on in the options and the

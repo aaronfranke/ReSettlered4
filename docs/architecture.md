@@ -228,7 +228,11 @@ A surface Direct3D draws into becomes owned by the card: its pixels are
 uploaded once and from then on live there, and blits into it (the
 panels, colour fills, GfxEngine's copy of its scene surface to the back
 buffer, which takes the back buffer to the card too) are drawn as quads.
-`Flip` moves the card's textures along the chain like the pixels, and a
+A `Lock` or `GetDC` on such a surface downloads its pixels into guest
+memory and gives it back to the CPU; the next Direct3D use uploads only
+what the CPU changed (GfxEngine does this every frame with hardware
+landscape and software objects). `Flip` moves the card's textures along
+the chain like the pixels, and a
 primary on the card is presented by `video.c` through its renderer,
 which then runs on the same SDL_GPU device (`SDL_CreateGPURenderer`, only
 with `software_render` off). Textures are uploaded as RGBA8 through a

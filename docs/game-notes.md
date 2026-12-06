@@ -529,6 +529,46 @@ entry is `Arial`; weights are 100 to 800. A byte before each name selects
 is drawn with `DrawTextA` into the DCs of GUI surfaces
 (`IDirectDrawSurface7::GetDC` through `IGfxEngine::GetGuiSurfaceDC`).
 
+#### Graphics options
+
+The in-game options (the small screen icon at the top left, then the
+monitor) switch the landscape and object engines between software and
+hardware and the texture quality; the resolutions other than the current
+one are greyed out during a game. Each click goes through the map's
+input handler: it stores the option in its object (`[ebx+0xe8]`,
+`0xf0`, `0xf8`, `0x100`, `0x108`, from 0x4c8937 on), calls 0x4c6ce0, and
+sends event 0x11 with `IEventEngine::SendAMessage` (built from 0x4c8947,
+sent at 0x4c8a6a).
+
+The game's central event handler is 0x4e9f30 (the event is its second
+argument): it switches on the event's code at `[event+4]`, codes 0 to
+0x76, through a byte table at 0x4ea988 and a jump table at 0x4ea954.
+Codes with a case of their own: 0x0, 0x2, 0x3, 0x4, 0xb, 0xd, 0x11,
+0x14, 0x16, 0x19, 0x6c, 0x76; the rest go to 0x4ea51c. Event 3 (case
+0x4ea758) takes the client rectangle of the window at `[event+0x18]`
+and calls `IGfxEngine::RebuildRenderEnvironment` (0x4ea865), which
+leaves with a message box and `exit(0)` if it fails. Event 0x11 (case
+0x4ea8cc) calls 0x4ecc90 with -1, then `ClientToScreen` (0x4ea8e6) on
+the window at `[event+0x18]` with a point it zeroed first,
+`GetWindowRect` or, when the value at 0x7b8d98 (Fullscreen) is 0,
+`GetClientRect`, and `IGuiEngine::Resize` (0x4ea93c).
+
+A `CEvn_Event` is 0x18 bytes: vtable, code (+4), two parameters (+8,
++0xc), a value the event engine fills in (+0x10, from
+`[[0x184041e0]+0x18]`) and a byte (+0x14). EventEngine's constructor
+is 0x18401943; its dispatch (0x1840142c) hands the same pointer to each
+handler. So the window handle at `+0x18` exists only in a larger event:
+the event 0x11 the map handler sends is a plain one on its stack, and the
+handler reads the sender's local after it (`[ebp-0xe8]` of the map
+handler's frame, a value left by other code). On Windows the calls fail
+on that handle and the game goes on; the runtime does the same for
+`GetClientRect`, `GetWindowRect`, `ClientToScreen` and `ScreenToClient`
+(log line, `ERROR_INVALID_WINDOW_HANDLE`), and stops on unknown handles
+everywhere else.
+
+The statistics screen (fourth tab under the minimap) draws its grid and
+graphs with `GDI32!LineDDA` (0x56b583, a callback at 0x56c140 per point).
+
 ### Imports
 
 | DLL | Count | What for |
@@ -617,6 +657,14 @@ off, by logging every Direct3D call while drawing nothing (2026-12-06):
 - The device does not draw into the back buffer itself: GfxEngine
   renders into a 3D surface of its own and copies that to the back
   buffer with the `Blt` at 0x18c04632.
+- With the landscape in hardware and the objects in software (the game
+  sets this itself when the landscape is switched back to hardware in
+  the options), the objects are drawn into that same 3D surface after
+  Direct3D: `Lock` with `DDLOCK_WAIT` at 0x18c04924 (0x18c04910 repeats
+  it while the result is `DDERR_WASSTILLDRAWING` 0x8876021c or
+  `DDERR_SURFACEBUSY` 0x887601ae), called from 0x18c11db7 during `RenderFrame`. Every frame
+  then takes the surface back from the card: about 30 fps at 1280x1024
+  instead of about 100 with both engines in hardware (2026-12-06).
 
 `GuiEngine2.dll` draws text with GDI (`CreateFontA`, `DrawTextA`,
 `GetTextExtentPoint32A`) into GDI DCs taken from DirectDraw surfaces

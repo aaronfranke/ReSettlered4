@@ -72,12 +72,17 @@ build/resettlered4 -g orig --headless --user-dir SCRATCH/user
 | `--screenshot F` | write the last frame to `F` (BMP) at exit and on a stop |
 | `--exit-after MS` | leave after `MS` milliseconds; with `--screenshot` a test of what the game shows |
 | `--click MS:X,Y` | left click at `X,Y` (display mode pixels) after `MS` milliseconds; repeatable, works headless |
+| `--type MS:TEXT` | type `TEXT` after `MS` milliseconds as key presses and `WM_CHAR`; `|` is Enter; repeatable |
 | `--set KEY=N` | a runtime setting or patch switch (`runtime/patchlist.h`) over `settings.ini` in the user folder; repeatable |
 
 A free game on the first map, headless:
 `--click 22000:630,254 --click 27000:550,420 --click 33000:700,548 --click 40000:700,548 --click 47000:700,548 --exit-after 120000`
 (Single Player, the map picture, start, start, start); the map runs
-from about 60 seconds.
+from about 60 seconds. Then saving:
+`--click 68000:22,60 --click 70000:90,521 --type 72000:test1 --click 75000:40,573`.
+Loading it from the main menu:
+`--click 22000:630,394 --click 27000:360,345 --click 31000:340,121 --click 33000:700,548`.
+The first Roman mission: `--click 22000:630,254 --click 27000:440,170 --click 32000:295,163 --click 37000:700,548`.
 
 The main menu is up about 15 to 20 seconds into a headless run. For
 example, `--click 22000:630,254 --exit-after 30000 --screenshot shot.bmp`

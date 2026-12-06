@@ -100,6 +100,52 @@ typedef struct {
 static Click clicks[MAX_CLICKS];
 static int nclicks;
 
+/* Scripted typing (--type MS:TEXT): each character as key down, WM_CHAR
+ * and key up; '|' is Enter */
+typedef struct {
+    unsigned ms;
+    char text[64];
+    bool done;
+} Typing;
+
+static Typing typings[MAX_CLICKS];
+static int ntypings;
+
+void video_add_typing(unsigned ms, const char *text)
+{
+    if (ntypings == MAX_CLICKS)
+        fatal("more than %d --type options", MAX_CLICKS);
+    typings[ntypings].ms = ms;
+    snprintf(typings[ntypings].text, sizeof typings[ntypings].text, "%s", text);
+    ntypings++;
+}
+
+static void run_typings(void)
+{
+    uint64_t now = SDL_GetTicks();
+    for (int i = 0; i < ntypings; i++) {
+        Typing *t = &typings[i];
+        if (t->done || now < t->ms)
+            continue;
+        t->done = true;
+        rt_log("--type %u:%s", t->ms, t->text);
+        for (const char *c = t->text; *c; c++) {
+            if (*c == '|') {
+                window_key(0x0d, 0x1c, false, true, false);
+                window_char('\r');
+                window_key(0x0d, 0x1c, false, false, false);
+                continue;
+            }
+            int vk = *c >= 'a' && *c <= 'z' ? *c - 'a' + 'A' : (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') ? *c : 0;
+            if (vk)
+                window_key(vk, 0, false, true, false);
+            window_char((uint8_t)*c);
+            if (vk)
+                window_key(vk, 0, false, false, false);
+        }
+    }
+}
+
 void video_add_click(unsigned ms, int x, int y)
 {
     if (nclicks == MAX_CLICKS)
@@ -253,6 +299,7 @@ void video_pump(void)
         exit(0);
     }
     run_clicks();
+    run_typings();
     if (!window)
         return;
     SDL_Event e;

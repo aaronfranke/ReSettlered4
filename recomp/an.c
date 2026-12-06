@@ -325,7 +325,7 @@ static bool in_tables(const Map *tables, uint32_t a)
             continue;
         const Table *t = tables->vals[i];
         uint32_t k = tables->keys[i];
-        uint64_t start = (uint64_t)k + 4 * t->first;
+        uint64_t start = (uint64_t)k + 4 * t->first - 4 * (uint64_t)t->below;
         if (start <= a && a < start + 4 * t->n)
             return true;
     }
@@ -475,13 +475,21 @@ static Table *find_table(Analyzer *an, const Explore *x, const Insn *ins, uint32
     if (!img_has(&an->img, tbl) || !code_slot(an, tbl + 4 * first, &t0))
         return NULL;
     const char *idx = regs[0];
-    bool have_bound = false;
+    bool have_bound = false, negated = false;
     int64_t bound = 0;
     if (op->index && op->scale == 4) {
         Insn *prev[6];
         int np = prev_insns(an, x, ins->addr, 6, prev);
         for (int i = 0; i < np; i++) {
             Insn *p = prev[i];
+            /* cmp reg, N ; jae ... ; neg reg ; jmp [reg*4 + end]: the slots
+             * run from end - 4 * (N - 1) up to end (MSVCRT's memmove
+             * copies its last dwords this way, 0x7800584b) */
+            if (i == 0 && !strcmp(p->mn, "neg") && p->ops[0].kind == OP_REG &&
+                !strcmp(reg32(p->ops[0].reg), reg32(idx))) {
+                negated = true;
+                continue;
+            }
             if (!strcmp(p->mn, "movzx") && p->ops[0].kind == OP_REG && !strcmp(reg32(p->ops[0].reg), reg32(idx)))
                 break;          /* index comes from a byte table: no bound here */
             if (!strcmp(p->mn, "cmp") && p->ops[0].kind == OP_REG && p->ops[1].kind == OP_IMM &&
@@ -498,6 +506,24 @@ static Table *find_table(Analyzer *an, const Explore *x, const Insn *ins, uint32
         }
     }
     U32Vec targets = {0};
+    if (negated) {
+        if (!have_bound || bound < 0 || bound > 64)
+            return NULL;
+        for (int64_t n = -bound; n <= 0; n++) {
+            uint32_t v;
+            if (!code_slot(an, tbl + (uint32_t)(4 * n), &v)) {
+                free(targets.v);
+                return NULL;
+            }
+            vec_push(&targets, v);
+        }
+        Table *t = xcalloc(1, sizeof *t);
+        t->targets = targets.v;
+        t->n = targets.n;
+        t->below = (uint32_t)bound;
+        *tbl_out = tbl;
+        return t;
+    }
     for (int64_t n = first; n < 4096; n++) {
         uint32_t ea = tbl + (uint32_t)(4 * n), v;
         if (have_bound && n > bound)
@@ -865,6 +891,13 @@ static void thunk_seeds(Analyzer *an, U32Vec *out)
             if (own && map_has(&img->iat, slot)) {
                 vec_push(out, a);
                 n++;
+                /* a call to the thunk of a function that never returns
+                 * (S4_Main's _CxxThrowException at 0x5b0280) ends the
+                 * caller's code like a direct call does; past it come
+                 * padding and jump tables */
+                const PEImport *im = map_get(&img->iat, slot);
+                if (im && im->name && in_list(NORETURN_IMPORTS, im->name))
+                    SET_ADD(&an->noreturn, a);
             }
         }
     }

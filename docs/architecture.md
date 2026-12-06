@@ -98,9 +98,13 @@ DLLs the game and Miles load themselves: the three Miles plugins,
    without a byte table in between. A table may start with one unused slot
    (MSVCRT's `memmove`). A table jump in the generated code accepts any
    table target of its function, because `memmove` indexes one table with
-   negative values and reads its neighbour. Where no bounds check marks
-   the table at all (MSVCRT's `memcpy` tail at 0x7801022c), its targets
-   are listed in the config's `extra_entries`.
+   negative values and reads its neighbour. `cmp reg, N; jae; neg reg;
+   jmp [reg*4 + end]` is a table of N slots ending at `end` (MSVCRT's
+   `memmove`, 0x7800584b). Where no bounds check marks the table at all
+   (MSVCRT's `memcpy` tail at 0x7801022c), its targets are listed in the
+   config's `extra_entries`. A call to the import thunk of a function that
+   never returns (`_CxxThrowException`, `ExitProcess`, ...) ends the code
+   like a direct call to it.
    A pointer from the data of a module without relocations into code the
    analysis already knows becomes a function entry only on a 16-byte
    boundary: any number there can look like a code address, and one that

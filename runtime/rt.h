@@ -207,6 +207,8 @@ void video_warp_mouse(int x, int y);
 void video_save_screenshot(void);
 /* --click MS:X,Y: a scripted left click for tests, in display mode pixels */
 void video_add_click(unsigned ms, int x, int y);
+/* --type MS:TEXT: scripted typing for tests, '|' is Enter */
+void video_add_typing(unsigned ms, const char *text);
 
 /* ---- win32/kernel32.c ---- */
 extern const NativeExport kernel32_exports[];

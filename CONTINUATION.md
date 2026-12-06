@@ -191,31 +191,32 @@ afterwards.
 
 ## Next, in order
 
-1. **Play on the map.** The owner played into a map: scrolling with
-   the right button slid on by itself. Fixed by making `SetCursorPos`
-   move the host pointer (`video_warp_mouse`); waiting for the owner's
-   test. Known limit: at a window scale of 2 or more, host motions
-   smaller than one game pixel are lost, so very slow drags may not
-   scroll. Windowed run into the map (see the click chain in
-   `docs/development.md`), then scroll, select settlers, build. Mouse
-   input is in place; keyboard is implemented but untested. Watch for
-   new stops (DirectDraw paths of the game screen, GDI, timing).
-   "Handle internal error in InputProcessor" appears twice after the map
-   starts; find out what it is (`docs/game-notes.md`, Open questions).
-2. **The other menu screens**: campaigns, load game, options, the
-   settings screen. Click through them with `--click` and implement what
-   stops.
-3. **Language** (owner's decision): host locale to `GetLocaleInfoA`
-   (types `LOCALE_SABBREVLANGNAME` 0x03 and `LOCALE_ILANGUAGE` 0x01 so
-   far), a command-line option to override, English as fallback. First
-   find out why the menu is English while the runtime reports German
-   (`DEU`) and the game logs "language 1".
-4. **Cooperative guest threads** (owner's decision): own CPU state and
-   guest stack per thread, coroutines on the one host thread, switched in
-   `Sleep`, `WaitForSingleObject`, the message functions and timers.
-   Then DirectSound and `waveOut` on SDL audio so Miles plays, and Bink
-   videos. `mp3dec.asi` is only 48% covered: expect `extra_entries`.
-5. **Saving and loading** (`SaveGameAccess.dll` is only 49% covered).
+The owner's order (see `docs/roadmap.md`, milestones 4 to 11): first the
+bugs that keep the game from being playable, then a TinyCC measurement
+for the compiler decision, then threads and sound.
+
+1. Saving and loading: **fixed** (MSVCRT's `memmove` negative jump
+   table, calls to noreturn import thunks). Test chains in
+   `docs/development.md`.
+2. **Campaigns said "reinstall the game"** (owner's report, older
+   build). Not reproducible now: the first missions of the peoples'
+   campaigns, Add On and Mission CD start. Ask the owner to retest; if it
+   comes back, it is probably the installation check
+   (`docs/game-notes.md`, Saving, loading, campaigns).
+3. The other menu screens, a campaign mission to its end, keyboard in a
+   game.
+4. Language from the host locale, `--lang`-style override, English
+   fallback; first find why the menu is English today.
+5. **TinyCC measurement**: build `gen/` with TinyCC (ReSettlered II has
+   `third_party/tinycc` and `runtime/module_tcc.c`), compare frame times
+   on a busy map with the gcc build, report to the owner, who decides.
+6. **Cooperative guest threads**, DirectSound and `waveOut` on SDL
+   audio, Miles sound effects, music (`mp3dec.asi` 48% covered), Bink
+   videos.
+
+Later, already decided in principle (roadmap 8 to 11): a Patches page in
+the main menu and a camera patch like ReSettlered II's; releases with a
+launcher; a hardware renderer on SDL_GPU; maybe multiplayer.
 
 ## Known gaps
 

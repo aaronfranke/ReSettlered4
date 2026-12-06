@@ -183,6 +183,10 @@ void prog_init(Program *p, Analyzer *an, const uint32_t *noreturn, size_t nnoret
     p->sorted_entries = map_sorted_keys(&p->entries, &p->nentries);
     for (size_t i = 0; i < nnoreturn; i++)
         SET_ADD(&p->noreturn, noreturn[i]);
+    /* and what the analysis found never returns (thunks of such imports) */
+    for (size_t i = 0; i < an->noreturn.cap; i++)
+        if (an->noreturn.state[i] == 1)
+            SET_ADD(&p->noreturn, an->noreturn.keys[i]);
 }
 
 static const Table *table_for(const Program *p, const Insn *ins)

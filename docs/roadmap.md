@@ -37,36 +37,86 @@ Reached: the game runs its start-up, sound start (without a device),
 loads its graphics and shows the main menu, rendered frame after frame
 in its main loop (`docs/game-notes.md`, Start-up, steps 1 to 16).
 
-## 4. Input and the menus: in progress
+## 4. Playable single player: in progress
 
-Done: mouse and keyboard reach the game's window; the patch
-infrastructure and the switchable software-rendering patch; a free game
-on "Aeneas" starts from the menus (Single Player, Map Settings, Game
-Settings, briefing) and runs, drawn by the game's software renderer at
-1280x1024 (tested with `--click`, checked by screenshot). Keyboard input
-is not tested yet.
+Done: mouse and keyboard reach the game's window; right-button scrolling
+as in the original; the patch infrastructure and the switchable
+software-rendering patch; a free game starts from the menus and is
+playable (tested by the owner).
 
-Next:
-- playing on the map: scrolling, selecting, building; keyboard tested;
-- the other menu screens (campaigns, load game, options);
-- the language from the host locale with a command-line override,
-  English as fallback (owner's decision).
+Done since: saving and loading (fixed by two analysis fixes, see
+`docs/architecture.md`); the first missions of the peoples' campaigns,
+the Add On and the Mission CD start (tested with `--click`).
 
-## 5. Sound and video
+Next, in this order:
+1. The "reinstall the game" message the owner saw on a campaign: does
+   it come back with the current build? If so, find what the
+   installation check reads (`docs/game-notes.md`, Saving, loading,
+   campaigns).
+2. The other menu screens (options, statistics, the end of a game), a
+   campaign mission played to its end.
+4. Language from the host locale, with a command-line override and
+   English as the fallback (owner's decision); first find out why the
+   menu is English today.
+5. Keyboard tested in a game (shortcuts, typing a name).
 
-Miles (`mss32.dll`) and Bink (`binkw32.dll`) are translated; what they
-call underneath (`DSOUND`, `waveOut`) goes to SDL audio. Both need guest
-threads first: cooperative ones, switched where Windows blocks (owner's
-decision). The intro and campaign videos.
+Reached when: a free game and a campaign mission can be started, saved,
+loaded and finished without a stop.
 
-## 6. A whole game
+## 5. The compiler decision (TinyCC or not)
 
-Saving and loading, the campaigns, stability.
+Releases must not contain anything made from the game, so the player's
+machine has to translate and compile it, as ReSettlered II does with
+the recompiler and libtcc in its launcher. TinyCC compiles in seconds but
+does not optimise; Settlers IV draws everything with its own software
+renderer in translated code, at up to 1280x1024 and more.
 
-## 7. Patches and ports
+Before deciding: build `gen/` with TinyCC once and measure frame times
+on a busy map against the gcc build. Then choose between TinyCC (as in
+ReSettlered II), a real optimising compiler shipped with the launcher, or
+TinyCC with the hot paths replaced by native patches. This comes early
+because it decides what the runtime and the patches may use, and the
+longer it waits, the more there is to change.
 
-Switchable patches and mods on top of the original code (as in ReSettlered
-II), Linux and macOS builds and their packaging.
+## 6. Sound, music and video
+
+1. Cooperative guest threads (owner's decision): own CPU state and guest
+   stack per thread, switched where Windows would block or wait.
+2. DirectSound and `waveOut` on SDL audio, so Miles plays sound effects.
+3. Music: `mp3dec.asi` (48% covered) through Miles.
+4. Bink videos (`VideoEngine.dll`, `binkw32.dll`): logo, intro, campaign
+   videos.
+
+## 7. A whole game
+
+All campaigns and the mission CD and add-on content, long games without
+a stop, performance on a full map, the editor if the owner wants it.
+
+## 8. ReSettlered features
+
+Like ReSettlered II: a Patches page in the main menu where every patch is
+switched, and comfort patches on top of the original, each off-able:
+- camera scrolling as in ReSettlered II's camera patch (keyboard,
+  dragging the map instead of the original's push-from-the-centre);
+- modern resolutions and window modes;
+- more as the owner decides.
+
+## 9. Releases and ports
+
+The launcher (choose the game folder, translate and compile on the
+player's machine, start), Linux and macOS builds and their packaging,
+following ReSettlered II's `docs/launcher.md`.
+
+## 10. Hardware renderer (later, optional)
+
+The game's Direct3D 7 path (hardware landscape and objects, 4444
+textures, alpha blending) implemented natively, probably on SDL_GPU,
+switchable against the software path. Only after the game is complete
+in software.
+
+## 11. Multiplayer (later, optional)
+
+LAN games over the game's own Winsock code, if the owner wants them.
 
 ## Known gaps
 
@@ -80,6 +130,7 @@ II), Linux and macOS builds and their packaging.
   no device.
 - `mp3dec.asi` (the music decoder) is only 48% covered, so music will
   find missing code.
-- Direct3D 7 has a device but draws nothing; any drawing call stops.
+- Direct3D 7 has a device but draws nothing; any drawing call stops
+  (the software-rendering patch keeps the game off it).
 - The menu shows English labels although the game is told German; not
   understood yet (`docs/game-notes.md`, Open questions).

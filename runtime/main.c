@@ -62,6 +62,7 @@ static void usage(void)
             "  --screenshot F  write the last frame to F (BMP) at exit and on a stop\n"
             "  --exit-after MS leave after MS milliseconds (for tests)\n"
             "  --click MS:X,Y  left click at X,Y after MS milliseconds (for tests, repeatable)\n"
+            "  --type MS:TEXT  type TEXT after MS milliseconds, '|' is Enter (for tests, repeatable)\n"
             "  --set KEY=N     a runtime setting or patch switch, over settings.ini (repeatable)\n"
             "  -v              log every native call\n");
     exit(1);
@@ -88,6 +89,11 @@ int main(int argc, char **argv)
             if (sscanf(argv[++i], "%u:%d,%d", &ms, &x, &y) != 3)
                 usage();
             video_add_click(ms, x, y);
+        } else if (!strcmp(a, "--type") && i + 1 < argc) {
+            char *colon = strchr(argv[++i], ':');
+            if (!colon)
+                usage();
+            video_add_typing((unsigned)strtoul(argv[i], NULL, 10), colon + 1);
         } else if (!strcmp(a, "--set") && i + 1 < argc)
             settings_override(argv[++i]);
         else if (!strcmp(a, "--log") && i + 1 < argc)

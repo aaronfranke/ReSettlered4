@@ -406,6 +406,35 @@ made by `f_00455420` (this = 0x72c450, the settler pool): it fails with
 "No more settler allowed!" (0x62bc88) when its counter (word at
 0x72c468) reaches 0x7fff, and returns 0 then.
 
+#### Saving, loading, campaigns
+
+In a game the second icon at the top left of the side panel (22,60 at
+1280x1024) opens the file panel: a list of saves, a name field (about
+90,521) and the save button with a disk (40,573). A save is written to
+`Save\<name>.exe`, about 1.2 MB: the game's saves are executables. The
+writer logs one line per part ("SETTLERS", "GROUPS", "TRADERS", "LOGO",
+"FOG", ...) and "All done.". The first icon (22,22) opens the options
+(graphics, sound, game settings, messages).
+
+"Load Game" in the main menu sorts saves by kind (campaigns, free maps,
+LAN maps); a save lists with its date and local time, and loading it
+logs "Saved Game: Yes" and the starting tick.
+
+Campaigns: Single Player has the three peoples (Romans, Vikings,
+Mayans, three campaigns each, later ones locked) and the Dark Tribe (12
+missions); the main menu's "Add On" and "Mission CD" have campaigns of
+their own (Trojans, Romans, ...). Campaign maps are
+`Map\Campaign\<kind><n>.map` (`mcd2_roman%01i.map` and similar), the
+briefing music `Snd\Campaign\roman01.mp3` and similar.
+
+The game has an installation check: `CInstallationInfo` (vtable
+0x5dbca0, object at 0x7b89ec; method 3 at 0x4e1920 logs "Checking
+installation..." and "Installation check: %s!") runs the Lua script
+`Script\Internal\CheckInstallation.txt` with functions such as
+`LuaCheckFiles`, and compares a checksum of `Gfx\34.gil` with
+0x4dbfc203 (0x4e19c2). Where it is called from is not known yet; it did
+not run when starting campaign missions.
+
 #### Menu text
 
 `GuiEngine2` creates its fonts at start from a table of 19 entries of
@@ -528,6 +557,9 @@ the DirectDraw surface.
   actually use (DirectDraw 1, or `IDirectDraw7` through `QueryInterface`)?
 - Which `DSOUND` function is ordinal 2 for this import, and does Miles or
   `SoundEngine` call it?
+- The owner saw a message asking to reinstall the game when starting a
+  campaign, with an earlier build. Is it the installation check above,
+  and what triggers it?
 - The game logs "Handle internal error in InputProcessor" twice right
   after a map starts. The text (0x650db4) comes from `f_004aac60`, a
   virtual method's default that logs and returns false (not handled),

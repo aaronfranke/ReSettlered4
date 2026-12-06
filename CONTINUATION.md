@@ -298,7 +298,9 @@ innoextract (owner's wish). Since then the windows above the pages are
 the game's parchment scroll (pictures 214, 216, 215), the version line
 sits where the game writes its copyright, in its yellow, with system,
 architecture, revision and edition, and the comments of the launcher
-files are cut to the facts. Open, in the owner's order: a game language
+files are cut to the facts. Before the copy is known, the first start's
+window and all windows are a parchment scroll drawn in code in the
+game's shapes and sizes (runtime/drawn.c), on a calmer rock. Open, in the owner's order: a game language
 setting in the launcher (the owner's copy is German but the menus come up
 English; docs/game-notes.md, Language and Open questions; maybe also an
 in-game choice as a patch), the antislop-code pass over the older

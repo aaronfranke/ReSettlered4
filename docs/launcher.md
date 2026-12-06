@@ -91,8 +91,16 @@ Nothing derived from the game is distributed, as with the repository.
    plate, bronze buttons with a thin gold rim and white bold lettering
    (Liberation Sans Bold, as the game's Arial), the title "ReSettlered
    IV" in Cinzel's Roman capitals with the gold of the logo.
-   - First start: a framed window under the logo and title asks for the
-     game folder (the system's folder dialog). A folder without
+   - First start: a parchment scroll under the logo and title asks for
+     the game folder (the system's folder dialog). Before the copy is
+     known, the scroll and the wooden bars are drawn in code in the
+     shapes and sizes of the game's pictures (`runtime/drawn.c`: cream
+     paper with brown stains and torn, curled yellow edges, a rolled top
+     between dark knobs with silver domes, a dark rod with a bronze braid
+     and silver rings, brown planks with a light rim), on a calmer rock,
+     so the first start looks like the windows afterwards (owner,
+     2026-12-07). A window above the first start (languages, an error)
+     takes the place of its scroll. A folder without
      `Exe/S4_Main.exe` is refused with a message; otherwise the folder
      goes into `settings.ini` (`game_dir`) and the game is translated,
      with a bar while it runs. A copy the configs do not know fails in
@@ -143,7 +151,8 @@ Nothing derived from the game is distributed, as with the repository.
      page (translating, an error, the languages) are the game's
      parchment scroll: its roll, the sheet below its hanger and its rod,
      with dark ink text and wooden bars as buttons. When the pictures
-     cannot be read, the pages keep the drawn look described above.
+     cannot be read, the pages keep the drawn look described above and
+     the windows the drawn scroll.
 3. **Packages and CI**: Windows installer and zip first.
 5. **The optimising compiler in the background** (roadmap 5).
 6. **Updates** from the GitHub releases, as in ReSettlered II.

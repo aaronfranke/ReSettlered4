@@ -73,6 +73,12 @@ bool picture_load(int index, Picture *p);
 void picture_free(Picture *p);
 void picture_draw(Picture *p, const Picture *q, int x, int y);
 
+/* drawn.c: the scroll's roll, sheet and rod and a wooden bar, drawn */
+bool drawn_roll(Picture *p);
+bool drawn_sheet(Picture *p);
+bool drawn_rod(Picture *p);
+bool drawn_bar(Picture *p, bool pressed);
+
 /* The window: returns the program's exit code once the player quits. */
 int launcher_run(int argc, char **argv);
 

@@ -83,7 +83,8 @@ endif
 # module_static.c links gen/ in; module_tcc.c compiles it with TinyCC at
 # start (make tcc)
 # the launcher window belongs to the program for players only (make tcc)
-LAUNCHER_SRCS := runtime/launcher.c runtime/launcher_de.c runtime/launcher_en.c runtime/ui.c runtime/s4pics.c
+LAUNCHER_SRCS := runtime/launcher.c runtime/launcher_de.c runtime/launcher_en.c runtime/ui.c runtime/s4pics.c \
+	runtime/drawn.c
 RT_SRCS := $(filter-out runtime/module_tcc.c $(LAUNCHER_SRCS),$(RT_SRCS))
 
 # Patches on top of the game (switchable, runtime/patchlist.h), with the

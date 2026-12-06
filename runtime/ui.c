@@ -124,6 +124,11 @@ static float fbm(float x, float y, int seed)
     return v;
 }
 
+float ui_noise(float x, float y, int seed)
+{
+    return fbm(x, y, seed);
+}
+
 static int by_value(const void *a, const void *b)
 {
     float x = *(const float *)a, y = *(const float *)b;
@@ -183,9 +188,9 @@ static void make_textures(void)
 {
     /* the brown rock around the game's panels, kept dark so the panel stands out */
     static const Shade rock[] = {
-        {{0x1c, 0x14, 0x0e, 0xff}, 0.10f}, {{0x2e, 0x22, 0x18, 0xff}, 0.38f},
-        {{0x40, 0x31, 0x23, 0xff}, 0.70f}, {{0x55, 0x43, 0x31, 0xff}, 0.92f},
-        {{0x6c, 0x58, 0x43, 0xff}, 1.0f},
+        {{0x22, 0x19, 0x11, 0xff}, 0.12f}, {{0x2c, 0x21, 0x17, 0xff}, 0.42f},
+        {{0x36, 0x2a, 0x1e, 0xff}, 0.74f}, {{0x41, 0x33, 0x25, 0xff}, 0.93f},
+        {{0x4e, 0x3e, 0x2e, 0xff}, 1.0f},
     };
     /* the moss green stone of the panels, with its light patches */
     static const Shade moss[] = {

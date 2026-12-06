@@ -78,6 +78,9 @@ float ui_title_width(const char *s);
 float ui_paragraph(UiFont f, float x, float y, float w, UiColor c, const char *s);
 float ui_paragraph_height(UiFont f, float w, const char *s);
 
+/* fractal noise from about 0.1 to 0.9, around 0.48 */
+float ui_noise(float x, float y, int seed);
+
 /* A picture of the game (ARGB with alpha) as a texture, and drawing one */
 SDL_Texture *ui_texture(const uint32_t *argb, int w, int h);
 void ui_image(SDL_Texture *t, float x, float y, float w, float h);

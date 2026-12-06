@@ -337,7 +337,7 @@ the original function.
 
 | Patch | Key | Default | What |
 |---|---|---|---|
-| `render.c` | `software_render` | on | the graphics start sees LandscapeHardware and ObjectHardware as 0, so the game draws with its own software renderer; the settings file keeps its values |
+| `render.c` | `software_render` | on | GfxEngine is started (`InitEngine`, `RebuildRenderEnvironment`) with the LandscapeHardware and ObjectHardware flags cleared, so the game draws with its own software renderer; the settings stay untouched |
 
 ### Threads
 

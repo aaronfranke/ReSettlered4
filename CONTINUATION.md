@@ -247,6 +247,13 @@ ReSettlered II's), releases with a launcher, maybe multiplayer.
 
 ## Known gaps
 
+- Before `software_render` was rebuilt on `InitEngine` (after 806ceb0),
+  the patch let the game save `LandscapeHardware = 0` and
+  `ObjectHardware = 0` into the user folder's `Config/GameSettings.cfg`.
+  Players who ran those builds have 0 there; it matters once the
+  hardware renderer exists (set them back to 1 in the file or the
+  options).
+
 - Coverage below 90%: `MapAccess.dll` 51%, `SaveGameAccess.dll` 49%,
   `S4_BBGCClient.dll` 79%, `EconomyAI.dll` 84%
   (full table in `docs/coverage.md`).

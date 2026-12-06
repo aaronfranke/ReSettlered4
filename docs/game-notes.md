@@ -301,8 +301,14 @@ and objects, filtering, fullscreen, "GUI only mode: 1", 800x600), finds
 `GetProcAddress` for `DirectDrawCreateEx` (0x18c01082), called at
 0x18c010b7.
 
-`S4_Main` passes the render configuration to `InitEngine` (import at
-0x5c11d4, called at 0x4ec492) as flags in **0x7b939c**:
+`S4_Main` (`f_004ec270`) starts GfxEngine with
+`IGfxEngine::InitEngine` (export 0x18c05220, import at 0x5c11d4, called
+at 0x4ec492) or, when it runs again for a mode change,
+`IGfxEngine::RebuildRenderEnvironment` (export 0x18c05cd0, import at
+0x5c118c, called at 0x4ec44e). Both are stdcall members and take the
+render configuration `SGfxRenderConfiguration` by value: S4_Main copies
+the 40 bytes at 0x7b9398 onto the stack right after `this`, so the flags
+dword **0x7b939c** is the second stack argument:
 
 | Bit | Setting | Config object, value |
 |---|---|---|
@@ -313,7 +319,7 @@ and objects, filtering, fullscreen, "GUI only mode: 1", 800x600), finds
 | 4 | `PureSoftwareMode` | 0x7b8e00, 0x7b8e08 |
 | 5 | `ForceBlit` | 0x7b8d60, 0x7b8d68 |
 
-`InitEngine` (0x18c07851) always runs the hardware check `f_18c01000`,
+`InitEngine` always runs the hardware check `f_18c01000`,
 also in software mode, and fails as a whole if it fails; there is no
 fallback. When `InitEngine` reports error 0x1b the game sets 0x7b8e70
 ("HARDWARE OBJECTS IS DISABLED!"); another error sets 0x7b8e6c and
@@ -424,6 +430,10 @@ each map's header and returns names as BSTRs (`SysAllocString`). The
 right gem (700,548) goes on to "Game Settings" (players and peoples;
 the game copies the map with `CopyFileA` at 0x4d0acf), then to the
 briefing, then the map loads. The bottom left gem goes back.
+
+The game saves `Config/GameSettings.cfg` whenever a setting changes,
+several times during the graphics start too, so a setting changed only
+for a moment ends up in the file.
 
 `f_004ec270` builds the render flags and starts GfxEngine again for the
 game, at `gfxwidth` x `gfxheight` (1280x1024 here). With software

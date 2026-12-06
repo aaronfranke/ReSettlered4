@@ -4,12 +4,16 @@
  * SDL is called from the thread that runs guest code, inside the native
  * functions that present (Flip, Blt to the primary surface) and read the
  * message queue. Without --headless the window opens with the game's
- * first display mode. */
+ * first display mode. The renderer runs on the SDL_GPU device that the
+ * Direct3D path draws with (gpu.c), when there is one, so a frame the
+ * card drew is shown without leaving it. */
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "mod.h"
+#include "patchlist.h"
 #include "rt.h"
 
 static SDL_Window *window;
@@ -20,8 +24,13 @@ static int mode_w, mode_h, tex_w, tex_h;
 /* the last frame, for the screenshot */
 static uint16_t *last_frame;
 static int last_w, last_h;
+static int frame_w, frame_h;    /* last_frame's own size; a GPU frame changes last_w, last_h only */
 static bool last_saved;
 static bool cursor_shown = true;  /* applied when the window opens */
+/* the last frame when the card drew it, read back only for a screenshot */
+static GpuTex *last_gpu;
+static SDL_Texture *gpu_view;           /* last_gpu wrapped for the renderer */
+static GpuTex *gpu_view_of;
 
 /* The largest whole multiple of the mode that fits 80% of the desktop:
  * an 800x600 menu would be tiny on a modern screen at 1:1. */
@@ -44,8 +53,20 @@ void video_set_mode(int w, int h)
         if (!SDL_Init(SDL_INIT_VIDEO))
             fatal("SDL_Init: %s", SDL_GetError());
         int s = window_scale(w, h);
-        if (!SDL_CreateWindowAndRenderer("The Settlers IV", w * s, h * s, SDL_WINDOW_RESIZABLE, &window, &renderer))
+        window = SDL_CreateWindow("The Settlers IV", w * s, h * s, SDL_WINDOW_RESIZABLE);
+        if (!window)
             fatal("SDL window: %s", SDL_GetError());
+        /* the GPU device only for the Direct3D path, so the software
+         * path keeps the renderer it was tested with */
+        struct SDL_GPUDevice *dev = patch_on(P_SOFTWARE_RENDER) ? NULL : gpu_device();
+        renderer = dev ? SDL_CreateGPURenderer(dev, window) : NULL;
+        if (!renderer) {
+            if (dev)
+                rt_log("no renderer on the GPU device: %s", SDL_GetError());
+            renderer = SDL_CreateRenderer(window, NULL);
+        }
+        if (!renderer)
+            fatal("SDL renderer: %s", SDL_GetError());
         video_show_cursor(cursor_shown);
         /* WM_CHAR for typed text (player names, chat) */
         SDL_StartTextInput(window);
@@ -55,30 +76,92 @@ void video_set_mode(int w, int h)
     rt_log("display mode %dx%d", w, h);
 }
 
+/* --fps: frames shown per five seconds, for comparing builds */
+static void count_frame(int w, int h)
+{
+    if (!opt.fps)
+        return;
+    static uint64_t since;
+    static int frames;
+    uint64_t now = SDL_GetTicks();
+    if (!since)
+        since = now;
+    if (++frames, now - since >= 5000) {
+        rt_log("fps %.1f (%dx%d)", frames * 1000.0 / (double)(now - since), w, h);
+        since = now;
+        frames = 0;
+    }
+}
+
+void video_present_gpu(GpuTex *t, int w, int h)
+{
+    last_gpu = t;
+    last_w = w;
+    last_h = h;
+    last_saved = false;
+    count_frame(w, h);
+    gpu_flush();
+    if (renderer) {
+        if (gpu_view_of != t) {
+            if (gpu_view)
+                SDL_DestroyTexture(gpu_view);
+            SDL_PropertiesID props = SDL_CreateProperties();
+            SDL_SetPointerProperty(props, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, gpu_tex_handle(t));
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_ABGR8888);
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, w);
+            SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, h);
+            gpu_view = SDL_CreateTextureWithProperties(renderer, props);
+            SDL_DestroyProperties(props);
+            if (!gpu_view)
+                fatal("showing a GPU frame: %s", SDL_GetError());
+            SDL_SetTextureScaleMode(gpu_view, SDL_SCALEMODE_NEAREST);
+            gpu_view_of = t;
+        }
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        SDL_RenderClear(renderer);
+        SDL_RenderTexture(renderer, gpu_view, NULL, NULL);
+        SDL_RenderPresent(renderer);
+    }
+    video_pump();
+}
+
+/* gpu.c: a texture goes away; forget it if it was the frame shown */
+void video_gpu_freed(GpuTex *t)
+{
+    if (gpu_view_of == t) {
+        SDL_DestroyTexture(gpu_view);
+        gpu_view = NULL;
+        gpu_view_of = NULL;
+    }
+    if (last_gpu == t && !last_saved && opt.screenshot) {
+        /* keep the picture for a screenshot at exit */
+        uint16_t *f = realloc(last_frame, (size_t)last_w * last_h * 2);
+        if (f) {
+            last_frame = f;
+            frame_w = last_w;
+            frame_h = last_h;
+            gpu_download_rgb565(t, last_frame);
+        }
+    }
+    if (last_gpu == t)
+        last_gpu = NULL;
+}
+
 void video_present_rgb565(uint32_t pixels, int pitch, int w, int h)
 {
-    if (!last_frame || last_w != w || last_h != h) {
+    last_gpu = NULL;
+    if (!last_frame || frame_w != w || frame_h != h) {
         free(last_frame);
         last_frame = malloc((size_t)w * h * 2);
         if (!last_frame)
             fatal("out of memory for a %dx%d frame", w, h);
-        last_w = w;
-        last_h = h;
+        frame_w = w;
+        frame_h = h;
     }
+    last_w = w;
+    last_h = h;
     last_saved = false;
-    if (opt.fps) {
-        /* frames shown per five seconds, for comparing builds */
-        static uint64_t since;
-        static int frames;
-        uint64_t now = SDL_GetTicks();
-        if (!since)
-            since = now;
-        if (++frames, now - since >= 5000) {
-            rt_log("fps %.1f (%dx%d)", frames * 1000.0 / (double)(now - since), w, h);
-            since = now;
-            frames = 0;
-        }
-    }
+    count_frame(w, h);
     for (int y = 0; y < h; y++)
         memcpy(last_frame + (size_t)y * w, MEM + pixels + (uint32_t)(y * pitch), (size_t)w * 2);
     if (!renderer)
@@ -368,8 +451,17 @@ char *video_pref_path(void)
 void video_save_screenshot(void)
 {
     /* a stop calls this, and exit() then again */
-    if (!opt.screenshot || !last_frame || last_saved)
+    if (!opt.screenshot || last_saved || (!last_frame && !last_gpu))
         return;
+    if (last_gpu) {
+        uint16_t *f = realloc(last_frame, (size_t)last_w * last_h * 2);
+        if (!f)
+            return;
+        last_frame = f;
+        frame_w = last_w;
+        frame_h = last_h;
+        gpu_download_rgb565(last_gpu, last_frame);
+    }
     last_saved = true;
     FILE *f = fopen(opt.screenshot, "wb");
     if (!f) {

@@ -242,19 +242,17 @@ for the compiler decision, then threads and sound.
 
 Now: the hardware renderer (roadmap 7, the game's Direct3D 7 path on the
 graphics card, for 120 to 144 Hz), with SDL_GPU (owner's decision,
-2026-12-06). Done: texture surfaces, device state, `Load`, the inventory
-of what GfxEngine draws (game-notes, The hardware path in use), the
-shaders (`runtime/shaders/tl.vert`, `tl.frag`, built by `make shaders`
-into `runtime/gpu_shaders.h`; MSL entry point is `main0`). Plan for the
-backend: `video.c` makes its renderer with `SDL_CreateGPURenderer` on an
-SDL_GPU device, so the software path keeps working unchanged; the 3D
-back buffer becomes a GPU texture (wrapped as an `SDL_Texture` with
-`SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER` for presenting); textures
-are uploaded as RGBA8 when their surface changed (Unlock, ReleaseDC,
-`Load`, blits into them); blits onto the GPU back buffer become quads
-(colour key as alpha 0, nearest filtering), colour fills become clears;
-a `Lock` of a GPU back buffer stops for now (never seen). Headless:
-download the GPU frame only for `--screenshot`. Then, by the owner's
+2026-12-06). Working headless: with `--set software_render=0` the free
+game is drawn by the card (Direct3D 12 on this machine) at about 120 fps
+at 1280x1024, screenshots look right (`docs/architecture.md`, the
+DirectDraw and Direct3D paragraphs; `runtime/gpu.c`). The default is
+still the software path, and its renderer is the plain SDL one again
+(the GPU renderer only with `software_render` off). Not tested: a
+window on the GPU path, Vulkan and Metal, campaign maps, scrolling and
+zooming there. The owner reported (2026-12-06) that the map no longer
+scrolls in their build; their build was the working tree with the GPU
+renderer always on, now limited to the Direct3D path. Ask whether it
+scrolls again; if not, find since which commit. Then, by the owner's
 order: a whole game,
 a whole game, ReSettlered features (Patches page, camera patch like
 ReSettlered II's), releases with a launcher, maybe multiplayer.

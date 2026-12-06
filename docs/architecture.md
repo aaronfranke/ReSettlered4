@@ -221,7 +221,23 @@ whatever reaches the primary surface. Direct3D 7 (`d3d.c`) has a HAL
 device with the caps and texture formats GfxEngine's capability check
 asks for (`game-notes.md`, Graphics start). It keeps the device state
 and copies textures (`Load`); textures are DirectDraw surfaces with
-their own 16-bit format. Drawing stops with the method's name.
+their own 16-bit format. `DrawPrimitive` draws on the graphics card
+(`gpu.c`, SDL_GPU) and stops on any state the shaders do not do.
+
+A surface Direct3D draws into becomes owned by the card: its pixels are
+uploaded once and from then on live there, and blits into it (the
+panels, colour fills, GfxEngine's copy of its scene surface to the back
+buffer, which takes the back buffer to the card too) are drawn as quads.
+`Flip` moves the card's textures along the chain like the pixels, and a
+primary on the card is presented by `video.c` through its renderer,
+which then runs on the same SDL_GPU device (`SDL_CreateGPURenderer`, only
+with `software_render` off). Textures are uploaded as RGBA8 through a
+table per format and colour key, and only the part changed since the
+last upload (locks, blits and `Load` mark it). `gpu.c` collects a frame's
+draws and records them into one command buffer, a copy pass and render
+passes each time a texture still in use must change, and submits at the
+present. The shaders (`runtime/shaders/`) are compiled ahead of time for
+Vulkan, Direct3D 12 and Metal (`make shaders`).
 DirectSound (`dsound.c`) is a software device: buffers live in guest
 memory, so `Lock` returns pointers into them, and it reports no hardware
 buffers and no 3D, so Miles mixes in software into one streaming

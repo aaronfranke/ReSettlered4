@@ -576,6 +576,9 @@ off, by logging every Direct3D call while drawing nothing (2026-12-06):
   of about 14 (minimap), eight `Blt`s of the panel surfaces to the back
   buffer, `Flip` (0x18c045fd). The back buffer is never locked, so it can
   live on the graphics card.
+- The device does not draw into the back buffer itself: GfxEngine
+  renders into a 3D surface of its own and copies that to the back
+  buffer with the `Blt` at 0x18c04632.
 
 `GuiEngine2.dll` draws text with GDI (`CreateFontA`, `DrawTextA`,
 `GetTextExtentPoint32A`) into GDI DCs taken from DirectDraw surfaces

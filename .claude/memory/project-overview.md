@@ -13,6 +13,7 @@ Standing decisions by the owner:
 - MSVCRT, MSVCP60 and MSVCIRT are translated too; only the OS DLLs (KERNEL32, USER32, GDI32, DDRAW, DSOUND, WINMM, ...) are native.
 - Runs on Windows, Linux and macOS (Windows and Linux first); Android only when the owner asks. Patches and mods must be possible, as in ReSettlered II.
 - Software renderer first: a switchable patch turns LandscapeHardware/ObjectHardware off so the game's own software path draws. Then, right after sound, the game's Direct3D 7 path on the graphics card (SDL_GPU, confirmed by the owner 2026-12-06; shaders precompiled for Vulkan, D3D12 and Metal and committed): the target is 120 to 144 fps at modern resolutions, which the per-pixel software renderer cannot reach. Editor and multiplayer later.
+- Android much later, like ReSettlered II (`../ReSettlered/android`); keep the code from closing that door (owner, 2026-12-06).
 - Text: GDI fonts are rendered from a bundled Liberation Sans (metric-compatible with Arial, SIL OFL) with stb_truetype, the same on every OS.
 - Sound comes through cooperative guest threads (coroutines switched at Sleep, waits, the message queue, timers), so Miles stays recompiled; DirectSound is a software device mixed on SDL audio (works since 2026-12-06: effects, music, Bink videos; the owner heard it on a real device).
 - Language: from the host locale, overridable on the command line, English as fallback.

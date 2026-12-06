@@ -65,8 +65,8 @@ other function or COM method stops with its name.
 | `WINMM` | `runtime/win32/winmm.c` | timer; no mixer, no microphone |
 | `OLEAUT32`, `VERSION`, `DBGHELP` | `oleaut32.c`, `version.c`, `dbghelp.c` | the few functions called |
 | DirectDraw 7 | `runtime/win32/ddraw.c` | surfaces in software (RGB565), flips, blits, color keys, clipper |
-| Direct3D 7 | `runtime/win32/d3d.c` | a device for GfxEngine's capability check; draws nothing yet |
+| Direct3D 7 | `runtime/win32/d3d.c`, `runtime/gpu.c` | the device GfxEngine's hardware path uses, drawing on the graphics card with SDL_GPU |
 | DirectSound | `runtime/win32/dsound.c` | buffers mixed in software on SDL audio |
 
-The host side (window, picture, input, sound output) is SDL3:
-`runtime/video.c` and `runtime/audio.c`.
+The host side (window, picture, input, sound output, graphics card) is
+SDL3: `runtime/video.c`, `runtime/audio.c` and `runtime/gpu.c`.

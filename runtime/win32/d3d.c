@@ -10,8 +10,11 @@
  *
  * The device keeps the state Direct3D 7 keeps (viewport, render states,
  * texture stage states, textures, the scene brackets) as the game sets
- * it; drawing is not implemented yet, so every drawing method still stops
- * with its name (com.c). */
+ * it. DrawPrimitive draws on the graphics card (gpu.c) what GfxEngine
+ * draws (docs/game-notes.md, The hardware path in use): transformed
+ * triangle lists, one texture with the default stage setup, alpha
+ * blending, no z-buffer. Any other state stops with what it is, and the
+ * methods nobody implemented stop with their name (com.c). */
 #include <string.h>
 
 #include "rt.h"
@@ -304,7 +307,78 @@ static void dev_Load(void)
     RET_STD(6, D3D_OK);
 }
 
+/* render states (D3DRENDERSTATETYPE) and stage states the draws look at */
+enum {
+    RS_ZENABLE = 7, RS_SHADEMODE = 9, RS_ALPHATESTENABLE = 15, RS_SRCBLEND = 19, RS_DESTBLEND = 20,
+    RS_ALPHABLENDENABLE = 27, RS_FOGENABLE = 28, RS_SPECULARENABLE = 29,
+};
+enum {
+    TSS_COLOROP = 1, TSS_COLORARG1 = 2, TSS_COLORARG2 = 3, TSS_ALPHAOP = 4, TSS_ALPHAARG1 = 5,
+    TSS_ADDRESS = 12, TSS_ADDRESSU = 13, TSS_ADDRESSV = 14, TSS_MAGFILTER = 16,
+};
+#define D3DPT_TRIANGLELIST 4
+#define FVF_TLVERTEX 0x1c4u     /* XYZRHW | DIFFUSE | SPECULAR | TEX1 */
+
+/* a state the game set to something the shader does not do; 0 means the
+ * game never set it, so Direct3D's default applies */
+static void need(bool ok, const char *what, uint32_t value)
+{
+    if (!ok)
+        fatal("Direct3D draw with %s = %u, which the GPU path does not do yet, called from 0x%08x", what, value,
+              RD(ESP));
+}
+
+/* DrawPrimitive(type, fvf, vertices, count, flags) */
+static void dev_DrawPrimitive(void)
+{
+    Device *d = device_of(ARG(0), "IDirect3DDevice7::DrawPrimitive");
+    uint32_t type = ARG(1), fvf = ARG(2), verts = ARG(3), n = ARG(4);
+    need(type == D3DPT_TRIANGLELIST, "primitive type", type);
+    need(fvf == FVF_TLVERTEX, "vertex format", fvf);
+    if (!gpu_device())
+        fatal("the Direct3D path needs a graphics card SDL_GPU can use; turn software_render on");
+    const uint32_t *rs = d->rs, *t0 = d->tss[0];
+    need(!rs[RS_ZENABLE], "ZENABLE", rs[RS_ZENABLE]);
+    need(!rs[RS_ALPHATESTENABLE], "ALPHATESTENABLE", rs[RS_ALPHATESTENABLE]);
+    need(!rs[RS_FOGENABLE], "FOGENABLE", rs[RS_FOGENABLE]);
+    if (rs[RS_ALPHABLENDENABLE]) {
+        need(rs[RS_SRCBLEND] == 5, "SRCBLEND", rs[RS_SRCBLEND]);      /* SRCALPHA */
+        need(rs[RS_DESTBLEND] == 6, "DESTBLEND", rs[RS_DESTBLEND]);   /* INVSRCALPHA */
+    }
+    /* stage 0 at its defaults (texture times diffuse, texture alpha),
+     * stage 1 off */
+    need(!t0[TSS_COLOROP] || t0[TSS_COLOROP] == 4, "COLOROP", t0[TSS_COLOROP]);
+    need(!t0[TSS_COLORARG1] || t0[TSS_COLORARG1] == 2, "COLORARG1", t0[TSS_COLORARG1]);
+    need(!t0[TSS_COLORARG2], "COLORARG2", t0[TSS_COLORARG2]);
+    need(!t0[TSS_ALPHAOP] || t0[TSS_ALPHAOP] == 2, "ALPHAOP", t0[TSS_ALPHAOP]);
+    need(!t0[TSS_ALPHAARG1] || t0[TSS_ALPHAARG1] == 2, "ALPHAARG1", t0[TSS_ALPHAARG1]);
+    need(d->tss[1][TSS_COLOROP] <= 1, "stage 1 COLOROP", d->tss[1][TSS_COLOROP]);
+    need(t0[TSS_ADDRESSU] == t0[TSS_ADDRESSV], "ADDRESSU unlike ADDRESSV", t0[TSS_ADDRESSU]);
+    uint32_t addr = t0[TSS_ADDRESS] ? t0[TSS_ADDRESS] : t0[TSS_ADDRESSU];
+    need(addr <= 1 || addr == 3, "ADDRESS", addr);      /* WRAP or CLAMP */
+    GpuState st = {
+        .blend = rs[RS_ALPHABLENDENABLE] != 0,
+        .linear = t0[TSS_MAGFILTER] == 2,
+        .wrap = addr != 3,
+        .flat = rs[RS_SHADEMODE] == 1,
+        .specular = rs[RS_SPECULARENABLE] != 0,
+    };
+    GpuTex *target = ddraw_gpu_target(d->target);
+    if (d->viewport[2] && d->viewport[3]) {
+        st.scissor[0] = (int)d->viewport[0];
+        st.scissor[1] = (int)d->viewport[1];
+        st.scissor[2] = (int)d->viewport[2];
+        st.scissor[3] = (int)d->viewport[3];
+    } else {
+        st.scissor[2] = st.scissor[3] = 1 << 16;
+    }
+    GpuTex *tex = d->texture[0] ? ddraw_gpu_texture(d->texture[0]) : NULL;
+    gpu_draw_tl(target, tex, MEM + verts, n, &st);
+    RET_STD(6, D3D_OK);
+}
+
 const NativeExport d3d_exports[] = {
+    {"ddraw", "IDirect3DDevice7::DrawPrimitive", dev_DrawPrimitive},
     {"ddraw", "IDirect3DDevice7::Load", dev_Load},
     {"ddraw", "IDirect3DDevice7::SetViewport", dev_SetViewport},
     {"ddraw", "IDirect3DDevice7::GetViewport", dev_GetViewport},

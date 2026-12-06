@@ -147,8 +147,16 @@ and `Load`; with `software_render` off, GfxEngine finishes its hardware
 init and reaches its first `DrawPrimitive`. What it uses then is short
 (`docs/game-notes.md`, The hardware path in use): textured, transformed
 triangle lists, alpha blending, no z-buffer, and plain blits of the
-panels onto a back buffer it never locks. Next: the backend that draws
-them on the graphics card.
+panels onto a back buffer it never locks.
+
+Done too: the backend (`runtime/gpu.c`, SDL_GPU). With `--set
+software_render=0` a free game on "Aeneas" is drawn by the graphics card
+(Direct3D 12 here), looks right in screenshots, and runs at about 120
+frames per second at 1280x1024 headless (the software path: about 70).
+Not tested yet: a window (only headless runs so far), Vulkan and Metal,
+the campaign and other maps, scrolling and zooming on this path. Next:
+those tests, then the owner decides when `software_render` goes off by
+default.
 
 ## 8. A whole game
 
@@ -161,7 +169,11 @@ Like ReSettlered II: a Patches page in the main menu where every patch is
 switched, and comfort patches on top of the original, each off-able:
 - camera scrolling as in ReSettlered II's camera patch (keyboard,
   dragging the map instead of the original's push-from-the-centre);
-- modern resolutions and window modes;
+- modern resolutions and window modes: the game offers only its five
+  16-bit modes up to 1280x1024 (GfxEngine's mode callback at 0x18c100a0
+  looks for exactly these), so 1920x1080 and more need a patch to the
+  mode lists; with the graphics card drawing, a larger picture costs
+  little;
 - more as the owner decides.
 
 ## 10. Releases and ports
@@ -171,6 +183,9 @@ player's machine, start), Linux and macOS builds and their packaging,
 following ReSettlered II's `docs/launcher.md`. Compiling as decided in
 milestone 5 (and confirmed after milestone 7): TinyCC for the first start, a bundled optimising compiler
 in the background, its result cached per game version.
+
+Much later: Android, as ReSettlered II does it (`../ReSettlered`,
+`android/`, `docs/android.md`: libtcc on arm64, `fpreg` as `double`).
 
 ## 11. Multiplayer (later, optional)
 

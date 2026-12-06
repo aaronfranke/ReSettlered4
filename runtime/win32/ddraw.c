@@ -76,6 +76,20 @@ typedef struct {
     /* its DDPIXELFORMAT as created: RGB565 unless the game asked for
      * another 16-bit format (textures with alpha, z-buffers) */
     uint8_t pf[32];
+    /* On the graphics card (gpu.c). A texture is uploaded again when its
+     * pixels changed (version) or a blit wants it with another colour
+     * key. A surface Direct3D draws into is owned by the card: from then
+     * on its pixels live only there, and blits into it are drawn there. */
+    GpuTex *gpu;
+    bool gpu_owned;
+    uint32_t version, gpu_version;
+    bool gpu_keyed;
+    uint16_t gpu_key;
+    /* what changed since the last upload, and what the open locks may
+     * change: x0, y0, x1, y1, empty when x0 >= x1. GfxEngine loads single
+     * sprites into big cache pages; uploading only the changed part keeps
+     * that from sending whole pages every frame. */
+    int dirty[4], locked[4];
 } Surface;
 
 #define MAX_SURFACES 256
@@ -158,10 +172,135 @@ static uint32_t new_surface(int w, int h, uint32_t caps)
 
 static void free_surface(Surface *s)
 {
+    gpu_tex_free(s->gpu);
     heap_free(process_heap(), s->pixels);
     com_free(s->obj);
     s->used = false;
 }
+
+static uint32_t RD32(const uint8_t *p)
+{
+    uint32_t v;
+    memcpy(&v, p, 4);
+    return v;
+}
+
+/* a channel of a 16-bit pixel scaled to 8 bits; 255 without a mask */
+static uint32_t channel(uint16_t px, uint32_t mask)
+{
+    if (!mask)
+        return 255;
+    int shift = 0, bits = 0;
+    while (!(mask >> shift & 1))
+        shift++;
+    while (mask >> (shift + bits) & 1)
+        bits++;
+    uint32_t v = (px & mask) >> shift, max = (1u << bits) - 1;
+    return (v * 255 + max / 2) / max;
+}
+
+/* 16-bit pixels to RGBA8 through a table per format and colour key: the
+ * texture cache converts many pixels a frame */
+typedef struct {
+    uint32_t masks[4];
+    bool keyed;
+    uint16_t key;
+    uint32_t *rgba;
+} Lut;
+
+static const uint32_t *lut(const Surface *s, bool keyed, uint16_t key)
+{
+    static Lut luts[8];
+    static int next;
+    uint32_t m[4] = {RD32(s->pf + 16), RD32(s->pf + 20), RD32(s->pf + 24),
+                     (RD32(s->pf + 4) & 0x1) ? RD32(s->pf + 28) : 0};   /* alpha only with DDPF_ALPHAPIXELS */
+    for (int i = 0; i < 8; i++)
+        if (luts[i].rgba && !memcmp(luts[i].masks, m, sizeof m) && luts[i].keyed == keyed &&
+            (!keyed || luts[i].key == key))
+            return luts[i].rgba;
+    Lut *l = &luts[next];
+    next = (next + 1) % 8;
+    if (!l->rgba && !(l->rgba = malloc(65536 * 4)))
+        fatal("out of memory for a pixel table");
+    memcpy(l->masks, m, sizeof m);
+    l->keyed = keyed;
+    l->key = key;
+    for (uint32_t px = 0; px < 65536; px++) {
+        uint32_t a = keyed && px == key ? 0 : channel((uint16_t)px, m[3]);
+        l->rgba[px] = channel((uint16_t)px, m[0]) | channel((uint16_t)px, m[1]) << 8 |
+                      channel((uint16_t)px, m[2]) << 16 | a << 24;
+    }
+    return l->rgba;
+}
+
+static void grow_rect(int r[4], int x0, int y0, int x1, int y1, int w, int h)
+{
+    x0 = x0 < 0 ? 0 : x0, y0 = y0 < 0 ? 0 : y0, x1 = x1 > w ? w : x1, y1 = y1 > h ? h : y1;
+    if (x0 >= x1 || y0 >= y1)
+        return;
+    if (r[0] >= r[2]) {
+        r[0] = x0, r[1] = y0, r[2] = x1, r[3] = y1;
+        return;
+    }
+    r[0] = x0 < r[0] ? x0 : r[0], r[1] = y0 < r[1] ? y0 : r[1];
+    r[2] = x1 > r[2] ? x1 : r[2], r[3] = y1 > r[3] ? y1 : r[3];
+}
+
+/* the surface's pixels as RGBA8 into its texture on the card: all of
+ * them for a new texture or another colour key, else the changed part */
+static void upload(Surface *s, bool keyed, uint16_t key)
+{
+    bool full = !s->gpu || s->gpu_keyed != keyed || (keyed && s->gpu_key != key);
+    if (!s->gpu)
+        s->gpu = gpu_tex_new(s->w, s->h);
+    int x0 = 0, y0 = 0, x1 = s->w, y1 = s->h;
+    if (!full) {
+        if (s->dirty[0] >= s->dirty[2]) {
+            s->gpu_version = s->version;
+            return;
+        }
+        x0 = s->dirty[0], y0 = s->dirty[1], x1 = s->dirty[2], y1 = s->dirty[3];
+    }
+    const uint32_t *table = lut(s, keyed, key);
+    int w = x1 - x0, h = y1 - y0;
+    uint32_t *rgba = malloc((size_t)w * h * 4);
+    if (!rgba)
+        fatal("out of memory for a texture upload");
+    for (int y = 0; y < h; y++) {
+        const uint16_t *row = (const uint16_t *)(MEM + s->pixels + (uint32_t)(y0 + y) * s->pitch) + x0;
+        uint32_t *out = rgba + (size_t)y * w;
+        for (int x = 0; x < w; x++)
+            out[x] = table[row[x]];
+    }
+    gpu_tex_upload(s->gpu, rgba, x0, y0, w, h);
+    free(rgba);
+    s->gpu_version = s->version;
+    s->gpu_keyed = keyed;
+    s->gpu_key = key;
+    s->dirty[0] = s->dirty[2] = 0;
+}
+
+/* the surface as a texture on the card, current, keyed as asked */
+static GpuTex *gpu_source(Surface *s, bool keyed, uint16_t key)
+{
+    if (s->gpu_owned)
+        fatal("a surface on the graphics card used as a blit source (not seen in the game yet), called from "
+              "0x%08x",
+              RD(ESP));
+    if (!s->gpu || s->gpu_version != s->version || s->gpu_keyed != keyed || (keyed && s->gpu_key != key))
+        upload(s, keyed, key);
+    return s->gpu;
+}
+
+/* the CPU changed part of the surface */
+static void touch_rect(Surface *s, int x0, int y0, int x1, int y1)
+{
+    s->version++;
+    grow_rect(s->dirty, x0, y0, x1, y1, s->w, s->h);
+}
+
+static void touch(Surface *s) { touch_rect(s, 0, 0, s->w, s->h); }
+static void own_on_gpu(Surface *s);
 
 static Surface *primary(void)
 {
@@ -174,15 +313,10 @@ static Surface *primary(void)
 static void present(void)
 {
     Surface *p = primary();
-    if (p)
+    if (p && p->gpu_owned)
+        video_present_gpu(p->gpu, p->w, p->h);
+    else if (p)
         video_present_rgb565(p->pixels, (int)p->pitch, p->w, p->h);
-}
-
-static uint32_t RD32(const uint8_t *p)
-{
-    uint32_t v;
-    memcpy(&v, p, 4);
-    return v;
 }
 
 static void put_pixel_format(const Surface *s, uint32_t pf)
@@ -598,12 +732,17 @@ static bool get_rect(const Surface *s, uint32_t r, int *x0, int *y0, int *x1, in
 static void surf_Lock(void)
 {
     Surface *s = surface_of(ARG(0), "IDirectDrawSurface7::Lock");
+    if (s->gpu_owned)
+        fatal("IDirectDrawSurface7::Lock of a surface on the graphics card (not seen in the game yet), called "
+              "from 0x%08x",
+              RD(ESP));
     int x0, y0, x1, y1;
     if (!get_rect(s, ARG(1), &x0, &y0, &x1, &y1)) {
         RET_STD(5, DDERR_INVALIDRECT);
         return;
     }
     s->locks++;
+    grow_rect(s->locked, x0, y0, x1, y1, s->w, s->h);
     describe(s, ARG(2), s->pixels + (uint32_t)y0 * s->pitch + 2 * (uint32_t)x0);
     RET_STD(5, DD_OK);
 }
@@ -616,6 +755,10 @@ static void surf_Unlock(void)
         return;
     }
     s->locks--;
+    if (s->locked[0] < s->locked[2])
+        touch_rect(s, s->locked[0], s->locked[1], s->locked[2], s->locked[3]);
+    if (!s->locks)
+        s->locked[0] = s->locked[2] = 0;
     if (s->caps & DDSCAPS_PRIMARYSURFACE)
         present();
     RET_STD(2, DD_OK);
@@ -630,6 +773,10 @@ static void surf_GetDC(void)
     rgb565_format(rgb565);
     if (memcmp(s->pf + 4, rgb565 + 4, 28))
         fatal("IDirectDrawSurface7::GetDC on a surface that is not RGB565, called from 0x%08x", RD(ESP));
+    if (s->gpu_owned)
+        fatal("IDirectDrawSurface7::GetDC of a surface on the graphics card (not seen in the game yet), called "
+              "from 0x%08x",
+              RD(ESP));
     s->locks++;
     WD(ARG(1), gdi_surface_dc(s->pixels, s->pitch, s->w, s->h));
     RET_STD(2, DD_OK);
@@ -642,6 +789,7 @@ static void surf_ReleaseDC(void)
         fatal("IDirectDrawSurface7::ReleaseDC of 0x%08x, not a DC of this surface, called from 0x%08x", ARG(1),
               RD(ESP));
     s->locks--;
+    touch(s);
     if (s->caps & DDSCAPS_PRIMARYSURFACE)
         present();
     RET_STD(2, DD_OK);
@@ -700,6 +848,22 @@ static void blit(Surface *d, int dx0, int dy0, int dx1, int dy1, const Surface *
               "0x%08x",
               RD32(s->pf + 16), RD32(s->pf + 20), RD32(s->pf + 24), RD32(s->pf + 28), RD32(d->pf + 16),
               RD32(d->pf + 20), RD32(d->pf + 24), RD32(d->pf + 28), RD(ESP));
+    if (s->gpu_owned) {
+        /* GfxEngine draws its scene into a surface of its own and blits
+         * that to the back buffer: the back buffer follows it onto the
+         * card, and the copy stays there */
+        if (d == s || keyed)
+            fatal("a %s blit from a surface on the graphics card (not seen in the game yet), called from 0x%08x",
+                  d == s ? "self" : "colour keyed", RD(ESP));
+        own_on_gpu(d);
+        gpu_blit(d->gpu, dx0, dy0, dx1, dy1, s->gpu, sx0, sy0, sx1, sy1, false);
+        return;
+    }
+    if (d->gpu_owned) {
+        gpu_blit(d->gpu, dx0, dy0, dx1, dy1, gpu_source((Surface *)s, keyed, key), sx0, sy0, sx1, sy1, keyed);
+        return;
+    }
+    touch_rect(d, dx0, dy0, dx1, dy1);
     bool overlap = d == s;
     uint16_t *tmp = NULL;
     if (overlap) {
@@ -743,9 +907,16 @@ static void surf_Blt(void)
         uint16_t c = (uint16_t)RD(fx + 80);
         int x0 = dx0 < 0 ? 0 : dx0, y0 = dy0 < 0 ? 0 : dy0;
         int x1 = dx1 > d->w ? d->w : dx1, y1 = dy1 > d->h ? d->h : dy1;
-        for (int y = y0; y < y1; y++)
-            for (int x = x0; x < x1; x++)
-                *pix(d, x, y) = c;
+        if (d->gpu_owned) {
+            uint32_t r = channel(c, RD32(d->pf + 16)), g = channel(c, RD32(d->pf + 20)),
+                     b = channel(c, RD32(d->pf + 24));
+            gpu_fill(d->gpu, x0, y0, x1, y1, b | g << 8 | r << 16 | 0xff000000u);    /* BGRA bytes */
+        } else {
+            for (int y = y0; y < y1; y++)
+                for (int x = x0; x < x1; x++)
+                    *pix(d, x, y) = c;
+            touch_rect(d, x0, y0, x1, y1);
+        }
     } else {
         Surface *s = surface_of(srcobj, "IDirectDrawSurface7::Blt source");
         int sx0, sy0, sx1, sy1;
@@ -801,13 +972,25 @@ static void surf_Flip(void)
         fatal("IDirectDrawSurface7::Flip on a surface without a flip chain, called from 0x%08x", RD(ESP));
     if (ARG(1))
         fatal("IDirectDrawSurface7::Flip to a particular surface, called from 0x%08x", RD(ESP));
-    uint32_t first = p->pixels;
+    /* the buffers move along the chain; on the card with them */
+    uint32_t first = p->pixels, first_v = p->version, first_gv = p->gpu_version;
+    GpuTex *first_gpu = p->gpu;
+    bool first_owned = p->gpu_owned;
     Surface *s = p;
     while (s->back >= 0) {
-        s->pixels = surfaces[s->back].pixels;
-        s = &surfaces[s->back];
+        Surface *n = &surfaces[s->back];
+        s->pixels = n->pixels;
+        s->gpu = n->gpu;
+        s->gpu_owned = n->gpu_owned;
+        s->version = n->version;
+        s->gpu_version = n->gpu_version;
+        s = n;
     }
     s->pixels = first;
+    s->gpu = first_gpu;
+    s->gpu_owned = first_owned;
+    s->version = first_v;
+    s->gpu_version = first_gv;
     present();
     RET_STD(3, DD_OK);
 }
@@ -838,6 +1021,38 @@ bool ddraw_load(uint32_t dst, int dx, int dy, uint32_t src, uint32_t rect)
         return false;
     blit(d, dx, dy, dx + (x1 - x0), dy + (y1 - y0), s, x0, y0, x1, y1, false, 0);
     return true;
+}
+
+/* d3d.c: the surface Direct3D draws into, on the card from now on; what
+ * the CPU drew into it so far goes along */
+GpuTex *ddraw_gpu_target(uint32_t obj)
+{
+    Surface *s = surface_of(obj, "Direct3D render target");
+    own_on_gpu(s);
+    return s->gpu;
+}
+
+/* from now on the surface's pixels live on the card */
+static void own_on_gpu(Surface *s)
+{
+    if (!s->gpu_owned) {
+        if (s->locks)
+            fatal("a locked surface becomes a Direct3D render target, called from 0x%08x", RD(ESP));
+        upload(s, false, 0);
+        s->gpu_owned = true;
+        LOGV("surface %d now on the graphics card", (int)(s - surfaces));
+    }
+}
+
+/* d3d.c: a texture as the card has to see it */
+GpuTex *ddraw_gpu_texture(uint32_t obj)
+{
+    Surface *s = surface_of(obj, "Direct3D texture");
+    /* a colour key on a texture would have to become alpha here; GfxEngine
+     * uses textures with alpha instead */
+    if (s->has_ck_src)
+        fatal("a texture with a colour key (not seen in the game yet), called from 0x%08x", RD(ESP));
+    return gpu_source(s, false, 0);
 }
 
 bool ddraw_is_texture(uint32_t obj)

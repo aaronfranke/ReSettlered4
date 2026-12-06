@@ -193,6 +193,8 @@ bool gdi_release_surface_dc(uint32_t hdc, uint32_t pixels);
 /* a DirectDraw surface made for Direct3D rendering (DDSCAPS_3DDEVICE) */
 bool ddraw_is_3d_surface(uint32_t obj);
 bool ddraw_is_texture(uint32_t obj);
+struct GpuTex *ddraw_gpu_target(uint32_t obj);
+struct GpuTex *ddraw_gpu_texture(uint32_t obj);
 bool ddraw_load(uint32_t dst, int dx, int dy, uint32_t src, uint32_t rect);
 /* post a message to the active top-level window (input from the host) */
 void window_post(uint32_t msg, uint32_t wp, uint32_t lp);
@@ -225,10 +227,34 @@ bool audio_open(void (*mix)(float *out, int frames));
 void audio_lock(void);
 void audio_unlock(void);
 
+/* ---- gpu.c: the graphics card (SDL_GPU) ---- */
+typedef struct GpuTex GpuTex;
+typedef struct {
+    bool blend;                 /* SRCALPHA / INVSRCALPHA */
+    bool linear, wrap;          /* sampler: linear filter, wrapping addresses */
+    bool flat, specular;        /* flat shading, add the specular colour */
+    int scissor[4];             /* x, y, width, height in target pixels */
+} GpuState;
+struct SDL_GPUDevice *gpu_device(void);      /* NULL without a usable card */
+GpuTex *gpu_tex_new(int w, int h);
+void gpu_tex_free(GpuTex *t);
+struct SDL_GPUTexture *gpu_tex_handle(GpuTex *t);
+void gpu_tex_upload(GpuTex *t, const uint32_t *rgba, int x, int y, int w, int h);
+/* D3DTLVERTEX triangle list (32 bytes a vertex); tex NULL draws white */
+void gpu_draw_tl(GpuTex *target, GpuTex *tex, const void *vertices, uint32_t n, const GpuState *st);
+void gpu_fill(GpuTex *target, int x0, int y0, int x1, int y1, uint32_t bgra);
+void gpu_blit(GpuTex *target, int dx0, int dy0, int dx1, int dy1, GpuTex *src, int sx0, int sy0, int sx1, int sy1,
+              bool keyed);
+void gpu_flush(void);
+void gpu_download_rgb565(GpuTex *t, uint16_t *out);
+
 /* ---- video.c: the picture on the host ---- */
 void video_set_mode(int w, int h);
 /* show a frame of RGB565 pixels from guest memory */
 void video_present_rgb565(uint32_t pixels, int pitch, int w, int h);
+/* show a frame the card drew (the Direct3D path) */
+void video_present_gpu(GpuTex *t, int w, int h);
+void video_gpu_freed(GpuTex *t);
 /* window events into USER32's queue; called while the game reads it */
 void video_pump(void);
 void video_show_cursor(bool show);

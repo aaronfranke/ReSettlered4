@@ -44,15 +44,19 @@ The files linked there are the project memory carried between machines
 - Missed code must be loud: a guest call or jump to an untranslated address
   or a missing import stops with the address and the import's name, so the
   config grows by evidence.
-- Code stays portable: Windows and Linux first, then macOS. Android is out
-  of scope until the owner asks for it.
+- Code stays portable: Windows and Linux first, then macOS. Android comes
+  much later, the way ReSettlered II does it (`../ReSettlered`, its
+  `android/` and `docs/android.md`); nothing should close that door.
 - Tests use a scratch user directory (`--user-dir` in the scratchpad), never
   the owner's real data and never the game folder: the runtime only reads
   the game directory.
 - Look at screenshots before calling a visual change done. Report what was
   tested and what was not.
 - Keep `docs/`, `README.md`, this file, `CONTINUATION.md` and
-  `.claude/memory/` current in the same commit as the change.
+  `.claude/memory/` current in the same commit as the change. Always,
+  including `docs/coverage.md` (rerun the recompiler for its numbers when
+  the analysis or a config changes) and every game address found or used
+  (`docs/game-notes.md`).
 
 ## Commands
 

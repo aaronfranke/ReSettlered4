@@ -69,6 +69,10 @@ else
 RT_SRCS := $(filter-out runtime/host_win32.c,$(RT_SRCS))
 LIBS := $(SDL_LIBS) -lm -lpthread
 endif
+# module_static.c links gen/ in; module_tcc.c compiles it with TinyCC at
+# start (make tcc)
+RT_SRCS := $(filter-out runtime/module_tcc.c,$(RT_SRCS))
+
 # Patches on top of the game (switchable, runtime/patchlist.h), with the
 # address table of the supported version on the include path
 PATCH_SRCS := $(wildcard patches/s4/*.c)
@@ -86,7 +90,7 @@ GEN_SRCS := $(wildcard $(GEN)/*.c)
 GEN_OBJS := $(GEN_SRCS:$(GEN)/%.c=$(BUILD)/gen/%.o)
 GEN_STAMP := $(GEN)/.stamp
 
-.PHONY: all recomp run clean clean-gen
+.PHONY: all recomp run clean clean-gen tcc
 all: $(RECOMP)
 	@$(MAKE) --no-print-directory $(GEN_STAMP)
 	@$(MAKE) --no-print-directory $(BIN) $(SDL_DLL)
@@ -139,6 +143,33 @@ endif
 $(BUILD)/gen/%.o: $(GEN)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(GEN_OPT) $(CFLAGS) $(GEN_WARN) $(RT_CFLAGS) -I$(GEN) -c -o $@ $<
+
+# The build that compiles gen/ and the patches with TinyCC when it starts
+# (runtime/module_tcc.c): to measure TinyCC's code, and the base for a
+# launcher. Its headers and helpers go to tcc/ next to it.
+TCC_BIN := $(BUILD)/resettlered4-tcc$(EXE)
+TCC_OBJS := $(filter-out $(BUILD)/rt/runtime/module_static.o $(PATCH_SRCS:%.c=$(BUILD)/rt/%.o),$(RT_OBJS))     $(BUILD)/rt/runtime/module_tcc.o $(BUILD)/third_party/libtcc.o
+TCC_DIR := $(BUILD)/tcc
+TCC_STAMP := $(TCC_DIR)/.stamp
+TCC_FILES := $(wildcard third_party/tinycc/include/*.h runtime/tcclibc/*.h runtime/*.h third_party/tinycc/lib/*.c     third_party/tinycc/lib/*.S patches/s4/*.c patches/s4/*/*.h)
+
+tcc: $(TCC_BIN) $(TCC_STAMP) $(SDL_DLL)
+
+$(TCC_BIN): $(TCC_OBJS) $(FONT_OBJ)
+	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)
+
+$(BUILD)/third_party/libtcc.o: third_party/tinycc/libtcc.c $(wildcard third_party/tinycc/*.[ch])
+	@mkdir -p $(dir $@)
+	$(CC) $(OPT) $(CFLAGS) -w -Ithird_party/tinycc -c -o $@ $<
+
+$(TCC_STAMP): $(TCC_FILES)
+	rm -rf $(TCC_DIR)
+	mkdir -p $(TCC_DIR)/include $(TCC_DIR)/runtime $(TCC_DIR)/lib $(TCC_DIR)/patches
+	cp third_party/tinycc/include/*.h runtime/tcclibc/*.h $(TCC_DIR)/include/
+	cp runtime/*.h $(TCC_DIR)/runtime/
+	cp third_party/tinycc/lib/*.c third_party/tinycc/lib/*.S $(TCC_DIR)/lib/
+	cp -R patches/s4 $(TCC_DIR)/patches/
+	touch $@
 
 run: all
 	$(BIN) -g $(GAME)

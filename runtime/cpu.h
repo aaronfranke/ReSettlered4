@@ -11,6 +11,15 @@
 #include <stdint.h>
 #include <string.h>
 
+/* The runtime's variables as the game code declares them. TinyCC on
+ * Windows reaches a variable of the program it runs in only through
+ * dllimport (make tcc); gcc links them directly. */
+#if defined(__TINYC__) && defined(_WIN32)
+#define RT_DATA __declspec(dllimport)
+#else
+#define RT_DATA
+#endif
+
 /* Where the guest's 4 GiB live in the host's address space: 16 TiB up,
  * free on x86-64 and ARM64 hosts alike. */
 #define MEMBASE 0x100000000000ULL
@@ -49,7 +58,7 @@ typedef struct CPU {
     uint64_t mm[8];             /* MMX, not aliased with st[] (see mmx.h) */
 } CPU;
 
-extern CPU cpu;
+extern RT_DATA CPU cpu;
 
 #define EAX cpu.r[0].d
 #define ECX cpu.r[1].d
@@ -96,7 +105,28 @@ static inline void PUSH16(uint16_t v) { ESP -= 2; WW(ESP, v); }
 static inline uint32_t POP32(void) { uint32_t v = RD(ESP); ESP += 4; return v; }
 static inline uint16_t POP16(void) { uint16_t v = RW(ESP); ESP += 2; return v; }
 
+#ifdef __TINYC__
+static inline uint32_t BSWAP32(uint32_t v)
+{
+    return v >> 24 | (v >> 8 & 0xff00) | (v << 8 & 0xff0000) | v << 24;
+}
+#else
+#define BSWAP32(v) __builtin_bswap32(v)
+#endif
+
+#ifdef __TINYC__
+/* TinyCC has no __builtin_parity */
+static inline uint32_t PARITY(uint32_t v)
+{
+    v &= 0xFF;
+    v ^= v >> 4;
+    v ^= v >> 2;
+    v ^= v >> 1;
+    return !(v & 1);
+}
+#else
 static inline uint32_t PARITY(uint32_t v) { return !__builtin_parity(v & 0xFF); }
+#endif
 
 /* runtime services called from generated code */
 typedef void (*GuestFn)(void);
@@ -123,7 +153,7 @@ void rt_out32(uint16_t port, uint32_t v);
 uint32_t rt_special(uint32_t site, const char *what, uint32_t arg);
 
 /* Set when another guest thread wants to run; checked at loop back-edges. */
-extern volatile int rt_yield_pending;
+extern RT_DATA volatile int rt_yield_pending;
 void rt_yield(void);
 #define YIELD_CHECK() do { if (__builtin_expect(rt_yield_pending, 0)) rt_yield(); } while (0)
 
@@ -133,8 +163,8 @@ void rt_yield(void);
  * rt_ret_mismatch() either runs the code at that address as a
  * continuation or tells the caller to return so an outer frame can take
  * over. */
-extern uint32_t rt_shadow[];
-extern uint32_t rt_shadow_top;
+extern RT_DATA uint32_t rt_shadow[];
+extern RT_DATA uint32_t rt_shadow_top;
 #define SHADOW_MAX (1u << 20)
 int rt_ret_mismatch(uint32_t expected, uint32_t site);
 static inline void SHADOW_PUSH(uint32_t r) {

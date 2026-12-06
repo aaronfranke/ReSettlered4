@@ -48,6 +48,7 @@ deletes the link and leaves the game alone.
 ```
 make                  # recompiler, then gen/ from the game, then build/resettlered4
 make GAME=/other/copy # another copy of the game (paths without spaces)
+make tcc              # build/resettlered4-tcc: compiles gen/ with TinyCC at start (--gen DIR)
 make clean            # build/
 make clean-gen        # gen/
 ```

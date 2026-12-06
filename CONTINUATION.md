@@ -208,9 +208,13 @@ for the compiler decision, then threads and sound.
    game.
 4. Language from the host locale, `--lang`-style override, English
    fallback; first find why the menu is English today.
-5. **TinyCC measurement**: build `gen/` with TinyCC (ReSettlered II has
-   `third_party/tinycc` and `runtime/module_tcc.c`), compare frame times
-   on a busy map with the gcc build, report to the owner, who decides.
+5. **TinyCC measurement: done**, see `docs/roadmap.md` milestone 5:
+   4 s to compile, rendering 4.3 times slower than gcc (50 ms against
+   11.8 ms a frame at 1280x1024). `make tcc` builds
+   `build/resettlered4-tcc` (`runtime/module_tcc.c`). Owner's decision:
+   releases start with TinyCC and build the fast version with a bundled
+   optimising compiler in the background, cached (roadmap 5 and 9). Keep
+   `make tcc` building: runtime and patches must compile with both.
 6. **Cooperative guest threads**, DirectSound and `waveOut` on SDL
    audio, Miles sound effects, music (`mp3dec.asi` 48% covered), Bink
    videos.

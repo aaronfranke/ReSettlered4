@@ -71,12 +71,19 @@ the recompiler and libtcc in its launcher. TinyCC compiles in seconds but
 does not optimise; Settlers IV draws everything with its own software
 renderer in translated code, at up to 1280x1024 and more.
 
-Before deciding: build `gen/` with TinyCC once and measure frame times
-on a busy map against the gcc build. Then choose between TinyCC (as in
-ReSettlered II), a real optimising compiler shipped with the launcher, or
-TinyCC with the hot paths replaced by native patches. This comes early
-because it decides what the runtime and the patches may use, and the
-longer it waits, the more there is to change.
+Measured (`make tcc`, December 2026): TinyCC compiles all of `gen/`
+(88 MB of C) in about 4 seconds at start, and the game runs the same
+with it. Drawing a frame of the free game "Aeneas" at 1280x1024
+(`IGfxEngine::RenderFrame`, 0x18c055c0) takes about 11.8 ms with gcc
+(`-O1`) and about 50 ms with TinyCC: 4.3 times slower, at most about 20
+frames per second on a fast desktop, before the simulation.
+
+Owner's decision: the launcher starts the game at once with TinyCC, and
+an optimising compiler shipped with it (clang or gcc) builds the fast
+version in the background, once per game version, cached in the user
+folder; later starts use the fast version. So the runtime and the
+patches must keep compiling with both TinyCC and gcc/clang (the `make
+tcc` build checks that). Built with milestone 9.
 
 ## 6. Sound, music and video
 
@@ -105,7 +112,9 @@ switched, and comfort patches on top of the original, each off-able:
 
 The launcher (choose the game folder, translate and compile on the
 player's machine, start), Linux and macOS builds and their packaging,
-following ReSettlered II's `docs/launcher.md`.
+following ReSettlered II's `docs/launcher.md`. Compiling as decided in
+milestone 5: TinyCC for the first start, a bundled optimising compiler
+in the background, its result cached per game version.
 
 ## 10. Hardware renderer (later, optional)
 

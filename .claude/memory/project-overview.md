@@ -16,6 +16,7 @@ Standing decisions by the owner:
 - Text: GDI fonts are rendered from a bundled Liberation Sans (metric-compatible with Arial, SIL OFL) with stb_truetype, the same on every OS.
 - Sound comes through cooperative guest threads (coroutines switched at Sleep, waits, the message queue, timers), so Miles stays recompiled; until then DirectSound reports no device.
 - Language: from the host locale, overridable on the command line, English as fallback.
+- Compiling in releases: the launcher starts the game with TinyCC (seconds), while a bundled optimising compiler builds the fast version in the background, cached per game version. Measured: TinyCC draws about 4x slower than gcc. Runtime and patches must keep compiling with both (`make tcc`).
 
 **Why:** the original behaviour exactly, no rewritten logic, no emulation.
 **How to apply:** follow ReSettlered II's patterns where the platform allows; ask product questions as multiple choice with a recommendation. Technical choices: [[technical-decisions]].

@@ -40,6 +40,7 @@ typedef struct {
     bool headless;
     const char *screenshot;     /* BMP file for the last frame */
     unsigned exit_after_ms;     /* tests: leave after this long, 0 never */
+    const char *gen_dir;        /* make tcc: the generated sources to compile */
     int verbose;
 } Options;
 extern Options opt;

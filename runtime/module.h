@@ -20,11 +20,20 @@ typedef struct {
     int on_demand;              /* mapped at start, DllMain on the first LoadLibraryA */
 } ModuleInfo;
 
-/* sorted by addr */
-extern const FuncEntry gen_functable[];
-extern const size_t gen_nfuncs;
-/* in load order: the main executable first */
-extern const ModuleInfo gen_modules[];
-extern const size_t gen_nmodules;
+/* What gen/ defines: the functions sorted by addr, and the modules in
+ * load order with the main executable first. */
+extern const FuncEntry gen_functable_def[];
+extern const size_t gen_nfuncs_def;
+extern const ModuleInfo gen_modules_def[];
+extern const size_t gen_nmodules_def;
+
+/* The same tables as the runtime sees them, set by module_load: from the
+ * linked gen/ (module_static.c) or from the code TinyCC compiled at start
+ * (module_tcc.c, the build "make tcc"). */
+extern const FuncEntry *gen_functable;
+extern size_t gen_nfuncs;
+extern const ModuleInfo *gen_modules;
+extern size_t gen_nmodules;
+void module_load(void);
 
 #endif

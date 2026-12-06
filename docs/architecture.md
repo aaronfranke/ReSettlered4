@@ -285,7 +285,16 @@ stack. `-v` logs every native call with its caller.
 
 ### Start
 
-`main.c` reserves memory, `load_modules()` maps and binds, then each DLL's
+`main.c` first calls `module_load()`, which hands the runtime the tables
+of the generated code (`gen_functable`, `gen_modules`): the build with
+`make` links `gen/` in (`module_static.c`); the build `make tcc`
+(`build/resettlered4-tcc`) compiles `gen/` and `patches/s4/` with
+libtcc into memory at start (`module_tcc.c`, as in ReSettlered II's
+launcher) and reaches the runtime only through an export table. TinyCC
+needs a few allowances in the generated code: `GAME_ALIAS` after each
+body (it takes an alias only after the function it names), `RT_DATA`
+(dllimport) on the runtime's variables on Windows, and plain C for
+`BSWAP32` and `PARITY`. Then `main.c` reserves memory, `load_modules()` maps and binds, then each DLL's
 entry point runs with `DLL_PROCESS_ATTACH` after those of the modules it
 imports from (`MSVCRT`, then `MSVCP60`), and finally the executable's
 entry point. Modules loaded on demand wait for their `LoadLibraryA`.

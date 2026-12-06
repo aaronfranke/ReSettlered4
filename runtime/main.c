@@ -95,6 +95,8 @@ int main(int argc, char **argv)
             if (!colon)
                 usage();
             video_add_typing((unsigned)strtoul(argv[i], NULL, 10), colon + 1);
+        } else if (!strcmp(a, "--gen") && i + 1 < argc) {
+            opt.gen_dir = argv[++i];
         } else if (!strcmp(a, "--set") && i + 1 < argc)
             settings_override(argv[++i]);
         else if (!strcmp(a, "--log") && i + 1 < argc)
@@ -117,6 +119,7 @@ int main(int argc, char **argv)
 
     /* ExitProcess ends in exit() */
     atexit(video_save_screenshot);
+    module_load();
     mem_init();
     host_fault_handler(fault_report);
     load_modules();

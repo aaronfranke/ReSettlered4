@@ -714,7 +714,7 @@ H(bswap)
 {
     UNUSED;
     char *r = reg(OPS[0].reg);
-    emit(e, af("%s = __builtin_bswap32(%s);", r, r));
+    emit(e, af("%s = BSWAP32(%s);", r, r));
 }
 
 H(cbw) { UNUSED; (void)ins; emit(e, "AX = (uint16_t)(int16_t)(int8_t)AL;"); }

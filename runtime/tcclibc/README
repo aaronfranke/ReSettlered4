@@ -1,0 +1,5 @@
+The C library headers the game code sees when TinyCC compiles it at start
+(runtime/module_tcc.c). They declare only what gen/ and patches/ use; the
+functions are the program's own, handed to TinyCC with tcc_add_symbol, so
+the player's system needs no C headers. stddef.h, stdarg.h, stdbool.h and
+float.h come from TinyCC (third_party/tinycc/include).

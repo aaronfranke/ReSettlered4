@@ -41,6 +41,11 @@ static const struct {
     S(fopen) S(fread) S(fwrite) S(fclose)
     S(fabs) S(floor) S(ceil) S(trunc) S(nearbyint) S(sqrt) S(sin) S(cos) S(tan) S(atan2) S(exp2) S(log2)
     S(remainder) S(frexp) S(ldexp)
+#ifdef FPREG_80
+    /* fpu.h calls these where fpreg is long double (cpu.h) */
+    S(fabsl) S(floorl) S(ceill) S(truncl) S(nearbyintl) S(sqrtl) S(sinl) S(cosl) S(tanl) S(atan2l) S(exp2l)
+    S(log2l) S(remainderl) S(ldexpl)
+#endif
 };
 #undef S
 

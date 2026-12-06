@@ -39,6 +39,10 @@ static const PatchDef patch_defs[P_COUNT] = {
     [P_DRAG_BOARD] = {"drag_board", 1, PATCH_COMFORT},
 };
 
+/* the game's text language, an index of Txt/S4_Texts.dat<n>; unset or -1 is
+ * the copy's own (patches/s4/language.c) */
+#define SET_GAME_LANGUAGE "game_language"
+
 static inline int patch_get(PatchId p) { return settings_get(patch_defs[p].key, patch_defs[p].fallback); }
 static inline bool patch_on(PatchId p) { return patch_get(p) != 0; }
 

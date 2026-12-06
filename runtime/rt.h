@@ -138,6 +138,8 @@ _Noreturn void run_entry(void);
 const char *vfs_cwd(void);
 /* the host file for a guest path: user folder first, then game folder */
 bool vfs_lookup(const char *guest, char *host, size_t n);
+/* the same in the game folder only, past what the user folder holds */
+bool vfs_lookup_game(const char *guest, char *host, size_t n);
 /* where a guest path is written: always the user folder; false without one
  * or outside the game's root */
 bool vfs_write_path(const char *guest, char *host, size_t n);

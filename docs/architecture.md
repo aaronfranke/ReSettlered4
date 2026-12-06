@@ -275,7 +275,10 @@ runtime renders Liberation Sans, which has Arial's metrics, with
 stb_truetype (`third_party/`), both built into the program by
 `tools/bin2c.c`. Weights from 600 up take the bold face, as Windows does
 with Arial's two faces; `ANTIALIASED_QUALITY` fonts are blended, others
-are drawn at half coverage.
+are drawn at half coverage. Bytes above 0x7f are read in the code page
+of the font's charset, as Windows does: 1250 for `EASTEUROPE_CHARSET`
+(GuiEngine2 asks for it in Polish, Czech and Hungarian), 1251 for
+`RUSSIAN_CHARSET`, 1252 otherwise; another charset stops loudly.
 
 ### Windows and messages
 
@@ -388,6 +391,7 @@ chosen where the code sets its own.
 | `render.c` | `software_render` | off | on, or without a card SDL_GPU can use (`render_on_gpu`), GfxEngine is started (`InitEngine`, `RebuildRenderEnvironment`) with the LandscapeHardware and ObjectHardware flags cleared, so the game draws with its own software renderer; the settings stay untouched |
 | `scroll.c` | `drag_scroll` | on | dragging with the right button scrolls also when scrolling at the screen border is on, which the game otherwise allows only outside fullscreen (a hook at 0x4c8287) |
 | `scroll.c` | `drag_board` | on | the right button grabs the map as in ReSettlered II: the map follows the pointer, which moves freely and stays where it was let go; the game's scroll mode still runs, so letting go is no right click (hooks at 0x4c82dc, 0x4c8378, 0x4c83cc, 0x4c8762) |
+| `language.c` | `game_language` | unset | the game's language, an index of `Txt/S4_Texts.dat<n>`: the user folder gets a copy of the game's `Config/MiscData1.cfg` with that `Language` value, which the game reads in place of its own; unset, a copy the patch made is removed and the copy's own language counts |
 
 ### Threads
 

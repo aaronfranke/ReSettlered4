@@ -106,6 +106,12 @@ bool vfs_lookup(const char *guest, char *host, size_t n)
     return match_path(opt.game_dir, rel, host, n);
 }
 
+bool vfs_lookup_game(const char *guest, char *host, size_t n)
+{
+    char rel[600];
+    return guest_rel(guest, rel, sizeof rel) && match_path(opt.game_dir, rel, host, n);
+}
+
 static void make_dirs(char *path)
 {
     for (char *p = path + 1; *p; p++)

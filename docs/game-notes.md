@@ -14,7 +14,7 @@ GOG "The Settlers 4 Gold", English, installed with GOG Galaxy.
 | GOG build id | 52396510188605666 |
 | Main program | `Exe/S4_Main.exe`, working directory `Exe/` (from `goggame-1207659254.info`) |
 | Editor | `Editor/S4Editor.exe`, working directory `Editor/` |
-| Language | English (registry `Language` = 0) |
+| Language | English (registry `Language` = 0, `Config/MiscData1.cfg` `Language = 0`); `game.lib` holds the texts of 14 languages |
 
 The GOG installer writes these values under `HKLM\Software\BlueByte\Settlers4`
 (`goggame-1207659254.script`); the game reads them through `ADVAPI32`
@@ -248,14 +248,53 @@ MMX.
 
 #### Language
 
-`f_005825a0` asks `GetLocaleInfoA(LOCALE_SYSTEM_DEFAULT,
-LOCALE_SABBREVLANGNAME)` (0x582791) and compares the first two letters
-with a table of 26 codes (strings around 0x665cd4: `TH`, `SV`, `SW`, `SP`,
-`RU`, `PL`, `PO`, `NO`, `KO`, `JA`, `JP`, ...). The index it finds goes to
-the text loader `f_004f5650` (0x582ca3). So the language of the texts
-follows the Windows locale, not the registry value `Language`. With the
-runtime's de-DE locale (`DEU`) the game picks language 1 ("Init strings
-for language 1").
+The language is a number, the index of the text file
+`Txt\S4_Texts.dat<n>` (a loose file first, then `game.lib`, folder
+`Txt`). The game picks it twice:
+
+1. `f_005825a0` asks `GetLocaleInfoA(LOCALE_SYSTEM_DEFAULT,
+   LOCALE_SABBREVLANGNAME)` (0x582791) and compares the first two letters
+   with a table of 26 codes built on its stack (strings 0x665cd4 to
+   0x665d34): `EN` 0, `DE` and `GE` 1, `FR` 2, `SP` and `ES` 3, `IT` 4,
+   `PL` and `PO` 5, `KO` 6, `CH` and `ZH` 7, `SV` and `SW` 8, `DA` 9,
+   `NO` 10, `HU` 11, `HE` 12, `CS`, `CZ` and `CE` 13, `FI` 14, `RU` 16,
+   `TH` 17, `JP` and `JA` 18; no match gives 0. `WinMain` hands it to
+   the text loader `f_004f5650` (0x582ca3), whose object (constructor
+   0x4f4ed0, "Init strings for language %i...") goes to 0xa32a3c.
+2. Later `f_004eadf0` calls `f_004ec0d0` (0x4eae2b), which reads
+   `Language` from section `MISCDATA1` of `Config\MiscData1.cfg`
+   (default 0, through the configuration object at 0xa32a34) and loads
+   the texts again with it, replacing 0xa32a3c. So the copy's
+   `MiscData1.cfg` decides, not the locale and not the registry value
+   `Language`. The GOG copy ships `Language = 0`; with `Language = 1` in
+   the user folder's copy the whole game is German, its logo included.
+   The file must keep its CRLF lines: a copy with LF only was read as 0
+   (the parser was not looked into).
+
+The same value is a configuration variable at 0x7b8d40 (registered at
+0x4e7c10) and chooses the text of the error report window at 0x4c74c2
+(0 English, otherwise German). GuiEngine2's start (0x188075d0) takes it
+as its seventh argument and picks the charset of its Arial from it
+(jump table 0x188077fc, indexed by language minus 5): 238
+(`EASTEUROPE_CHARSET`) for 5, 11 and 13, 129 (`HANGUL_CHARSET`) for 6,
+136 (`CHINESEBIG5_CHARSET`) for 7, 177 (`HEBREW_CHARSET`, and the flag at
+0x18811bd4) for 12, 204 (`RUSSIAN_CHARSET`) for 16, 128
+(`SHIFTJIS_CHARSET`) for 18, 0 (`ANSI_CHARSET`) for the rest. For 6, 7,
+12 and 18 it scales the font height with `GetDeviceCaps(LOGPIXELSY)` and
+`MulDiv` (0x188076e5).
+
+The main menu shows picture 130 of `Gfx\0.gfx` (the logo "Die Siedler
+IV") in language 1 and picture 131 ("The Settlers IV") in 0, 2, 3, 4, 5,
+8, 9, 10, 11 and 13, compared on the game's own main menu in each (the
+code that picks it was not located).
+
+`game.lib` of the GOG copy holds `s4_texts.dat` 0, 1, 2, 3, 4, 5, 6, 8,
+9, 10, 11, 12, 13 and 18. Each of 0 to 5, 8 to 11 and 13 shows its main
+menu in the runtime (5, 11 and 13 with code page 1250 since the runtime
+honours the font's charset); 6, 12 and 18 stop at `MulDiv`, and their
+scripts would also need fonts and code pages the runtime does not have.
+The `game_language` patch (`patches/s4/language.c`) writes the user
+folder's copy of `MiscData1.cfg`.
 
 #### Window
 
@@ -795,9 +834,10 @@ the DirectDraw surface.
   actually use (DirectDraw 1, or `IDirectDraw7` through `QueryInterface`)?
 - `SoundEngine` imports `DSOUND` ordinal 2 (`DirectSoundEnumerateA`).
   No run so far calls it; when?
-- The main menu shows English labels although the runtime reports a
-  German locale and the game logs language 1. Where do the menu labels
-  come from?
+- Typed text (`WM_CHAR`) reaches the game in code page 1252 only; in
+  Polish, Czech and Hungarian it would need 1250.
+- Korean, Chinese, Hebrew, Japanese and Thai need their fonts, code pages
+  (and right to left for Hebrew) before they can be offered.
 - Formats of `gfx.lib`, `game.lib`, `.gfx`/index files, `.snd`, `.map`.
 - Do loose files in `Config\`, `GameData\`, `Menu\` and `Script\` override
   the copies in `game.lib`?

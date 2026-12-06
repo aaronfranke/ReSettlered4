@@ -196,8 +196,11 @@ afterwards.
   ForceBlit). This is where the software-rendering patch will act.
 - GfxEngine's capability check `f_18c01000` must pass even in software
   mode; its requirements are listed in game-notes (Graphics start).
-- Language: `f_005825a0`, `GetLocaleInfoA` at 0x582791, two-letter table
-  around 0x665cd4, text loader `f_004f5650`.
+- Language: the locale picks it first (`f_005825a0`, `GetLocaleInfoA` at
+  0x582791), then `f_004ec0d0` reloads the texts with `Language` from
+  `Config/MiscData1.cfg` (GOG ships 0, English), which decides; GuiEngine2
+  picks its charset from it (game-notes, Language). The `game_language`
+  patch writes the user folder's copy of that file.
 - GuiEngine2 fonts: 19 Arial entries, table 0x18809962..0x18809f9e,
   all `ANTIALIASED_QUALITY`.
 - Miles: plugins `mp3dec.asi`, `mssv12.asi`, `mssv29.asi` loaded by
@@ -224,8 +227,11 @@ for the compiler decision, then threads and sound.
    testable here without touching the owner's real data).
 3. The other menu screens, a campaign mission to its end, keyboard in a
    game.
-4. Language from the host locale, `--lang`-style override, English
-   fallback; first find why the menu is English today.
+4. Language: **found and switchable**. The copy's `MiscData1.cfg`
+   decides (GOG: English); `game_language` (`patches/s4/language.c`)
+   chooses another of the copy's languages, and the runtime reads text in
+   the code page of the font's charset (1250 for Polish, Czech,
+   Hungarian). The launcher's setting for it is next.
 5. **TinyCC measurement: done**, see `docs/roadmap.md` milestone 5:
    4 s to compile, rendering 4.3 times slower than gcc (50 ms against
    11.8 ms a frame at 1280x1024). `make tcc` builds
@@ -363,4 +369,7 @@ releases with a launcher, Android, maybe multiplayer.
   SDL audio. The game does not touch the Windows mixer (system volume).
 - Rendering: the game's software path first, through a switchable patch;
   an own Direct3D 7 rasterizer may follow.
-- Language: host locale, command-line override, English fallback.
+- Language: the copy's own unless the player chooses another of the
+  copy's languages (owner, 2026-12-07: its own setting in the launcher,
+  apart from the launcher's language; every language of the copy that
+  works, in its own name).

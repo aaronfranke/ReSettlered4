@@ -110,9 +110,19 @@ Nothing derived from the game is distributed, as with the repository.
      Patches, Tools, and Quit at the foot), the logo large on the left
      where the game has its figures, the game folder and the version line
      at the foot.
-   - Settings: language, drawing (graphics card or software, the
-     `software_render` patch), log (normal, or detailed: `-v` for the
-     game). Patches: the comfort group of `runtime/patchlist.h` with a
+   - Settings: language, game language, drawing (graphics card or
+     software, the `software_render` patch), log (normal, or detailed:
+     `-v` for the game). The game language (owner, 2026-12-07: its own
+     setting, apart from the launcher's language) opens a scroll with
+     "As installed" (the copy's own `Config/MiscData1.cfg`) and, in three
+     columns, every language the copy has texts for (`Txt/S4_Texts.dat<n>`
+     loose or in `game.lib`) that the runtime can show, each in its own
+     name: English, Deutsch, Français, Español, Italiano, Polski,
+     Svenska, Dansk, Norsk, Magyar, Čeština, Suomi, Русский (the GOG copy
+     has the first eleven). The choice goes to `game_language`, which the
+     patch hands to the game; the main page's logo follows it (picture
+     130 for German, 131 otherwise). A click fires only one button, so a
+     window it opens does not take the same click. Patches: the comfort group of `runtime/patchlist.h` with a
      tick and a line on each (`drag_scroll`, `drag_board`). Tools:
      another game folder, translating again, opening the saved games,
      the data folder and the log.

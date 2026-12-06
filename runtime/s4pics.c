@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <SDL3/SDL.h>
+
 #include "../recomp/recomp.h"
 #include "launcher.h"
 #include "rt.h"
@@ -15,40 +17,57 @@ static uint32_t gil_n, pil_n, pa6_n;
 static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 
-/* a file of gfx.lib, read as S4_Main 0x59cf60 does; only unpacked ones */
-static uint8_t *lib_file(FILE *f, const char *name, uint32_t *size)
+/* the directory entry of a file of an archive, read as S4_Main 0x59cf60 does */
+static bool lib_entry(FILE *f, const char *name, uint8_t entry[24])
 {
     uint8_t w[24];
     if (fseek(f, -4, SEEK_END) || fread(w, 1, 4, f) != 4)
-        return NULL;
+        return false;
     uint32_t dir = le32(w);
     if (fseek(f, (long)dir, SEEK_SET) || fread(w, 1, 24, f) != 24 || le32(w + 4) != 0x1000)
-        return NULL;
+        return false;
     uint32_t dirs_size = le32(w + 8), names_size = le32(w + 16), count = le32(w + 20);
     uint8_t *names = malloc(names_size + 1), *ent = malloc((size_t)count * 24);
-    uint8_t *data = NULL;
-    if (!names || !ent || fseek(f, (long)(dir + 24 + dirs_size), SEEK_SET) ||
-        fread(names, 1, names_size, f) != names_size || fread(ent, 24, count, f) != count)
-        goto out;
-    names[names_size] = 0;
-    const char *n = (const char *)names;
-    for (uint32_t i = 0; i < count && n < (const char *)names + names_size; i++, n += strlen(n) + 1) {
-        if (strcmp(n, name))
-            continue;
-        const uint8_t *e = ent + 24 * i;
-        if (le32(e + 0x10) & 1)
-            break;                  /* packed: the launcher has no unpacker */
-        *size = le32(e + 8);
-        if (!(data = malloc(*size)) || fseek(f, (long)le32(e), SEEK_SET) || fread(data, 1, *size, f) != *size) {
-            free(data);
-            data = NULL;
-        }
-        break;
+    bool found = false;
+    if (names && ent && !fseek(f, (long)(dir + 24 + dirs_size), SEEK_SET) &&
+        fread(names, 1, names_size, f) == names_size && fread(ent, 24, count, f) == count) {
+        names[names_size] = 0;
+        const char *n = (const char *)names;
+        for (uint32_t i = 0; i < count && n < (const char *)names + names_size; i++, n += strlen(n) + 1)
+            if (!SDL_strcasecmp(n, name)) {
+                memcpy(entry, ent + 24 * i, 24);
+                found = true;
+                break;
+            }
     }
-out:
     free(names);
     free(ent);
+    return found;
+}
+
+/* only unpacked files: the launcher has no unpacker */
+static uint8_t *lib_file(FILE *f, const char *name, uint32_t *size)
+{
+    uint8_t e[24];
+    if (!lib_entry(f, name, e) || le32(e + 0x10) & 1)
+        return NULL;
+    *size = le32(e + 8);
+    uint8_t *data = malloc(*size);
+    if (!data || fseek(f, (long)le32(e), SEEK_SET) || fread(data, 1, *size, f) != *size) {
+        free(data);
+        return NULL;
+    }
     return data;
+}
+
+bool lib_has(const char *path, const char *name)
+{
+    FILE *f = fopen(path, "rb");
+    uint8_t e[24];
+    bool found = f && lib_entry(f, name, e);
+    if (f)
+        fclose(f);
+    return found;
 }
 
 bool pictures_open(const char *game_dir)

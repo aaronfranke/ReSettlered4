@@ -55,4 +55,7 @@ const char *const launcher_en[T_COUNT] = {
     [T_OPEN_LOG] = "Open log",
     [T_OPEN_LOG_SHORT] = "Open log",
     [T_LANGUAGE_TITLE] = "Language",
+    [T_SET_GAME_LANGUAGE] = "Game language: %s",
+    [T_GAME_LANGUAGE_TITLE] = "Game language",
+    [T_AS_INSTALLED] = "As installed: %s",
 };

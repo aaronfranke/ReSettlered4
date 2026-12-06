@@ -18,10 +18,15 @@
 
 extern const unsigned char font_sans_regular[], font_sans_bold[], font_cinzel[];
 
-/* Latin-1 plus the quotes, ellipsis, euro sign and bullet German and English use */
+/* Latin-1 plus the quotes, ellipsis, euro sign and bullet German and English use;
+ * Latin Extended-A and Cyrillic for the names of the game's languages */
 static const int extras[] = {0x2018, 0x2019, 0x201a, 0x201c, 0x201d, 0x201e, 0x2026, 0x20ac, 0x2022};
 #define NEXTRA ((int)(sizeof extras / sizeof extras[0]))
-#define NGLYPHS (95 + 96 + NEXTRA)
+#define G_LATIN1 95
+#define G_EXTRA (G_LATIN1 + 96)
+#define G_EXT_A (G_EXTRA + NEXTRA)
+#define G_CYRILLIC (G_EXT_A + 128)
+#define NGLYPHS (G_CYRILLIC + 96)
 
 typedef struct {
     const unsigned char *ttf;
@@ -59,6 +64,8 @@ static float mouse_x = -1, mouse_y = -1;
 static bool held;
 static float down_x, down_y, up_x, up_y;
 static bool released;
+/* a click fires one button: a window opened by it may have one under the pointer */
+static bool consumed;
 static SDL_Keycode keys[16];
 static int nkeys;
 /* Keyboard focus: buttons count in the order they are drawn. The ring is
@@ -243,15 +250,20 @@ static bool pack_fonts(void)
             ft->ascent = asc * ft->k;
             ft->line = (asc - desc + gap) * ft->k;
             stbtt_PackSetOversampling(&pc, px < 40 ? 2 : 1, 1);
-            stbtt_pack_range ranges[3] = {
+            stbtt_pack_range ranges[5] = {
                 {.font_size = STBTT_POINT_SIZE(px), .first_unicode_codepoint_in_range = 32,
                  .num_chars = 95, .chardata_for_range = ft->chars},
                 {.font_size = STBTT_POINT_SIZE(px), .first_unicode_codepoint_in_range = 160,
-                 .num_chars = 96, .chardata_for_range = ft->chars + 95},
+                 .num_chars = 96, .chardata_for_range = ft->chars + G_LATIN1},
                 {.font_size = STBTT_POINT_SIZE(px), .array_of_unicode_codepoints = (int *)extras,
-                 .num_chars = NEXTRA, .chardata_for_range = ft->chars + 191},
+                 .num_chars = NEXTRA, .chardata_for_range = ft->chars + G_EXTRA},
+                {.font_size = STBTT_POINT_SIZE(px), .first_unicode_codepoint_in_range = 0x100,
+                 .num_chars = 128, .chardata_for_range = ft->chars + G_EXT_A},
+                {.font_size = STBTT_POINT_SIZE(px), .first_unicode_codepoint_in_range = 0x400,
+                 .num_chars = 96, .chardata_for_range = ft->chars + G_CYRILLIC},
             };
-            fits = stbtt_PackFontRanges(&pc, ft->ttf, 0, ranges, 3);
+            /* the big title never shows a language name, and would double the atlas */
+            fits = stbtt_PackFontRanges(&pc, ft->ttf, 0, ranges, f == FONT_TITLE ? 3 : 5);
         }
         stbtt_PackEnd(&pc);
         if (!fits) {
@@ -628,10 +640,14 @@ static int glyph(int cp)
     if (cp >= 32 && cp < 127)
         return cp - 32;
     if (cp >= 160 && cp < 256)
-        return 95 + cp - 160;
+        return G_LATIN1 + cp - 160;
+    if (cp >= 0x100 && cp < 0x180)
+        return G_EXT_A + cp - 0x100;
+    if (cp >= 0x400 && cp < 0x460)
+        return G_CYRILLIC + cp - 0x400;
     for (int i = 0; i < NEXTRA; i++)
         if (extras[i] == cp)
-            return 191 + i;
+            return G_EXTRA + i;
     return '?' - 32;
 }
 
@@ -836,7 +852,8 @@ bool ui_picture_button(float x, float y, float w, float h, SDL_Texture *up, SDL_
     int id = dead ? -1 : nbuttons++;
     bool hover = !dead && IN(mouse_x, mouse_y);
     bool pressed = hover && held && IN(down_x, down_y);
-    bool hit = !dead && ((released && IN(down_x, down_y) && IN(up_x, up_y)) || activated == id);
+    bool hit = !dead && !consumed && ((released && IN(down_x, down_y) && IN(up_x, up_y)) || activated == id);
+    consumed = consumed || hit;
 #undef IN
     if (hover)
         over_button = true;
@@ -938,7 +955,8 @@ bool ui_button(float x, float y, float w, float h, const char *label, UiButtonSt
     int id = dead ? -1 : nbuttons++;
     bool hover = !dead && IN(mouse_x, mouse_y);
     bool pressed = hover && held && IN(down_x, down_y);
-    bool hit = !dead && ((released && IN(down_x, down_y) && IN(up_x, up_y)) || activated == id);
+    bool hit = !dead && !consumed && ((released && IN(down_x, down_y) && IN(up_x, up_y)) || activated == id);
+    consumed = consumed || hit;
 #undef IN
     if (hover)
         over_button = true;
@@ -982,7 +1000,8 @@ bool ui_checkbox(float x, float y, float w, const char *label, bool *on)
     bool dead = blocked || disabled;
     int id = dead ? -1 : nbuttons++;
     bool hover = !dead && IN(mouse_x, mouse_y);
-    bool hit = !dead && ((released && IN(down_x, down_y) && IN(up_x, up_y)) || activated == id);
+    bool hit = !dead && !consumed && ((released && IN(down_x, down_y) && IN(up_x, up_y)) || activated == id);
+    consumed = consumed || hit;
 #undef IN
     if (hover)
         over_button = true;
@@ -1069,6 +1088,7 @@ bool ui_end(void)
         focus = -1;               /* another page */
     last_nbuttons = nbuttons;
     released = false;
+    consumed = false;
     activated = -1;
     nkeys = 0;
     return again;

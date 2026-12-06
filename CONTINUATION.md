@@ -231,7 +231,9 @@ for the compiler decision, then threads and sound.
    decides (GOG: English); `game_language` (`patches/s4/language.c`)
    chooses another of the copy's languages, and the runtime reads text in
    the code page of the font's charset (1250 for Polish, Czech,
-   Hungarian). The launcher's setting for it is next.
+   Hungarian). The launcher's Settings choose it (Game language: As
+   installed or any of the copy's languages that work); the main page's
+   logo follows.
 5. **TinyCC measurement: done**, see `docs/roadmap.md` milestone 5:
    4 s to compile, rendering 4.3 times slower than gcc (50 ms against
    11.8 ms a frame at 1280x1024). `make tcc` builds
@@ -300,10 +302,11 @@ sits where the game writes its copyright, in its yellow, with system,
 architecture, revision and edition, and the comments of the launcher
 files are cut to the facts. Before the copy is known, the first start's
 window and all windows are a parchment scroll drawn in code in the
-game's shapes and sizes (runtime/drawn.c), on a calmer rock. Open, in the owner's order: a game language
-setting in the launcher (the owner's copy is German but the menus come up
-English; docs/game-notes.md, Language and Open questions; maybe also an
-in-game choice as a patch), the antislop-code pass over the older
+game's shapes and sizes (runtime/drawn.c), on a calmer rock. Since 2026-12-07 the game language is a
+launcher setting (the GOG copy's `MiscData1.cfg` says English, which is
+why the menus came up English; `game_language` patch, code pages 1250 and
+1251 in GDI). Open, in the owner's order: maybe an in-game language
+choice as a patch later, the antislop-code pass over the older
 comments of runtime/, recomp/, patches/ and tools/ (only comments; check
 with objdump that the code stays the same), then the Windows installer.
 

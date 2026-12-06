@@ -294,7 +294,9 @@ menu in the runtime (5, 11 and 13 with code page 1250 since the runtime
 honours the font's charset); 6, 12 and 18 stop at `MulDiv`, and their
 scripts would also need fonts and code pages the runtime does not have.
 The `game_language` patch (`patches/s4/language.c`) writes the user
-folder's copy of `MiscData1.cfg`.
+folder's copy of `MiscData1.cfg`; the launcher's Settings choose it.
+Finnish (14) and Russian (16) are offered when a copy has their texts,
+untested (the GOG copy has neither).
 
 #### Window
 

@@ -47,7 +47,70 @@ static struct {
     char detail[1500];
 } modal;
 
-static bool language_open;
+static bool language_open, game_language_open, reload_pictures;
+
+/* The game's languages the runtime can show, by the index of
+ * Txt/S4_Texts.dat<n> (docs/game-notes.md, Language), each in its own name */
+static const struct {
+    int index;
+    const char *name;
+} game_languages[] = {
+    {0, "English"}, {1, "Deutsch"},  {2, "Français"}, {3, "Español"}, {4, "Italiano"},
+    {5, "Polski"},  {8, "Svenska"},  {9, "Dansk"},    {10, "Norsk"},  {11, "Magyar"},
+    {13, "Čeština"}, {14, "Suomi"}, {16, "Русский"},
+};
+#define NGAME_LANGUAGES (sizeof game_languages / sizeof game_languages[0])
+
+/* what the copy has, and its own choice from its Config/MiscData1.cfg */
+static struct {
+    bool have[NGAME_LANGUAGES];
+    int installed;
+} copy_languages;
+
+static void scan_languages(void)
+{
+    memset(&copy_languages, 0, sizeof copy_languages);
+    if (!game_path[0])
+        return;
+    char *lib = find_file(game_path, "game.lib"), *txt = find_file(game_path, "Txt");
+    for (size_t i = 0; i < NGAME_LANGUAGES; i++) {
+        char name[32];
+        snprintf(name, sizeof name, "S4_Texts.dat%d", game_languages[i].index);
+        char *loose = txt ? find_file(txt, name) : NULL;
+        copy_languages.have[i] = loose || (lib && lib_has(lib, name));
+        free(loose);
+    }
+    free(lib);
+    free(txt);
+    char *dir = find_file(game_path, "Config"), *cfg = dir ? find_file(dir, "MiscData1.cfg") : NULL;
+    FILE *f = cfg ? fopen(cfg, "rb") : NULL;
+    if (f) {
+        char text[4096];
+        text[fread(text, 1, sizeof text - 1, f)] = 0;
+        fclose(f);
+        const char *key = strstr(text, "Language"), *eq = key ? strchr(key, '=') : NULL;
+        if (eq)
+            copy_languages.installed = atoi(eq + 1);
+    }
+    free(dir);
+    free(cfg);
+}
+
+static int game_language_now(void)
+{
+    int chosen = settings_get(SET_GAME_LANGUAGE, -1);
+    return chosen >= 0 ? chosen : copy_languages.installed;
+}
+
+static const char *language_name(int index)
+{
+    static char other[16];
+    for (size_t i = 0; i < NGAME_LANGUAGES; i++)
+        if (game_languages[i].index == index)
+            return game_languages[i].name;
+    snprintf(other, sizeof other, "%d", index);
+    return other;
+}
 
 /* The game's menu pictures (s4pics.c); without them the pages draw their own
  * look. The windows' scroll and bars are drawn (drawn.c) until the game's are known. */
@@ -453,7 +516,7 @@ static void load_game_pictures(void)
     } decor[] = {{185, 769, 18}, {187, 607, 0}, {188, 0, 524}, {189, 0, 470}, {190, 10, 19}, {191, 729, 212}};
     Picture main_pic = {0}, sub_pic = {0};
     bool ok = picture_load(53, &main_pic) && picture_load(53, &sub_pic) && main_pic.w == UI_W && main_pic.h == UI_H &&
-              layer(&main_pic, 44, 0, 0) && layer(&main_pic, 131, 553, 43) && layer(&sub_pic, 42, 0, 0) &&
+              layer(&main_pic, 44, 0, 0) && layer(&main_pic, game_language_now() == 1 ? 130 : 131, 553, 43) && layer(&sub_pic, 42, 0, 0) &&
               layer(&sub_pic, 184, 213, 4) && layer(&sub_pic, 184, 554, 4) && layer(&sub_pic, 192, 735, 486) &&
               layer(&sub_pic, 193, 711, 579);
     for (size_t i = 0; ok && i < sizeof decor / sizeof *decor; i++)
@@ -500,6 +563,7 @@ static bool bar_down(Picture *p) { return drawn_bar(p, true); }
 
 static void load_pictures(void)
 {
+    scan_languages();
     load_game_pictures();
     if (pics.ok)
         return;
@@ -532,6 +596,8 @@ static void version_line(float x, float y)
  * top of the writing and sets scroll_bottom to the rod */
 #define SCROLL_X 160.f
 #define SCROLL_W 480.f
+/* from the scroll's top to its writing, and from the buttons to its foot */
+#define SCROLL_ROOM (72.f + 22.f)
 static float scroll_bottom;
 
 static float scroll_at(float y0, float h)
@@ -582,6 +648,48 @@ static void language_window(void)
         language_open = false;
 }
 
+static void pick_game_language(int index)
+{
+    settings_set(SET_GAME_LANGUAGE, index);
+    game_language_open = false;
+    /* the main menu's logo is the language's; textures are not freed mid-frame */
+    reload_pictures = true;
+}
+
+/* As installed across the top, the copy's languages in three columns below */
+static void game_language_window(void)
+{
+    ui_dim();
+    ui_block(false);
+    int chosen = settings_get(SET_GAME_LANGUAGE, -1), n = 0;
+    for (size_t i = 0; i < NGAME_LANGUAGES; i++)
+        n += copy_languages.have[i];
+    const float step = 34, bh = 28, cw = 150, gap = 15;
+    float h = SCROLL_ROOM + ui_line_height(FONT_PAGE) + 10 + step * (1 + (n + 2) / 3) + 20;
+    ui_ink(true);
+    float y = scroll_title(scroll(h), tr(T_GAME_LANGUAGE_TITLE));
+    ui_ink(false);
+    char name[96], label[112];
+    snprintf(name, sizeof name, tr(T_AS_INSTALLED), language_name(copy_languages.installed));
+    snprintf(label, sizeof label, chosen < 0 ? "> %s <" : "%s", name);
+    if (ui_picture_button((UI_W - 2 * cw - gap) / 2, y, 2 * cw + gap, bh, pics.bar[0], pics.bar[1], label))
+        pick_game_language(-1);
+    y += step;
+    int k = 0;
+    for (size_t i = 0; i < NGAME_LANGUAGES; i++) {
+        if (!copy_languages.have[i])
+            continue;
+        snprintf(label, sizeof label, game_languages[i].index == chosen ? "> %s <" : "%s", game_languages[i].name);
+        if (ui_picture_button(SCROLL_X + (float)(k % 3) * (cw + gap), y + (float)(k / 3) * step, cw, bh, pics.bar[0],
+                              pics.bar[1], label))
+            pick_game_language(game_languages[i].index);
+        k++;
+    }
+    if (ui_picture_button((UI_W - 260) / 2, scroll_bottom - 46, 260, 30, pics.bar[0], pics.bar[1], tr(T_BACK)) ||
+        ui_key(SDLK_ESCAPE))
+        game_language_open = false;
+}
+
 static void header(void)
 {
     ui_logo(46, 22, 104);
@@ -597,13 +705,11 @@ static float first_top(float h)
 {
     return roundf(HEADER_H + (UI_H - HEADER_H - (52 + SDL_min(h, 350.f) + 46)) / 2);
 }
-/* from the scroll's top to its writing, and from the buttons to its foot */
-#define SCROLL_ROOM (72.f + 22.f)
 
 /* a window above the first start replaces its scroll rather than stacking on it */
 static bool window_open(void)
 {
-    return modal.open || language_open;
+    return modal.open || language_open || game_language_open;
 }
 
 static void page_welcome(bool *quit)
@@ -775,6 +881,9 @@ static void page_settings(void)
     char label[160];
     if (sub_button(tr(T_SET_LANGUAGE)))
         language_open = true;
+    snprintf(label, sizeof label, tr(T_SET_GAME_LANGUAGE), language_name(game_language_now()));
+    if (sub_button(label))
+        game_language_open = true;
     bool gpu = !patch_on(P_SOFTWARE_RENDER);
     snprintf(label, sizeof label, tr(T_SET_RENDERER), tr(gpu ? T_RENDER_GPU : T_RENDER_SOFTWARE));
     if (sub_button(label))
@@ -897,7 +1006,11 @@ int launcher_run(int argc, char **argv)
         if (child.proc)
             continue;           /* hidden while the game runs */
         ui_begin();
-        ui_block(modal.open || language_open);
+        if (reload_pictures) {
+            reload_pictures = false;
+            load_pictures();
+        }
+        ui_block(window_open());
         switch (page) {
         case PAGE_WELCOME: page_welcome(&quit); break;
         case PAGE_TRANSLATE: page_translate(); break;
@@ -908,6 +1021,8 @@ int launcher_run(int argc, char **argv)
         }
         if (language_open && !modal.open)
             language_window();
+        if (game_language_open && !modal.open)
+            game_language_window();
         if (modal.open)
             draw_modal();
         again = ui_end();

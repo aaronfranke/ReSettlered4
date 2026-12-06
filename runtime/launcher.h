@@ -55,6 +55,9 @@ typedef enum {
     T_OPEN_LOG,
     T_OPEN_LOG_SHORT,
     T_LANGUAGE_TITLE,
+    T_SET_GAME_LANGUAGE,    /* %s: the language's own name */
+    T_GAME_LANGUAGE_TITLE,
+    T_AS_INSTALLED,         /* %s: the copy's own language */
     T_COUNT
 } Text;
 
@@ -70,6 +73,8 @@ typedef struct {
 bool pictures_open(const char *game_dir);
 void pictures_close(void);
 bool picture_load(int index, Picture *p);
+/* whether gfx.lib or game.lib at path holds a file of that name */
+bool lib_has(const char *path, const char *name);
 void picture_free(Picture *p);
 void picture_draw(Picture *p, const Picture *q, int x, int y);
 

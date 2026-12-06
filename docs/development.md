@@ -71,6 +71,11 @@ build/resettlered4 -g orig --headless --user-dir SCRATCH/user
 | `--log FILE` | also write the log to a file |
 | `--screenshot F` | write the last frame to `F` (BMP) at exit and on a stop |
 | `--exit-after MS` | leave after `MS` milliseconds; with `--screenshot` a test of what the game shows |
+| `--click MS:X,Y` | left click at `X,Y` (display mode pixels) after `MS` milliseconds; repeatable, works headless |
+
+The main menu is up about 15 to 20 seconds into a headless run. For
+example, `--click 22000:630,254 --exit-after 30000 --screenshot shot.bmp`
+opens "Single Player" and saves that screen.
 | `-v` | log every native call with its caller |
 
 Tests use a scratch user folder, never a player's real data. The runtime

@@ -61,6 +61,7 @@ static void usage(void)
             "  --log FILE      also write the log to FILE\n"
             "  --screenshot F  write the last frame to F (BMP) at exit and on a stop\n"
             "  --exit-after MS leave after MS milliseconds (for tests)\n"
+            "  --click MS:X,Y  left click at X,Y after MS milliseconds (for tests, repeatable)\n"
             "  -v              log every native call\n");
     exit(1);
 }
@@ -80,7 +81,13 @@ int main(int argc, char **argv)
             opt.screenshot = argv[++i];
         else if (!strcmp(a, "--exit-after") && i + 1 < argc)
             opt.exit_after_ms = (unsigned)strtoul(argv[++i], NULL, 10);
-        else if (!strcmp(a, "--log") && i + 1 < argc)
+        else if (!strcmp(a, "--click") && i + 1 < argc) {
+            unsigned ms;
+            int x, y;
+            if (sscanf(argv[++i], "%u:%d,%d", &ms, &x, &y) != 3)
+                usage();
+            video_add_click(ms, x, y);
+        } else if (!strcmp(a, "--log") && i + 1 < argc)
             log_path = argv[++i];
         else if (!strcmp(a, "-v"))
             opt.verbose++;

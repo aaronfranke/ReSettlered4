@@ -47,6 +47,8 @@ void video_set_mode(int w, int h)
         if (!SDL_CreateWindowAndRenderer("The Settlers IV", w * s, h * s, SDL_WINDOW_RESIZABLE, &window, &renderer))
             fatal("SDL window: %s", SDL_GetError());
         video_show_cursor(cursor_shown);
+        /* WM_CHAR for typed text (player names, chat) */
+        SDL_StartTextInput(window);
     }
     /* the frame keeps its aspect and fills the window, with bars if needed */
     SDL_SetRenderLogicalPresentation(renderer, w, h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
@@ -87,6 +89,135 @@ void video_present_rgb565(uint32_t pixels, int pitch, int w, int h)
     video_pump();
 }
 
+/* Scripted clicks: press at the given time, release 100 ms later, so
+ * the game sees the button down for a few frames as with a real click. */
+typedef struct {
+    unsigned ms;
+    int x, y, stage;            /* 0 waiting, 1 pressed, 2 done */
+} Click;
+
+#define MAX_CLICKS 32
+static Click clicks[MAX_CLICKS];
+static int nclicks;
+
+void video_add_click(unsigned ms, int x, int y)
+{
+    if (nclicks == MAX_CLICKS)
+        fatal("more than %d --click options", MAX_CLICKS);
+    clicks[nclicks++] = (Click){ms, x, y, 0};
+}
+
+static void run_clicks(void)
+{
+    uint64_t now = SDL_GetTicks();
+    for (int i = 0; i < nclicks; i++) {
+        Click *c = &clicks[i];
+        if (c->stage == 0 && now >= c->ms) {
+            rt_log("--click %u:%d,%d", c->ms, c->x, c->y);
+            window_mouse_move(c->x, c->y);
+            window_mouse_button(0, true);
+            c->stage = 1;
+        } else if (c->stage == 1 && now >= c->ms + 100) {
+            window_mouse_button(0, false);
+            c->stage = 2;
+        }
+    }
+}
+
+/* SDL key to Windows virtual key code. Letters follow the keyboard
+ * layout (the key that types 'z' is VK_Z), everything else the key's
+ * position. *ext marks the keys Windows flags as extended. */
+static int virtual_key(const SDL_KeyboardEvent *k, bool *ext)
+{
+    *ext = false;
+    SDL_Keycode kc = k->key;
+    if (kc >= 'a' && kc <= 'z')
+        return (int)(kc - 'a' + 'A');
+    SDL_Scancode s = k->scancode;
+    if (s >= SDL_SCANCODE_A && s <= SDL_SCANCODE_Z)
+        return 'A' + (s - SDL_SCANCODE_A);
+    if (s >= SDL_SCANCODE_1 && s <= SDL_SCANCODE_9)
+        return '1' + (s - SDL_SCANCODE_1);
+    if (s == SDL_SCANCODE_0)
+        return '0';
+    if (s >= SDL_SCANCODE_F1 && s <= SDL_SCANCODE_F12)
+        return 0x70 + (s - SDL_SCANCODE_F1);
+    if (s >= SDL_SCANCODE_KP_1 && s <= SDL_SCANCODE_KP_9)
+        return 0x61 + (s - SDL_SCANCODE_KP_1);
+    switch (s) {
+    case SDL_SCANCODE_KP_0: return 0x60;
+    case SDL_SCANCODE_RETURN: return 0x0d;
+    case SDL_SCANCODE_KP_ENTER: *ext = true; return 0x0d;
+    case SDL_SCANCODE_ESCAPE: return 0x1b;
+    case SDL_SCANCODE_BACKSPACE: return 0x08;
+    case SDL_SCANCODE_TAB: return 0x09;
+    case SDL_SCANCODE_SPACE: return 0x20;
+    case SDL_SCANCODE_PAUSE: return 0x13;
+    case SDL_SCANCODE_LSHIFT: case SDL_SCANCODE_RSHIFT: return 0x10;
+    case SDL_SCANCODE_RCTRL: *ext = true; return 0x11;
+    case SDL_SCANCODE_LCTRL: return 0x11;
+    case SDL_SCANCODE_RALT: *ext = true; return 0x12;
+    case SDL_SCANCODE_LALT: return 0x12;
+    case SDL_SCANCODE_KP_MULTIPLY: return 0x6a;
+    case SDL_SCANCODE_KP_PLUS: return 0x6b;
+    case SDL_SCANCODE_KP_MINUS: return 0x6d;
+    case SDL_SCANCODE_KP_PERIOD: return 0x6e;
+    case SDL_SCANCODE_KP_DIVIDE: *ext = true; return 0x6f;
+    case SDL_SCANCODE_PAGEUP: *ext = true; return 0x21;
+    case SDL_SCANCODE_PAGEDOWN: *ext = true; return 0x22;
+    case SDL_SCANCODE_END: *ext = true; return 0x23;
+    case SDL_SCANCODE_HOME: *ext = true; return 0x24;
+    case SDL_SCANCODE_LEFT: *ext = true; return 0x25;
+    case SDL_SCANCODE_UP: *ext = true; return 0x26;
+    case SDL_SCANCODE_RIGHT: *ext = true; return 0x27;
+    case SDL_SCANCODE_DOWN: *ext = true; return 0x28;
+    case SDL_SCANCODE_INSERT: *ext = true; return 0x2d;
+    case SDL_SCANCODE_DELETE: *ext = true; return 0x2e;
+    default: return 0;
+    }
+}
+
+/* the PC (set 1) scan code Windows reports in lParam, for the keys games
+ * look at; 0 for the rest */
+static int pc_scancode(SDL_Scancode s)
+{
+    static const struct { SDL_Scancode s; uint8_t pc; } map[] = {
+        {SDL_SCANCODE_ESCAPE, 0x01}, {SDL_SCANCODE_RETURN, 0x1c}, {SDL_SCANCODE_SPACE, 0x39},
+        {SDL_SCANCODE_BACKSPACE, 0x0e}, {SDL_SCANCODE_TAB, 0x0f}, {SDL_SCANCODE_LSHIFT, 0x2a},
+        {SDL_SCANCODE_RSHIFT, 0x36}, {SDL_SCANCODE_LCTRL, 0x1d}, {SDL_SCANCODE_RCTRL, 0x1d},
+        {SDL_SCANCODE_LALT, 0x38}, {SDL_SCANCODE_RALT, 0x38}, {SDL_SCANCODE_UP, 0x48},
+        {SDL_SCANCODE_DOWN, 0x50}, {SDL_SCANCODE_LEFT, 0x4b}, {SDL_SCANCODE_RIGHT, 0x4d},
+        {SDL_SCANCODE_F1, 0x3b}, {SDL_SCANCODE_F2, 0x3c}, {SDL_SCANCODE_F3, 0x3d}, {SDL_SCANCODE_F4, 0x3e},
+        {SDL_SCANCODE_F5, 0x3f}, {SDL_SCANCODE_F6, 0x40}, {SDL_SCANCODE_F7, 0x41}, {SDL_SCANCODE_F8, 0x42},
+        {SDL_SCANCODE_F9, 0x43}, {SDL_SCANCODE_F10, 0x44}, {SDL_SCANCODE_F11, 0x57}, {SDL_SCANCODE_F12, 0x58},
+    };
+    for (size_t i = 0; i < sizeof map / sizeof *map; i++)
+        if (map[i].s == s)
+            return map[i].pc;
+    return 0;
+}
+
+/* UTF-8 text from SDL as WM_CHAR in Windows-1252, the game's code page;
+ * characters outside it are dropped */
+static void post_text(const char *t)
+{
+    static const uint16_t high[32] = {
+        0x20ac, 0, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017d, 0,
+        0, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0, 0x017e,
+        0x0178,
+    };
+    while (*t) {
+        Uint32 cp = SDL_StepUTF8(&t, NULL);
+        if (cp < 0x80 || (cp >= 0xa0 && cp <= 0xff)) {
+            window_char((uint8_t)cp);
+            continue;
+        }
+        for (int i = 0; i < 32; i++)
+            if (high[i] && high[i] == cp)
+                window_char((uint8_t)(0x80 + i));
+    }
+}
+
 static int clamp_i(int v, int n) { return v < 0 ? 0 : v >= n ? n - 1 : v; }
 
 /* The game draws its own pointer and hides the system one; the host
@@ -109,6 +240,7 @@ void video_pump(void)
         rt_log("--exit-after %u reached", opt.exit_after_ms);
         exit(0);
     }
+    run_clicks();
     if (!window)
         return;
     SDL_Event e;
@@ -117,6 +249,17 @@ void video_pump(void)
         case SDL_EVENT_QUIT:
             /* the game decides what closing means, as with Alt+F4 */
             window_post(0x10, 0, 0);    /* WM_CLOSE */
+            break;
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP: {
+            bool ext;
+            int vk = virtual_key(&e.key, &ext);
+            if (vk)
+                window_key(vk, pc_scancode(e.key.scancode), ext, e.type == SDL_EVENT_KEY_DOWN, e.key.repeat);
+            break;
+        }
+        case SDL_EVENT_TEXT_INPUT:
+            post_text(e.text.text);
             break;
         case SDL_EVENT_MOUSE_MOTION:
             SDL_ConvertEventToRenderCoordinates(renderer, &e);

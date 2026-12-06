@@ -168,6 +168,13 @@ bool ddraw_is_3d_surface(uint32_t obj);
 void window_post(uint32_t msg, uint32_t wp, uint32_t lp);
 /* host mouse input in display mode pixels; button 0 left, 1 right, 2 middle */
 void window_mouse_move(int x, int y);
+/* host key state by Windows virtual key code */
+void window_key_state(int vk, bool down);
+void window_key(int vk, int scancode, bool extended, bool down, bool repeat);
+void window_char(uint8_t c);
+/* DirectDraw exclusive fullscreen: the window covers the screen and shows;
+ * false when a window procedure left through an exception */
+bool window_cover_screen(uint32_t hwnd, int w, int h);
 void window_mouse_button(int button, bool down);
 bool window_mouse_down(int button);
 extern const NativeExport dbghelp_exports[];
@@ -191,6 +198,8 @@ void video_pump(void);
 void video_show_cursor(bool show);
 /* --screenshot: the last frame as a BMP file (at exit and on a stop) */
 void video_save_screenshot(void);
+/* --click MS:X,Y: a scripted left click for tests, in display mode pixels */
+void video_add_click(unsigned ms, int x, int y);
 
 /* ---- win32/kernel32.c ---- */
 extern const NativeExport kernel32_exports[];

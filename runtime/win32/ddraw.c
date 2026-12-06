@@ -290,6 +290,8 @@ static void dd_SetDisplayMode(void)
     mode_h = h;
     mode_bpp = bpp;
     video_set_mode(w, h);
+    if ((coop_flags & 0x11) == 0x11 && !window_cover_screen(coop_hwnd, w, h))  /* DDSCL_FULLSCREEN | DDSCL_EXCLUSIVE */
+        return;
     RET_STD(6, DD_OK);
 }
 

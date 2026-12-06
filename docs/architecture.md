@@ -239,11 +239,19 @@ window sends `WM_SHOWWINDOW`, the activation messages (`WM_ACTIVATEAPP`,
 `PeekMessageA` and `GetMessageA` return posted messages, then `WM_QUIT`,
 then due `WM_TIMER`s. A window has no frame: its client area is the
 whole window. Mouse motion and buttons from SDL become `WM_MOUSEMOVE`
-and the button messages, in display mode pixels; `GetCursorPos`,
-`SetCursorPos` and `ClipCursor` work on that position, and
-`ShowCursor`/`SetCursor` show or hide the host pointer. In a headless
-run there is no input; `GetMessageA` with nothing to wait for stops
-loudly.
+and the button messages, in display mode pixels, sent as Windows does to
+the window with the capture or else the visible top-level window under
+the pointer. The game's window stays hidden until DirectDraw's exclusive
+fullscreen `SetDisplayMode` makes it cover the screen and shows it
+(`window_cover_screen`), as the real DirectDraw does. Keys become
+`WM_KEYDOWN`/`WM_KEYUP` (`WM_SYSKEY*` with Alt) with Windows virtual key
+codes and scan codes, typed text `WM_CHAR` in code page 1252; they go to
+the main window, since the game's window is never activated.
+`GetKeyState` and `GetAsyncKeyState` read one key table that the mouse
+buttons share. `GetCursorPos`, `SetCursorPos` and `ClipCursor` work on
+the pointer position, and `ShowCursor`/`SetCursor` show or hide the host
+pointer. In a headless run there is no input except `--click`;
+`GetMessageA` with nothing to wait for stops loudly.
 
 ### Loud stops
 

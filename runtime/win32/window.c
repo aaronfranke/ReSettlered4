@@ -521,36 +521,53 @@ static void u_ScreenToClient(void)
     RET_STD(2, 1);
 }
 
-/* SetWindowPos(hwnd, after, x, y, cx, cy, flags) */
-static void u_SetWindowPos(void)
+/* False when a window procedure left through an exception */
+static bool set_window_pos(uint32_t hwnd, int32_t x, int32_t y, int32_t cx, int32_t cy, uint32_t flags)
 {
-    uint32_t hwnd = ARG(0), flags = ARG(6), r;
+    uint32_t r;
     Window *w = need_win(hwnd, "SetWindowPos");
-    LOGV("SetWindowPos(0x%08x, %d,%d %dx%d, 0x%x)", hwnd, (int32_t)ARG(2), (int32_t)ARG(3), (int32_t)ARG(4),
-         (int32_t)ARG(5), flags);
+    LOGV("SetWindowPos(0x%08x, %d,%d %dx%d, 0x%x)", hwnd, x, y, cx, cy, flags);
     bool move = !(flags & 2), size = !(flags & 1);              /* SWP_NOMOVE, SWP_NOSIZE */
     if (move) {
-        w->x = (int32_t)ARG(2);
-        w->y = (int32_t)ARG(3);
+        w->x = x;
+        w->y = y;
     }
     if (size) {
-        w->w = (int32_t)ARG(4);
-        w->h = (int32_t)ARG(5);
+        w->w = cx;
+        w->h = cy;
     }
     if (size && !send(hwnd, WM_SIZE, 0, ((uint32_t)w->h << 16) | (uint16_t)w->w, &r))
-        return;
+        return false;
     if (move && !send(hwnd, WM_MOVE, 0, ((uint32_t)w->y << 16) | (uint16_t)w->x, &r))
-        return;
+        return false;
     if ((flags & 0x40) && !w->visible) {                        /* SWP_SHOWWINDOW */
         w->visible = true;
         if (!send(hwnd, WM_SHOWWINDOW, 1, 0, &r))
-            return;
+            return false;
     } else if ((flags & 0x80) && w->visible) {                  /* SWP_HIDEWINDOW */
         w->visible = false;
         if (!send(hwnd, WM_SHOWWINDOW, 0, 0, &r))
-            return;
+            return false;
     }
-    RET_STD(7, 1);
+    return true;
+}
+
+/* SetWindowPos(hwnd, after, x, y, cx, cy, flags) */
+static void u_SetWindowPos(void)
+{
+    if (set_window_pos(ARG(0), (int32_t)ARG(2), (int32_t)ARG(3), (int32_t)ARG(4), (int32_t)ARG(5), ARG(6)))
+        RET_STD(7, 1);
+}
+
+/* DirectDraw's exclusive fullscreen mode makes its window cover the
+ * screen and shows it, without activating it (SWP_SHOWWINDOW |
+ * SWP_NOACTIVATE). The game creates its window hidden and relies on this:
+ * mouse input goes to the visible window under the pointer. */
+bool window_cover_screen(uint32_t hwnd, int w, int h)
+{
+    if (!win(hwnd))
+        return true;
+    return set_window_pos(hwnd, 0, 0, w, h, 0x40 | 0x10);
 }
 
 /* ---- the message queue ---- */
@@ -571,14 +588,28 @@ static uint32_t msg_time(void) { return (uint32_t)(host_time_us() / 1000); }
 /* the pointer in screen pixels, as GetCursorPos and every message report it */
 static int32_t cursor_x, cursor_y;
 
-void window_post(uint32_t msg, uint32_t wp, uint32_t lp)
+static void post_to(uint32_t hwnd, uint32_t msg, uint32_t wp, uint32_t lp)
 {
-    if (!active_hwnd)
+    if (!hwnd)
         return;
     if (qlen == QUEUE_MAX)
         fatal("message queue full (%u messages); is the game still pumping it?", QUEUE_MAX);
-    queue[(qhead + qlen++) % QUEUE_MAX] = (Msg){active_hwnd, msg, wp, lp, msg_time(), cursor_x, cursor_y};
+    queue[(qhead + qlen++) % QUEUE_MAX] = (Msg){hwnd, msg, wp, lp, msg_time(), cursor_x, cursor_y};
 }
+
+/* The first top-level window, for messages from the host (closing) when
+ * no window is active, as with the game's hidden fullscreen window */
+static uint32_t main_window(void)
+{
+    if (active_hwnd)
+        return active_hwnd;
+    for (int i = 0; i < MAX_WINDOWS; i++)
+        if (windows[i].used && !(windows[i].style & WS_CHILD))
+            return HWND_BASE + 4 * (uint32_t)i;
+    return 0;
+}
+
+void window_post(uint32_t msg, uint32_t wp, uint32_t lp) { post_to(main_window(), msg, wp, lp); }
 
 /* ---- the mouse ---- */
 
@@ -602,14 +633,82 @@ static void clamp_cursor(void)
         cursor_y = clip_rect[3] - 1;
 }
 
-/* The game window covers the screen, so screen and client positions
- * agree; video.c reports them in display mode pixels. */
+static uint32_t capture_hwnd;
+
+/* Key state by virtual key: bit 7 down, bit 0 toggled (GetKeyState). The
+ * mouse buttons are keys too: VK_LBUTTON 1, VK_RBUTTON 2, VK_MBUTTON 4. */
+static uint8_t key_state[256];
+
+void window_key_state(int vk, bool down)
+{
+    if (vk <= 0 || vk > 255)
+        return;
+    if (down && !(key_state[vk] & 0x80))
+        key_state[vk] ^= 1;
+    key_state[vk] = (uint8_t)((key_state[vk] & 1) | (down ? 0x80 : 0));
+}
+
+/* A key from the host: WM_KEYDOWN/WM_KEYUP, or WM_SYSKEYDOWN/UP while Alt
+ * is held, to the game's window. lParam carries the repeat count 1, the
+ * scan code, the extended flag and on release the previous-state and
+ * transition bits, as Windows sets them. The game's window is never
+ * activated (it stays hidden until DirectDraw shows it), so keys go to
+ * the main window. */
+void window_key(int vk, int scancode, bool extended, bool down, bool repeat)
+{
+    window_key_state(vk, down);
+    bool alt = key_state[0x12] & 0x80;
+    uint32_t msg = (alt || vk == 0x12 ? 0x104 : 0x100) + !down;
+    uint32_t lp = 1 | (uint32_t)(scancode & 0xff) << 16 | (extended ? 1u << 24 : 0) | (alt ? 1u << 29 : 0);
+    if (!down)
+        lp |= 3u << 30;
+    else if (repeat)
+        lp |= 1u << 30;
+    post_to(main_window(), msg, (uint32_t)vk, lp);
+}
+
+/* typed text, one Windows-1252 character */
+void window_char(uint8_t c) { post_to(main_window(), 0x102, c, 1); }   /* WM_CHAR */
+
+/* GetKeyState(vk): SHORT, negative while down, bit 0 toggled. The state is
+ * the host's at the time the message queue was last read, which is when
+ * Windows updates it too. */
+static void u_GetKeyState(void)
+{
+    uint8_t k = key_state[ARG(0) & 0xff];
+    RET_STD(1, (k & 0x80 ? 0xff80u : 0) | (k & 1));
+}
+
+/* GetAsyncKeyState(vk): 0x8000 while down */
+static void u_GetAsyncKeyState(void) { RET_STD(1, key_state[ARG(0) & 0xff] & 0x80 ? 0x8000u : 0); }
+
+/* Mouse messages go to the window that has the capture, else to the
+ * visible top-level window under the pointer, with client coordinates.
+ * Child windows: none in this game so far. */
+static void post_mouse(uint32_t msg)
+{
+    uint32_t hwnd = capture_hwnd;
+    for (int i = 0; !hwnd && i < MAX_WINDOWS; i++) {
+        const Window *w = &windows[i];
+        if (w->used && w->visible && !(w->style & WS_CHILD) && cursor_x >= w->x && cursor_y >= w->y &&
+            cursor_x < w->x + w->w && cursor_y < w->y + w->h)
+            hwnd = HWND_BASE + 4 * (uint32_t)i;
+    }
+    const Window *w = win(hwnd);
+    if (!w)
+        return;
+    int32_t cx = cursor_x - w->x, cy = cursor_y - w->y;
+    post_to(hwnd, msg, buttons, ((uint32_t)(uint16_t)cy << 16) | (uint16_t)cx);
+}
+
+/* video.c reports the pointer in display mode pixels, which are screen
+ * pixels: the display mode is the screen. */
 void window_mouse_move(int x, int y)
 {
     cursor_x = x;
     cursor_y = y;
     clamp_cursor();
-    window_post(0x200, buttons, ((uint32_t)cursor_y << 16) | (uint16_t)cursor_x);  /* WM_MOUSEMOVE */
+    post_mouse(0x200);          /* WM_MOUSEMOVE */
 }
 
 /* button 0 left, 1 right, 2 middle */
@@ -618,11 +717,27 @@ void window_mouse_button(int button, bool down)
     static const uint32_t mk[3] = {0x1, 0x2, 0x10}, down_msg[3] = {0x201, 0x204, 0x207};
     if (button < 0 || button > 2)
         return;
+    static const int vk[3] = {1, 2, 4};
     if (down)
         buttons |= mk[button];
     else
         buttons &= ~mk[button];
-    window_post(down_msg[button] + !down, buttons, ((uint32_t)cursor_y << 16) | (uint16_t)cursor_x);
+    window_key_state(vk[button], down);
+    post_mouse(down_msg[button] + !down);
+}
+
+static void u_SetCapture(void)
+{
+    uint32_t old = capture_hwnd;
+    need_win(ARG(0), "SetCapture");
+    capture_hwnd = ARG(0);
+    RET_STD(1, old);
+}
+
+static void u_ReleaseCapture(void)
+{
+    capture_hwnd = 0;
+    RET_STD(0, 1);
 }
 
 bool window_mouse_down(int button) { return button >= 0 && button <= 2 && (buttons & (button == 2 ? 0x10u : 1u << button)); }
@@ -840,6 +955,10 @@ const NativeExport window_exports[] = {
     {"user32", "GetForegroundWindow", u_GetForegroundWindow},
     {"user32", "GetWindowLongA", u_GetWindowLongA},
     {"user32", "SetCursor", u_SetCursor},
+    {"user32", "SetCapture", u_SetCapture},
+    {"user32", "GetKeyState", u_GetKeyState},
+    {"user32", "GetAsyncKeyState", u_GetAsyncKeyState},
+    {"user32", "ReleaseCapture", u_ReleaseCapture},
     {"user32", "ShowCursor", u_ShowCursor},
     {"user32", "GetCursorPos", u_GetCursorPos},
     {"user32", "SetCursorPos", u_SetCursorPos},

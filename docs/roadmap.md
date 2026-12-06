@@ -39,11 +39,12 @@ in its main loop (`docs/game-notes.md`, Start-up, steps 1 to 16).
 
 ## 4. Input and the menus: in progress
 
-Done: mouse motion and buttons reach the message queue; pointer
-functions. Not tested by hand yet.
+Done: mouse and keyboard reach the game's window; a click on "Single
+Player" opens that screen (tested with `--click`). Keyboard input is
+not tested yet.
 
 Next:
-- the menus working with the mouse, keyboard input;
+- the other menu screens, keyboard tested;
 - the language from the host locale with a command-line override,
   English as fallback (owner's decision);
 - the switchable software-rendering patch (LandscapeHardware and
@@ -80,6 +81,5 @@ II), Linux and macOS builds and their packaging.
 - `mp3dec.asi` (the music decoder) is only 48% covered, so music will
   find missing code.
 - Direct3D 7 has a device but draws nothing; any drawing call stops.
-- No keyboard input yet.
 - The menu shows English labels although the game is told German; not
   understood yet (`docs/game-notes.md`, Open questions).

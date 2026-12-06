@@ -12,9 +12,11 @@ The whole game is translated (22 modules) and runs natively up to the
 without a sound device, the graphics and sound archives mapped, the
 slideshow skipped, then the menu drawn frame after frame in the main
 loop and shown in an SDL3 window. Checked by screenshot (background, ten
-buttons with labels, copyright and version line, colours right). Tested
-headless and windowed for a few seconds each. **Not tested:** clicking
-in the menu, keyboard, a full Linux build (recompiler and runtime
+buttons with labels, copyright and version line, colours right). Mouse
+input works: a scripted click (`--click 22000:630,254`) on "Single
+Player" opens that screen, checked by screenshot, headless and windowed.
+Keyboard input is implemented (virtual keys, `WM_CHAR`) but **not
+tested**. Also not tested: a full Linux build (recompiler and runtime
 objects compile there, the program has not been linked or run).
 
 Milestones 1 to 3 of `docs/roadmap.md` are done, milestone 4 (input and
@@ -172,16 +174,16 @@ targets in `config/msvcrt-6.00.8797.json` `extra_entries`.
 
 ## Next, in order
 
-1. **Menu with the mouse.** Run windowed, click "Single Player" and the
-   others, implement what stops. Mouse events are wired
-   (`window_mouse_move`, `window_mouse_button` in `window.c`, from SDL in
-   `video.c`) but untested. `EventEngine` pumps messages
-   (`PeekMessageA` at 0x184015c1); S4_Main reads `GetCursorPos` per
-   frame (0x4eabf7) and imports `GetAsyncKeyState`, `SetCapture`,
-   `ReleaseCapture`.
-2. **Keyboard.** SDL key events to `WM_KEYDOWN`, `WM_KEYUP`, `WM_CHAR`
-   with Windows virtual key codes; `GetAsyncKeyState` for keys and mouse
-   buttons (`window_mouse_down` exists).
+1. **The other menu screens.** Click through them with `--click`
+   (several per run, each with its own time) and implement what stops.
+   Mouse messages go to the visible window under the pointer; the game's
+   window becomes visible when DirectDraw sets the fullscreen mode
+   (`window_cover_screen`). Single Player opens; its buttons and the
+   map list are next.
+2. **Keyboard.** Implemented in `video.c` (SDL to virtual keys, text to
+   `WM_CHAR`) and `window.c` (`window_key`, key table for `GetKeyState`
+   and `GetAsyncKeyState`); test it windowed, for example a player name
+   field. A `--key` test option like `--click` may help.
 3. **Language** (owner's decision): host locale to `GetLocaleInfoA`
    (types `LOCALE_SABBREVLANGNAME` 0x03 and `LOCALE_ILANGUAGE` 0x01 so
    far), a command-line option to override, English as fallback. First
@@ -211,6 +213,18 @@ targets in `config/msvcrt-6.00.8797.json` `extra_entries`.
   logs it and goes on.
 
 ## Open questions for the owner
+
+- Later, not now: releases like ReSettlered II's, with a launcher that
+  runs the recompiler and libtcc on the player's machine, since nothing
+  derived from the game may be distributed. Estimated a few days: the
+  generated code uses only `__builtin_expect`, `__builtin_parity`, one
+  weak alias and `aligned`/`format` attributes, which TinyCC handles or
+  can do without; ReSettlered II's `module_tcc.c`, launcher and install
+  code can be followed. The open risk is speed: TinyCC does not optimise,
+  and Settlers IV's software renderer is translated code. Measure the
+  frame time with a TinyCC build before deciding. TinyCC could also cut
+  the development build time (a clean build takes minutes, nearly all of
+  it compiling `gen/`, about 88 MB of C in 207 files).
 
 - Readable names in the generated code: demangled DLL exports, RTTI class
   names for vtable functions, import thunk names, and a names list per

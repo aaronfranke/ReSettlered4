@@ -277,7 +277,13 @@ configuration (read by `f_004e8490`):
 In fullscreen mode (`gfxfullscreen` != 0) the window stays hidden
 (`ShowWindow(hwnd, SW_HIDE)` at 0x582da9) and the game calls
 `EnableWindow(NULL, FALSE)` (0x582db3, a call Windows rejects); otherwise
-it calls `ShowWindow(hwnd, SW_SHOWNORMAL)`. In the first run the window
+it calls `ShowWindow(hwnd, SW_SHOWNORMAL)`. The game never shows or
+activates the hidden window itself: input reaches it only because
+DirectDraw's exclusive fullscreen mode (`SetCooperativeLevel(hwnd,
+0x11)`, then `SetDisplayMode`) makes the window cover the screen and
+shows it, and mouse messages go to the visible window under the pointer.
+`EventEngine`'s window procedure asks `GetKeyState` for each mouse
+message (0x18401199). In the first run the window
 was 1280x1024, while `GfxEngine` then set up an 800x600 exclusive mode
 for the menu ("GUI only mode").
 

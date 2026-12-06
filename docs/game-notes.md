@@ -298,14 +298,26 @@ large function around 0x4c7c70 to 0x4ca47d, cases by event):
    (0x4c82b8, 0x4c82cc), scrolling starts: `IGfxEngine::FixCursor`,
    the pointer to the middle of the screen (half of `GetOutputWidth` and
    `GetOutputHeight`, `ClientToScreen`, `SetCursorPos` at 0x4c836d).
-4. From then on every frame scrolls by how far the pointer moved from
-   the middle and puts it back (`SetCursorPos` at 0x4c840f). So
-   `SetCursorPos` must move the real pointer.
-5. Released before the 4 pixels, the press counts as a right click.
+4. From then on each move scrolls by how far the pointer is from the
+   middle: 0x4c8378 puts the distance in EDI and `[ebp+8]` (the pointer
+   is in ECX, ESI, client pixels), 0x4c83b2 adds it to the camera
+   position `[ebx+0x34]`, `[ebx+0x38]` (screen pixels at the normal
+   zoom) and `f_004ca8c0` clamps it to the map and hands it to
+   `IGfxEngine::SetScrollOffsets` (0x5c1140); from 0x4c83cc the pointer
+   goes back to the middle (`SetCursorPos` at 0x4c840f). So `SetCursorPos`
+   must move the real pointer.
+5. Released while scrolling (0x4c8740): scroll mode off,
+   `IGfxEngine::FixCursor(0)`, and the pointer back to the press point
+   (`ClientToScreen`, `SetCursorPos` at 0x4c8780). Released before the 4
+   pixels, the press counts as a right click.
 
 The runtime's window counts as fullscreen to the game (`Fullscreen = 1`),
 so with border scrolling switched on in the options, dragging did
 nothing; the `drag_scroll` patch sends step 2 on to 0x4c829b (a hook).
+The `drag_board` patch keeps steps 1, 2 and the scroll mode but skips
+the freezing and the jumps of the pointer (from 0x4c82dc, 0x4c83cc and
+0x4c8762 to the handler's exit 0x4ca47d) and sets the distance in step 4
+from the pointer's last position, so the map follows the pointer.
 
 Mouse and key events go through a state machine (`f_0059bab0`, this in
 ECX, the event code and a pointer to its parameter on the stack):

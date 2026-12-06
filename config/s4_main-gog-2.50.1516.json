@@ -6,6 +6,10 @@
   "extra_entries": [],
   "noreturn": [],
   "hooks": [
-    {"at": "0x4c8287", "targets": ["0x4c829b"], "why": "patches/s4/scroll.c: right-button drag scrolling also with BorderScroll on"}
+    {"at": "0x4c8287", "targets": ["0x4c829b"], "why": "patches/s4/scroll.c: right-button drag scrolling also with BorderScroll on"},
+    {"at": "0x4c82dc", "targets": ["0x4ca47d"], "why": "patches/s4/scroll.c: grabbing the map, start without FixCursor and centring"},
+    {"at": "0x4c8378", "targets": ["0x4c83b2"], "why": "patches/s4/scroll.c: grabbing the map, the distance from the pointer's last position"},
+    {"at": "0x4c83cc", "targets": ["0x4ca47d"], "why": "patches/s4/scroll.c: grabbing the map, no centring"},
+    {"at": "0x4c8762", "targets": ["0x4ca47d"], "why": "patches/s4/scroll.c: grabbing the map, the pointer stays where it was let go"}
   ]
 }

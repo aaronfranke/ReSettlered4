@@ -170,8 +170,9 @@ a stop, performance on a full map, the editor if the owner wants it.
 
 Like ReSettlered II: a Patches page in the main menu where every patch is
 switched, and comfort patches on top of the original, each off-able:
-- camera scrolling as in ReSettlered II's camera patch (keyboard,
-  dragging the map instead of the original's push-from-the-centre);
+- camera scrolling as in ReSettlered II's camera patch: grabbing the map
+  with the right button is done (`drag_board`); keyboard scrolling and
+  the middle button are not;
 - modern resolutions and window modes: the game offers only its five
   16-bit modes up to 1280x1024 (GfxEngine's mode callback at 0x18c100a0
   looks for exactly these), so 1920x1080 and more need a patch to the

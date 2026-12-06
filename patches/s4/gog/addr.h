@@ -18,5 +18,21 @@
  * config/s4_main-gog-2.50.1516.json */
 #define HOOK_DRAG_SCROLL_TEST 004c8287
 #define DRAG_SCROLL_ALLOWED 0x4c829bu
+/* the map input handler's this (EBX) during the drag: the press point in
+ * client pixels */
+#define DRAG_PRESS_X 0x98u
+#define DRAG_PRESS_Y 0x9cu
+/* scrolling starts (scroll mode flag set, FixCursor and the jump to the
+ * middle follow); each move while scrolling (ECX, ESI: pointer in client
+ * pixels), where the distance goes to EDI and [EBP+8] and the camera is
+ * moved from DRAG_MOVE_CAMERA on; the pointer put back to the middle; the
+ * pointer put back to the press point on release. DRAG_DONE is the
+ * handler's common exit. */
+#define HOOK_DRAG_START 004c82dc
+#define HOOK_DRAG_MOVE 004c8378
+#define DRAG_MOVE_CAMERA 0x4c83b2u
+#define HOOK_DRAG_RECENTER 004c83cc
+#define HOOK_DRAG_RELEASE 004c8762
+#define DRAG_DONE 0x4ca47du
 
 #endif

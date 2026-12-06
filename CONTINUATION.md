@@ -258,7 +258,10 @@ the map, find its window by process, click to focus, drag; the INPUT
 struct is 40 bytes on x64) and with a copy of the owner's settings; fixed
 by the `drag_scroll` patch on a new patch hook (`MOD_HOOK`, config
 `"hooks"`, docs/architecture.md, Patches), owner's decision. `--drag`
-tests dragging headless. Then, by the owner's order: a whole game,
+tests dragging headless. Then, by the owner's wish (ReSettlered II is the
+model), `drag_board`: the right button grabs the map, the pointer moves
+along and stays where it was let go; checked in a window with real input
+and the owner's settings (pointer and map both moved 180 pixels). Then, by the owner's order: a whole game,
 a whole game, ReSettlered features (Patches page, camera patch like
 ReSettlered II's), releases with a launcher, maybe multiplayer.
 

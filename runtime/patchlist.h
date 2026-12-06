@@ -9,6 +9,7 @@
 typedef enum {
     P_SOFTWARE_RENDER,
     P_DRAG_SCROLL,
+    P_DRAG_BOARD,
     P_COUNT
 } PatchId;
 
@@ -24,6 +25,9 @@ static const PatchDef patch_defs[P_COUNT] = {
     /* scrolling by dragging with the right button also when scrolling at
      * the screen border is on (patches/s4/scroll.c) */
     [P_DRAG_SCROLL] = {"drag_scroll", 1},
+    /* the right button grabs the map, as in ReSettlered II: the map
+     * follows the pointer, which stays free (patches/s4/scroll.c) */
+    [P_DRAG_BOARD] = {"drag_board", 1},
 };
 
 static inline int patch_get(PatchId p) { return settings_get(patch_defs[p].key, patch_defs[p].fallback); }

@@ -548,6 +548,35 @@ The settings choose between them: `Config/GameSettings.cfg` has
 blits, which makes it the natural first target. The Direct3D 7 device
 must still pass the capability check (Graphics start).
 
+### The hardware path in use
+
+Measured in a free game on "Aeneas" at 1280x1024 with `software_render`
+off, by logging every Direct3D call while drawing nothing (2026-12-06):
+
+- Hardware init asks `IDirectDraw7::GetAvailableVidMem` (0x18c0e663) and
+  logs "Available vid mem for cache"; textures are 16-bit surfaces
+  (`DDSCAPS_TEXTURE`, among them 4444) that it fills in system memory and
+  copies into its texture cache with `IDirect3DDevice7::Load`
+  (0x18c03dca).
+- Every draw is `DrawPrimitive` with `D3DPT_TRIANGLELIST` and FVF 0x1c4
+  (`D3DFVF_XYZRHW | DIFFUSE | SPECULAR | TEX1`, the 32-byte
+  `D3DTLVERTEX`: transformed, nothing for Direct3D to light or clip),
+  always with a texture on stage 0, no flags. Most calls draw 6 vertices
+  (two triangles, one sprite); the main callers are 0x18c041c5,
+  0x18c27be1, 0x18c2d690, 0x18c279c1 and 0x18c2e062.
+- Render states: `ZENABLE` and `ZWRITEENABLE` 0, `CULLMODE` none,
+  `ALPHABLENDENABLE` 1 with `SRCALPHA` / `INVSRCALPHA`, `SHADEMODE`
+  flat then Gouraud, `SPECULARENABLE` both 0 and 1, state 142 0. Stage 0:
+  `ADDRESS` wrap, `MAGFILTER` and `MINFILTER` linear (set every frame);
+  colour and alpha operations stay at Direct3D's defaults (texture times
+  diffuse, texture alpha).
+- Viewports: the whole screen and the minimap (16,818, 174x190).
+- One frame: a `Blt` to the back buffer (0x18c04632), a scene of about
+  245 draws (landscape), a scene of about 188 (objects), a `Blt`, a scene
+  of about 14 (minimap), eight `Blt`s of the panel surfaces to the back
+  buffer, `Flip` (0x18c045fd). The back buffer is never locked, so it can
+  live on the graphics card.
+
 `GuiEngine2.dll` draws text with GDI (`CreateFontA`, `DrawTextA`,
 `GetTextExtentPoint32A`) into GDI DCs taken from DirectDraw surfaces
 (`GetGuiSurfaceDC`/`ReleaseGuiSurfaceDC` in `GfxEngine`). So GDI text

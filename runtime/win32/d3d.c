@@ -6,7 +6,11 @@
  * of that is missing, whatever renderer the settings choose. The caps
  * below are what the check asks for, kept small (one texture stage, 16-bit
  * targets) because a software rasterizer will have to honour them once
- * the game draws through this device. Every drawing method still stops
+ * the game draws through this device.
+ *
+ * The device keeps the state Direct3D 7 keeps (viewport, render states,
+ * texture stage states, textures, the scene brackets) as the game sets
+ * it; drawing is not implemented yet, so every drawing method still stops
  * with its name (com.c). */
 #include <string.h>
 
@@ -38,9 +42,18 @@ static const char *const device7_methods[] = {
 
 static uint32_t d3d_obj, d3d_refs;
 
+#define MAX_STAGES 8
+#define MAX_RENDER_STATES 256
+#define MAX_STAGE_STATES 32
+
 typedef struct {
     bool used;
     uint32_t obj, refs, target;
+    bool in_scene;
+    uint32_t viewport[6];           /* D3DVIEWPORT7: x, y, width, height, min z, max z (floats) */
+    uint32_t rs[MAX_RENDER_STATES];
+    uint32_t tss[MAX_STAGES][MAX_STAGE_STATES];
+    uint32_t texture[MAX_STAGES];   /* surface objects, 0 for none */
 } Device;
 
 #define MAX_DEVICES 4
@@ -86,8 +99,10 @@ static void d3d_CreateDevice(void)
         i++;
     if (i == MAX_DEVICES)
         fatal("more than %d Direct3D devices", MAX_DEVICES);
-    devices[i] = (Device){true, com_new(com_vtable("ddraw", "IDirect3DDevice7", device7_methods), (uint32_t)i), 1,
-                          target};
+    devices[i] = (Device){.used = true,
+                          .obj = com_new(com_vtable("ddraw", "IDirect3DDevice7", device7_methods), (uint32_t)i),
+                          .refs = 1,
+                          .target = target};
     WD(out, devices[i].obj);
     rt_log("IDirect3D7::CreateDevice: HAL device 0x%08x", devices[i].obj);
     RET_STD(4, D3D_OK);
@@ -186,7 +201,120 @@ static void dev_EnumTextureFormats(void)
     RET_STD(3, D3D_OK);
 }
 
+/* SetViewport(D3DVIEWPORT7 *) */
+static void dev_SetViewport(void)
+{
+    Device *d = device_of(ARG(0), "IDirect3DDevice7::SetViewport");
+    memcpy(d->viewport, MEM + ARG(1), sizeof d->viewport);
+    LOGV("SetViewport %u,%u %ux%u", d->viewport[0], d->viewport[1], d->viewport[2], d->viewport[3]);
+    RET_STD(2, D3D_OK);
+}
+
+static void dev_GetViewport(void)
+{
+    Device *d = device_of(ARG(0), "IDirect3DDevice7::GetViewport");
+    memcpy(MEM + ARG(1), d->viewport, sizeof d->viewport);
+    RET_STD(2, D3D_OK);
+}
+
+/* SetRenderState(D3DRENDERSTATETYPE, value) */
+static void dev_SetRenderState(void)
+{
+    Device *d = device_of(ARG(0), "IDirect3DDevice7::SetRenderState");
+    uint32_t st = ARG(1);
+    if (st >= MAX_RENDER_STATES)
+        fatal("IDirect3DDevice7::SetRenderState %u, called from 0x%08x", st, RD(ESP));
+    d->rs[st] = ARG(2);
+    LOGV("SetRenderState %u = 0x%x", st, ARG(2));
+    RET_STD(3, D3D_OK);
+}
+
+static void dev_GetRenderState(void)
+{
+    Device *d = device_of(ARG(0), "IDirect3DDevice7::GetRenderState");
+    uint32_t st = ARG(1);
+    if (st >= MAX_RENDER_STATES)
+        fatal("IDirect3DDevice7::GetRenderState %u, called from 0x%08x", st, RD(ESP));
+    WD(ARG(2), d->rs[st]);
+    RET_STD(3, D3D_OK);
+}
+
+/* SetTextureStageState(stage, D3DTEXTURESTAGESTATETYPE, value) */
+static void dev_SetTextureStageState(void)
+{
+    Device *d = device_of(ARG(0), "IDirect3DDevice7::SetTextureStageState");
+    uint32_t stage = ARG(1), st = ARG(2);
+    if (stage >= MAX_STAGES || st >= MAX_STAGE_STATES)
+        fatal("IDirect3DDevice7::SetTextureStageState %u of stage %u, called from 0x%08x", st, stage, RD(ESP));
+    d->tss[stage][st] = ARG(3);
+    LOGV("SetTextureStageState %u: %u = 0x%x", stage, st, ARG(3));
+    RET_STD(4, D3D_OK);
+}
+
+static void dev_GetTextureStageState(void)
+{
+    Device *d = device_of(ARG(0), "IDirect3DDevice7::GetTextureStageState");
+    uint32_t stage = ARG(1), st = ARG(2);
+    if (stage >= MAX_STAGES || st >= MAX_STAGE_STATES)
+        fatal("IDirect3DDevice7::GetTextureStageState %u of stage %u, called from 0x%08x", st, stage, RD(ESP));
+    WD(ARG(3), d->tss[stage][st]);
+    RET_STD(4, D3D_OK);
+}
+
+/* SetTexture(stage, LPDIRECTDRAWSURFACE7) */
+static void dev_SetTexture(void)
+{
+    Device *d = device_of(ARG(0), "IDirect3DDevice7::SetTexture");
+    uint32_t stage = ARG(1), tex = ARG(2);
+    if (stage >= MAX_STAGES)
+        fatal("IDirect3DDevice7::SetTexture on stage %u, called from 0x%08x", stage, RD(ESP));
+    if (tex && !ddraw_is_texture(tex))
+        fatal("IDirect3DDevice7::SetTexture with 0x%08x, not a texture, called from 0x%08x", tex, RD(ESP));
+    d->texture[stage] = tex;
+    RET_STD(3, D3D_OK);
+}
+
+static void dev_BeginScene(void)
+{
+    Device *d = device_of(ARG(0), "IDirect3DDevice7::BeginScene");
+    if (d->in_scene)
+        fatal("IDirect3DDevice7::BeginScene inside a scene, called from 0x%08x", RD(ESP));
+    d->in_scene = true;
+    RET_STD(1, D3D_OK);
+}
+
+static void dev_EndScene(void)
+{
+    Device *d = device_of(ARG(0), "IDirect3DDevice7::EndScene");
+    if (!d->in_scene)
+        fatal("IDirect3DDevice7::EndScene outside a scene, called from 0x%08x", RD(ESP));
+    d->in_scene = false;
+    RET_STD(1, D3D_OK);
+}
+
+/* Load(dst texture, POINT *dst, src texture, RECT *src, flags): a copy
+ * of texels, as from a system memory texture into the cache */
+static void dev_Load(void)
+{
+    device_of(ARG(0), "IDirect3DDevice7::Load");
+    uint32_t pt = ARG(2);
+    int dx = pt ? (int)RD(pt) : 0, dy = pt ? (int)RD(pt + 4) : 0;
+    if (!ddraw_load(ARG(1), dx, dy, ARG(3), ARG(4)))
+        fatal("IDirect3DDevice7::Load from 0x%08x to 0x%08x failed, called from 0x%08x", ARG(3), ARG(1), RD(ESP));
+    RET_STD(6, D3D_OK);
+}
+
 const NativeExport d3d_exports[] = {
+    {"ddraw", "IDirect3DDevice7::Load", dev_Load},
+    {"ddraw", "IDirect3DDevice7::SetViewport", dev_SetViewport},
+    {"ddraw", "IDirect3DDevice7::GetViewport", dev_GetViewport},
+    {"ddraw", "IDirect3DDevice7::SetRenderState", dev_SetRenderState},
+    {"ddraw", "IDirect3DDevice7::GetRenderState", dev_GetRenderState},
+    {"ddraw", "IDirect3DDevice7::SetTextureStageState", dev_SetTextureStageState},
+    {"ddraw", "IDirect3DDevice7::GetTextureStageState", dev_GetTextureStageState},
+    {"ddraw", "IDirect3DDevice7::SetTexture", dev_SetTexture},
+    {"ddraw", "IDirect3DDevice7::BeginScene", dev_BeginScene},
+    {"ddraw", "IDirect3DDevice7::EndScene", dev_EndScene},
     {"ddraw", "IDirect3D7::AddRef", d3d_AddRef},
     {"ddraw", "IDirect3D7::Release", d3d_Release},
     {"ddraw", "IDirect3D7::CreateDevice", d3d_CreateDevice},

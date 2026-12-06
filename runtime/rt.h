@@ -192,6 +192,8 @@ uint32_t gdi_surface_dc(uint32_t pixels, uint32_t pitch, int w, int h);
 bool gdi_release_surface_dc(uint32_t hdc, uint32_t pixels);
 /* a DirectDraw surface made for Direct3D rendering (DDSCAPS_3DDEVICE) */
 bool ddraw_is_3d_surface(uint32_t obj);
+bool ddraw_is_texture(uint32_t obj);
+bool ddraw_load(uint32_t dst, int dx, int dy, uint32_t src, uint32_t rect);
 /* post a message to the active top-level window (input from the host) */
 void window_post(uint32_t msg, uint32_t wp, uint32_t lp);
 /* host mouse input in display mode pixels; button 0 left, 1 right, 2 middle */

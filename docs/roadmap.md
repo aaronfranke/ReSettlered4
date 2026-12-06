@@ -131,6 +131,15 @@ loop at 0x4c5731) and S4_Main takes under 5% of the time. To check: does
 the game draw settlers between ticks, or does a higher frame rate only
 smooth scrolling?
 
+Done: texture and z-buffer surfaces with their own 16-bit formats, the
+device's state (viewport, render states, stage states, textures, scenes)
+and `Load`; with `software_render` off, GfxEngine finishes its hardware
+init and reaches its first `DrawPrimitive`. What it uses then is short
+(`docs/game-notes.md`, The hardware path in use): textured, transformed
+triangle lists, alpha blending, no z-buffer, and plain blits of the
+panels onto a back buffer it never locks. Next: the backend that draws
+them on the graphics card.
+
 ## 8. A whole game
 
 All campaigns and the mission CD and add-on content, long games without

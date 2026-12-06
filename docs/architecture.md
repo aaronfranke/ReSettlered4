@@ -219,7 +219,9 @@ index of the host object. Every vtable slot is a native address named
 DirectDraw 7 (`ddraw.c`) keeps RGB565 surfaces in guest memory and shows
 whatever reaches the primary surface. Direct3D 7 (`d3d.c`) has a HAL
 device with the caps and texture formats GfxEngine's capability check
-asks for (`game-notes.md`, Graphics start); it draws nothing yet.
+asks for (`game-notes.md`, Graphics start). It keeps the device state
+and copies textures (`Load`); textures are DirectDraw surfaces with
+their own 16-bit format. Drawing stops with the method's name.
 DirectSound (`dsound.c`) is a software device: buffers live in guest
 memory, so `Lock` returns pointers into them, and it reports no hardware
 buffers and no 3D, so Miles mixes in software into one streaming

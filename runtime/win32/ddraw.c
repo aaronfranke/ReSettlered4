@@ -23,6 +23,7 @@ static const uint8_t IID_IDirect3D7[16] = {0x77, 0x9e, 0x04, 0xf5, 0x61, 0x48, 0
 uint32_t d3d7_object(void);
 
 #define DD_OK 0u
+#define VIDMEM (64u << 20)      /* what the device reports as video memory */
 #define E_NOINTERFACE 0x80004002u
 #define DDERR_INVALIDPARAMS 0x80070057u
 #define DDERR_INVALIDRECT 0x88760096u
@@ -72,6 +73,9 @@ typedef struct {
     uint16_t ck_src;
     uint32_t clipper;
     int locks;
+    /* its DDPIXELFORMAT as created: RGB565 unless the game asked for
+     * another 16-bit format (textures with alpha, z-buffers) */
+    uint8_t pf[32];
 } Surface;
 
 #define MAX_SURFACES 256
@@ -126,6 +130,13 @@ static Clipper *clipper_of(uint32_t obj, const char *fn)
     return &clippers[i];
 }
 
+/* DDPIXELFORMAT of RGB565, the display's format */
+static void rgb565_format(uint8_t pf[32])
+{
+    static const uint32_t f[8] = {32, 0x40 /* DDPF_RGB */, 0, 16, 0xf800, 0x07e0, 0x001f, 0};
+    memcpy(pf, f, 32);
+}
+
 static uint32_t new_surface(int w, int h, uint32_t caps)
 {
     int i = 0;
@@ -136,6 +147,7 @@ static uint32_t new_surface(int w, int h, uint32_t caps)
     Surface *s = &surfaces[i];
     uint32_t pitch = ((uint32_t)w * 2 + 3) & ~3u;
     *s = (Surface){.used = true, .refs = 1, .caps = caps, .w = w, .h = h, .pitch = pitch, .back = -1};
+    rgb565_format(s->pf);
     s->pixels = heap_alloc(process_heap(), pitch * (uint32_t)h, true);
     if (!s->pixels)
         fatal("out of guest memory for a %dx%d surface", w, h);
@@ -166,16 +178,16 @@ static void present(void)
         video_present_rgb565(p->pixels, (int)p->pitch, p->w, p->h);
 }
 
-/* DDPIXELFORMAT of RGB565 */
-static void put_pixel_format(uint32_t pf)
+static uint32_t RD32(const uint8_t *p)
 {
-    memset(MEM + pf, 0, 32);
-    WD(pf, 32);
-    WD(pf + 4, 0x40);           /* DDPF_RGB */
-    WD(pf + 12, 16);
-    WD(pf + 16, 0xf800);
-    WD(pf + 20, 0x07e0);
-    WD(pf + 24, 0x001f);
+    uint32_t v;
+    memcpy(&v, p, 4);
+    return v;
+}
+
+static void put_pixel_format(const Surface *s, uint32_t pf)
+{
+    memcpy(MEM + pf, s->pf, 32);
 }
 
 /* fill a DDSURFACEDESC2 or DDSURFACEDESC the game passes (its dwSize says
@@ -199,7 +211,7 @@ static void describe(const Surface *s, uint32_t d, uint32_t surface_ptr)
     WD(d + SD_WIDTH, (uint32_t)s->w);
     WD(d + SD_PITCH, s->pitch);
     WD(d + SD_SURFACE, surface_ptr);
-    put_pixel_format(d + SD_PIXELFORMAT);
+    put_pixel_format(s, d + SD_PIXELFORMAT);
     WD(d + SD_CAPS, s->caps);
 }
 
@@ -310,10 +322,22 @@ static void dd_GetCaps(void)
         memset(MEM + c + 4, 0, size - 4);
         WD(c + 4, 0x1 | 0x40 | 0x200 | 0x400000 | 0x4000000); /* 3D, BLT, BLTSTRETCH, COLORKEY, BLTCOLORFILL */
         WD(c + 12, 0x200);                                      /* DDCKEYCAPS_SRCBLT */
-        WD(c + 60, 64u << 20);                                  /* video memory total and free */
-        WD(c + 64, 64u << 20);
+        WD(c + 60, VIDMEM);                                     /* video memory total and free */
+        WD(c + 64, VIDMEM);
     }
     RET_STD(3, DD_OK);
+}
+
+/* GetAvailableVidMem(DDSCAPS2 *, total *, free *): the same amount as
+ * GetCaps, all of it free; surfaces live in guest memory, so there is no
+ * card memory to run out of */
+static void dd_GetAvailableVidMem(void)
+{
+    if (ARG(2))
+        WD(ARG(2), VIDMEM);
+    if (ARG(3))
+        WD(ARG(3), VIDMEM);
+    RET_STD(4, DD_OK);
 }
 
 /* EnumDisplayModes(flags, DDSURFACEDESC2 *filter, context, callback):
@@ -367,17 +391,22 @@ static void dd_CreateSurface(void)
     uint32_t flags = RD(d + SD_FLAGS), caps = (flags & DDSD_CAPS) ? RD(d + SD_CAPS) : 0;
     if (RD(d) != 124)
         fatal("IDirectDraw7::CreateSurface with a description of %u bytes", RD(d));
+    /* 16-bit formats only: RGB with or without alpha (textures: 565, 1555,
+     * 4444), and 16-bit z-buffers */
+    uint8_t pf[32];
+    rgb565_format(pf);
     if (flags & DDSD_PIXELFORMAT) {
-        uint32_t pf = d + SD_PIXELFORMAT;
-        if (!(RD(pf + 4) & 0x40) || RD(pf + 12) != 16 || RD(pf + 16) != 0xf800 || RD(pf + 20) != 0x07e0 ||
-            RD(pf + 24) != 0x001f)
+        uint32_t p = d + SD_PIXELFORMAT, pflags = RD(p + 4);
+        bool rgb16 = (pflags & ~0x1u) == 0x40 && RD(p + 12) == 16;      /* DDPF_RGB, maybe DDPF_ALPHAPIXELS */
+        bool z16 = pflags == 0x400 && RD(p + 12) == 16;                  /* DDPF_ZBUFFER */
+        if (!rgb16 && !z16)
             fatal("IDirectDraw7::CreateSurface with pixel format flags 0x%x, %u bits, masks %x %x %x %x, called "
                   "from 0x%08x",
-                  RD(pf + 4), RD(pf + 12), RD(pf + 16), RD(pf + 20), RD(pf + 24), RD(pf + 28), RD(ESP));
+                  pflags, RD(p + 12), RD(p + 16), RD(p + 20), RD(p + 24), RD(p + 28), RD(ESP));
+        memcpy(pf, MEM + p, 32);
     }
-    if (caps & (DDSCAPS_ZBUFFER | DDSCAPS_TEXTURE))
-        fatal("IDirectDraw7::CreateSurface with caps 0x%x (z-buffer or texture), called from 0x%08x", caps,
-              RD(ESP));
+    if ((caps & DDSCAPS_ZBUFFER) && !(flags & DDSD_PIXELFORMAT))
+        fatal("IDirectDraw7::CreateSurface of a z-buffer without a pixel format, called from 0x%08x", RD(ESP));
     LOGV("IDirectDraw7::CreateSurface(flags 0x%x, caps 0x%x, %ux%u, %u back buffers)", flags, caps,
          RD(d + SD_WIDTH), RD(d + SD_HEIGHT), RD(d + SD_BACKBUFFERS));
     if (caps & DDSCAPS_PRIMARYSURFACE) {
@@ -416,9 +445,10 @@ static void dd_CreateSurface(void)
         fatal("IDirectDraw7::CreateSurface of %dx%d, called from 0x%08x", w, h, RD(ESP));
     if (!(caps & (DDSCAPS_SYSTEMMEMORY | DDSCAPS_VIDEOMEMORY)))
         caps |= DDSCAPS_VIDEOMEMORY | DDSCAPS_LOCALVIDMEM;
-    if (!(caps & DDSCAPS_3DDEVICE))
+    if (!(caps & (DDSCAPS_3DDEVICE | DDSCAPS_TEXTURE | DDSCAPS_ZBUFFER)))
         caps |= DDSCAPS_OFFSCREENPLAIN;
     uint32_t obj = new_surface(w, h, caps);
+    memcpy(surface_of(obj, "CreateSurface")->pf, pf, 32);
     if (flags & DDSD_CKSRCBLT) {
         Surface *s = surface_of(obj, "CreateSurface");
         s->has_ck_src = true;
@@ -543,8 +573,7 @@ static void surf_GetCaps(void)
 
 static void surf_GetPixelFormat(void)
 {
-    surface_of(ARG(0), "IDirectDrawSurface7::GetPixelFormat");
-    put_pixel_format(ARG(1));
+    put_pixel_format(surface_of(ARG(0), "IDirectDrawSurface7::GetPixelFormat"), ARG(1));
     RET_STD(2, DD_OK);
 }
 
@@ -597,6 +626,10 @@ static void surf_Unlock(void)
 static void surf_GetDC(void)
 {
     Surface *s = surface_of(ARG(0), "IDirectDrawSurface7::GetDC");
+    uint8_t rgb565[32];
+    rgb565_format(rgb565);
+    if (memcmp(s->pf + 4, rgb565 + 4, 28))
+        fatal("IDirectDrawSurface7::GetDC on a surface that is not RGB565, called from 0x%08x", RD(ESP));
     s->locks++;
     WD(ARG(1), gdi_surface_dc(s->pixels, s->pitch, s->w, s->h));
     RET_STD(2, DD_OK);
@@ -662,6 +695,11 @@ static void blit(Surface *d, int dx0, int dy0, int dx1, int dy1, const Surface *
     int dw = dx1 - dx0, dh = dy1 - dy0, sw = sx1 - sx0, sh = sy1 - sy0;
     if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0)
         return;
+    if (memcmp(d->pf + 4, s->pf + 4, 28))
+        fatal("blit between surfaces of different pixel formats (masks %x %x %x %x to %x %x %x %x), called from "
+              "0x%08x",
+              RD32(s->pf + 16), RD32(s->pf + 20), RD32(s->pf + 24), RD32(s->pf + 28), RD32(d->pf + 16),
+              RD32(d->pf + 20), RD32(d->pf + 24), RD32(d->pf + 28), RD(ESP));
     bool overlap = d == s;
     uint16_t *tmp = NULL;
     if (overlap) {
@@ -788,6 +826,26 @@ bool ddraw_is_3d_surface(uint32_t obj)
     return i < MAX_SURFACES && surfaces[i].used && surfaces[i].obj == obj && (surfaces[i].caps & DDSCAPS_3DDEVICE);
 }
 
+/* IDirect3DDevice7::Load: the src rect (NULL: all of src) to dx, dy of
+ * dst; both are textures of one format */
+bool ddraw_load(uint32_t dst, int dx, int dy, uint32_t src, uint32_t rect)
+{
+    if (!ddraw_is_texture(dst) || !ddraw_is_texture(src))
+        return false;
+    Surface *d = &surfaces[COM_INDEX(dst)], *s = &surfaces[COM_INDEX(src)];
+    int x0, y0, x1, y1;
+    if (!get_rect(s, rect, &x0, &y0, &x1, &y1))
+        return false;
+    blit(d, dx, dy, dx + (x1 - x0), dy + (y1 - y0), s, x0, y0, x1, y1, false, 0);
+    return true;
+}
+
+bool ddraw_is_texture(uint32_t obj)
+{
+    uint32_t i = obj ? COM_INDEX(obj) : MAX_SURFACES;
+    return i < MAX_SURFACES && surfaces[i].used && surfaces[i].obj == obj && (surfaces[i].caps & DDSCAPS_TEXTURE);
+}
+
 const NativeExport ddraw_exports[] = {
     {"ddraw", "DirectDrawCreateEx", dd_DirectDrawCreateEx},
     {"ddraw", "IDirectDraw7::QueryInterface", dd_QueryInterface},
@@ -795,6 +853,7 @@ const NativeExport ddraw_exports[] = {
     {"ddraw", "IDirectDraw7::Release", dd_Release},
     {"ddraw", "IDirectDraw7::GetDeviceIdentifier", dd_GetDeviceIdentifier},
     {"ddraw", "IDirectDraw7::GetCaps", dd_GetCaps},
+    {"ddraw", "IDirectDraw7::GetAvailableVidMem", dd_GetAvailableVidMem},
     {"ddraw", "IDirectDraw7::EnumDisplayModes", dd_EnumDisplayModes},
     {"ddraw", "IDirectDraw7::SetCooperativeLevel", dd_SetCooperativeLevel},
     {"ddraw", "IDirectDraw7::SetDisplayMode", dd_SetDisplayMode},

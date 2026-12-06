@@ -61,7 +61,7 @@ The files linked there are the project memory carried between machines
 ## Commands
 
 On Windows everything runs in an MSYS2 UCRT64 shell. From another shell:
-`MSYSTEM=UCRT64 /c/msys64/usr/bin/bash.exe -lc "cd $PWD && make -j"`.
+`MSYSTEM=UCRT64 /c/msys64/usr/bin/bash.exe -lc "cd $PWD && make"` (all cores by default).
 
 ```
 make                                   # recompile the modules (when recomp/ or config/ change) and build

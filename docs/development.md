@@ -17,7 +17,7 @@ From PowerShell or another shell, run commands through it:
 
 ```
 $env:MSYSTEM = "UCRT64"
-C:\msys64\usr\bin\bash.exe -lc "cd /c/path/to/checkout && make -j"
+C:\msys64\usr\bin\bash.exe -lc "cd /c/path/to/checkout && make"
 ```
 
 **Linux**: gcc or clang, make, SDL3 3.4.20 or newer, Python 3. With
@@ -46,7 +46,7 @@ deletes the link and leaves the game alone.
 ## Building
 
 ```
-make                  # recompiler, then gen/ from the game, then build/resettlered4
+make                  # recompiler, then gen/ from the game, then build/resettlered4 (all cores)
 make GAME=/other/copy # another copy of the game (paths without spaces)
 make tcc              # build/resettlered4-tcc: compiles gen/ with TinyCC at start (--gen DIR)
 make shaders          # runtime/shaders/ into runtime/gpu_shaders.h (committed)
@@ -61,10 +61,16 @@ SDK; set `FXC` if it is elsewhere). The result is committed, so only
 someone changing a shader needs these tools (MSYS2:
 `pacman -S mingw-w64-ucrt-x86_64-shaderc mingw-w64-ucrt-x86_64-spirv-cross`).
 
-`make` reruns the recompiler when it or `config/*.json` changes, and
-rebuilds only the generated files whose text changed. The recompiler
-takes a few seconds; compiling the generated code (about 120 files) takes
-most of a full build.
+`make` runs as many jobs as there are cores unless `-j` is given (GNU
+Make 4.4 and newer; older versions ignore that and need `-j`). It reruns
+the recompiler when the sources of `recomp/`, Capstone or `config/*.json`
+change, and rebuilds only the generated files whose text changed. A
+rebuilt recompiler binary alone (after `make clean`) does not regenerate:
+the same sources give the same files. Regenerating takes about 5 minutes;
+compiling the generated code (about 200 files) about 3 minutes on 16
+cores. `make clean` is rarely needed; a generated object is written under
+a temporary name first, so a build stopped with Ctrl+C cannot leave a
+broken one behind.
 
 ## Running
 

@@ -11,6 +11,13 @@
 # code of exactly those files; the runtime refuses others (sha256).
 
 GAME ?= orig
+
+# All cores unless -j is given: the generated code is hundreds of large
+# files, and one at a time takes many times as long. GNU Make 4.4 honours
+# this; older versions ignore it and need -j on the command line.
+ifeq ($(filter -j%,$(MAKEFLAGS)),)
+MAKEFLAGS += -j$(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)
+endif
 GEN ?= gen
 BUILD ?= build
 BIN := $(BUILD)/resettlered4
@@ -37,7 +44,8 @@ endif
 RECOMP := $(BUILD)/recomp/recomp$(EXE)
 RC_SRCS := $(wildcard recomp/*.c) common/pe.c common/sha256.c
 RC_OBJS := $(RC_SRCS:%.c=$(BUILD)/rc/%.o)
-CS_OBJS := $(patsubst %.c,$(BUILD)/%.o,$(wildcard third_party/capstone/*.c third_party/capstone/arch/X86/*.c))
+CS_SRCS := $(wildcard third_party/capstone/*.c third_party/capstone/arch/X86/*.c)
+CS_OBJS := $(patsubst %.c,$(BUILD)/%.o,$(CS_SRCS))
 CS_FLAGS := -DCAPSTONE_HAS_X86 -DCAPSTONE_USE_SYS_DYN_MEM -Ithird_party/capstone/include
 
 # ---- runtime ----
@@ -97,8 +105,11 @@ all: $(RECOMP)
 
 recomp: $(RECOMP)
 
-# The recompiler reads the game; a new recompiler or config means new code.
-$(GEN_STAMP): $(RECOMP) $(wildcard config/*.json)
+# The recompiler reads the game; a change to its sources or a config means
+# new code. The binary itself is only order-only: after make clean it is
+# rebuilt from the same sources and would produce the same files, so a
+# regeneration (minutes) would buy nothing.
+$(GEN_STAMP): $(RC_SRCS) $(CS_SRCS) $(wildcard recomp/*.h common/*.h) $(wildcard config/*.json) | $(RECOMP)
 	$(RECOMP) $(GAME) $(GEN) config
 	@touch $@
 
@@ -140,9 +151,13 @@ $(SDL_DLL): $(SDL_DLL_SRC)
 	cp $< $@
 endif
 
+# Through a temporary name: a build stopped with Ctrl+C on Windows can leave
+# an empty object newer than its source, which make then takes as done and
+# the link fails on missing functions.
 $(BUILD)/gen/%.o: $(GEN)/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(GEN_OPT) $(CFLAGS) $(GEN_WARN) $(RT_CFLAGS) -I$(GEN) -c -o $@ $<
+	$(CC) $(GEN_OPT) $(CFLAGS) $(GEN_WARN) $(RT_CFLAGS) -I$(GEN) -MF $(@:.o=.d) -MT $@ -c -o $@.tmp $<
+	@mv $@.tmp $@
 
 # The build that compiles gen/ and the patches with TinyCC when it starts
 # (runtime/module_tcc.c): to measure TinyCC's code, and the base for a

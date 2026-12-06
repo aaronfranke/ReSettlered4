@@ -55,11 +55,13 @@ the owner asks; one-line message, no body, no trailers.
 5. Copy `.claude/memory/*` into Claude Code's memory folder for the
    checkout (`~/.claude/projects/<path>/memory/`), and copy back what
    changed before committing.
-6. `make -j` (from another Windows shell:
-   `MSYSTEM=UCRT64 /c/msys64/usr/bin/bash.exe -lc "cd /c/path/to/checkout && make -j16"`).
-   A full build regenerates `gen/` from the game and compiles about 150
-   files; it takes a few minutes. If the link fails right after a
-   regenerate (`collect2: ld returned 1`), run make again: a race.
+6. `make` (from another Windows shell:
+   `MSYSTEM=UCRT64 /c/msys64/usr/bin/bash.exe -lc "cd /c/path/to/checkout && make"`).
+   It uses every core unless `-j` is given (GNU Make 4.4; older versions
+   need `-j`). The first build regenerates `gen/` from the game (about 5
+   minutes) and compiles about 200 files; after `make clean` only the
+   compiling is left, about 3 minutes on 16 cores. `make clean` is rarely
+   needed: make rebuilds what changed.
 
 ## Running and testing
 
@@ -81,7 +83,7 @@ build/resettlered4 -g orig --headless --user-dir SCRATCH/user \
 - A helper used so far (keep it in the scratch folder, not the repo):
 
   ```
-  make -j16 2>&1 | grep -E 'error|warning'
+  make 2>&1 | grep -E 'error|warning'
   build/resettlered4.exe -g orig ${HEADLESS---headless} --user-dir $S/user \
       --screenshot $S/shot.bmp --exit-after ${1:-20000} $V > $S/run.log 2>&1
   tail -20 $S/run.log
@@ -132,8 +134,11 @@ far:
   `/` or `\`; the game passes full Windows paths to `LoadLibraryA`.
 - Code page: GDI text maps Windows-1252; elsewhere 0x80 to 0x9f are
   still treated as Latin-1.
-- The recompiler reruns when `recomp/` or `config/*.json` change; `make`
-  then rebuilds only the generated files whose text changed.
+- The recompiler reruns when the sources of `recomp/`, Capstone or
+  `config/*.json` change, not when only its binary is rebuilt (after
+  `make clean`); `make` then rebuilds only the generated files whose text
+  changed. Generated objects are written under a temporary name first, so
+  a build stopped with Ctrl+C leaves no empty object that breaks the link.
 
 ## What exists (runtime map)
 

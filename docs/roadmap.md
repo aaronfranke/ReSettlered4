@@ -78,6 +78,16 @@ with it. Drawing a frame of the free game "Aeneas" at 1280x1024
 (`-O1`) and about 50 ms with TinyCC: 4.3 times slower, at most about 20
 frames per second on a fast desktop, before the simulation.
 
+Portability: ReSettlered II (the sister project, `../ReSettlered`,
+`docs/launcher.md`) ships the same scheme with libtcc on Linux, Windows,
+Android and macOS ARM64 (built by its CI for macOS arm64 and x86-64), and
+measured TinyCC at about half of clang `-O2`'s speed on an Apple M4. Two
+of its findings apply here: TinyCC does not inline `static inline`
+functions, so every `RD`/`WD` is a call (emitting them as macros is the
+first thing to try), and TinyCC's ARM64 assembler has no `.incbin`. On
+ARM there is no 80-bit `long double`, so `fpreg` is `double` there
+(`runtime/cpu.h`), as in ReSettlered II.
+
 Measured further (`--profile`, `--fps`, same map, same machine): in the
 gcc build 83% of the game's time goes to `GfxEngine.dll`'s software
 renderer, two thirds of it to three functions (0x18c17350, 0x18c1d060,

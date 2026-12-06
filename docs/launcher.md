@@ -135,8 +135,8 @@ Nothing derived from the game is distributed, as with the repository.
      the game's main menu: rock frame, panel with the figures, the game's
      logo, gems, leaves, vine and mushrooms, with Play, Settings,
      Patches and Tools on the game's button pictures where its first four
-     buttons are and Quit where its Exit is, and the version line where
-     it writes its copyright. Settings, Patches and Tools are the game's
+     buttons are and Quit where its Exit is, and our version at the foot
+     on the right, small and yellow as the game writes its own there. Settings, Patches and Tools are the game's
      empty panel with the title on its plate, the same size as the main
      page, with the game's wooden bars as buttons. When the pictures
      cannot be read, the pages keep the drawn look described above.

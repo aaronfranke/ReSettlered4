@@ -17,6 +17,7 @@ typedef enum {
     FONT_BUTTON,
     FONT_PAGE,                  /* page and window titles */
     FONT_TITLE,                 /* "ReSettlered IV", Roman capitals like the game's logo */
+    FONT_TINY,                  /* the game's small lines at the foot of its menus */
     FONT_COUNT
 } UiFont;
 
@@ -28,6 +29,8 @@ typedef struct {
 #define UI_MUTED ((UiColor){0xd0, 0xc8, 0xae, 0xff})
 #define UI_GOLD  ((UiColor){0xff, 0xd2, 0x5a, 0xff})
 #define UI_ERROR ((UiColor){0xff, 0xa0, 0x88, 0xff})
+/* the yellow of the game's copyright and version lines */
+#define UI_GAME_YELLOW ((UiColor){0xf8, 0xfc, 0x00, 0xff})
 
 typedef enum {
     BUTTON_BRONZE,

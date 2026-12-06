@@ -38,6 +38,7 @@ static Font fonts[FONT_COUNT] = {
     [FONT_BUTTON] = {font_sans_bold, 17},
     [FONT_PAGE] = {font_sans_bold, 21},
     [FONT_TITLE] = {font_cinzel, 46},
+    [FONT_TINY] = {font_sans_bold, 11},
 };
 
 static SDL_Window *window;

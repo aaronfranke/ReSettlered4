@@ -586,8 +586,10 @@ static void page_main_game(bool *quit)
             page = i == 1 ? PAGE_SETTINGS : i == 2 ? PAGE_PATCHES : PAGE_TOOLS;
     }
     show_status(548, 135 + 35 * 4 + 12, 168);
-    /* where the game writes its copyright line */
-    version_line(175, 583);
+    /* where and as the game writes its version */
+    char v[96];
+    snprintf(v, sizeof v, "ReSettlered IV %s", rt_revision);
+    ui_text(FONT_TINY, UI_W - 3 - ui_text_width(FONT_TINY, v), 584, UI_GAME_YELLOW, v);
 }
 
 static void page_main(bool *quit)

@@ -87,7 +87,8 @@ Nothing derived from the game is distributed, as with the repository.
    not SDL: the launcher has no console, so each gcc started through SDL
    opened a console window of its own (owner, 2026-12-07: looks like
    malware). SDL's background flag would hide them too, but its processes
-   then always report exit code 0. A build from uncommitted changes (`+` in its revision)
+   then always report exit code 0. The owner translated again on Windows
+   (2026-12-07): no console window, and the module was built. A build from uncommitted changes (`+` in its revision)
    translates at every start. The configs come along in `tcc/config/`.
    Measured: translating 6.2 s, compiling 3.6 s, so about 10 s from
    start to the game's first window. The log goes to `resettlered4.log`

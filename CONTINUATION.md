@@ -39,9 +39,9 @@ objects (5 against about 370 fps on the laptop). `modern_display`
 panel: the monitor's sizes, fullscreen, borderless or window, one
 renderer switch. Apply changes the size at once in a running game, the
 game's own way; that needed the 16-bit pixel format in the runtime's
-`EnumDisplayModes`. Above 1024 lines a filler dialog with the panel's
-texture closes the strip below the side panel; the panel's words are
-translated into all the game's languages. All tested headless on
+`EnumDisplayModes`. Above 1024 lines the side panel's last box, the
+small view's, grows to the screen's bottom with the view; the panel's
+words are translated into all the game's languages. All tested headless on
 Windows. Open there: the display modes, the size change and the strip on
 a real screen, the low/high labels' width in Polish and Hungarian.
 
@@ -101,8 +101,8 @@ How the module is built (`module_build_hot`):
 - `gen/hot/built.txt` (or `failed.txt`) holds `gen/source.txt`'s text, so
   nothing is built twice. Every translation deletes both files.
 - On Windows gcc starts through `host_run_hidden` (`runtime/host_win32.c`,
-  `CREATE_NO_WINDOW`), so no console window opens per file. Not yet run
-  on Windows: check with Tools, Translate again.
+  `CREATE_NO_WINDOW`), so no console window opens per file; confirmed by
+  the owner on Windows (2026-12-07), with `hot.dll` built.
 
 ## Setting up a machine
 
@@ -306,8 +306,9 @@ The runtime stops loudly at the first thing it cannot do
   (`docs/graphics.md`).
 - **Size change** (owner, 2026-12-07): a new size takes effect at once
   in a running game; the next map only if that had failed.
-- **Strip below the side panel** (owner, 2026-12-07): filled with the
-  panel's texture from the game's pictures, the boxes stay in place.
+- **Strip below the side panel** (owner, 2026-12-07): the last box, the
+  small view's, grows to the screen's bottom and the view with it; the
+  tiled texture tried first looked bad.
 - **Panel texts** (owner, 2026-12-07): Claude translates the new words
   into every language of the game.
 - **Launcher navigation** (owner, 2026-12-07): Settings, Patches and

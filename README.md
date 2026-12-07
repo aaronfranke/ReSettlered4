@@ -46,7 +46,7 @@ signed: Windows SmartScreen wants "More info", then "Run anyway".
 | The game's software renderer | works; taken when no card is usable or `software_render` is on |
 | Sound effects, music, Bink videos | works; the campaign videos not tried yet |
 | Resolutions of the monitor, fullscreen, borderless, window | built: the rebuilt graphics panel changes the size in a running game; the display modes not yet seen on a real screen |
-| The strip below the side panel above 1024 lines | filled with the panel's own texture |
+| The side panel above 1024 lines | its last box, with the small view, grows to the screen's bottom |
 | Game language (all languages of the copy the runtime can show) | works; chosen in the launcher |
 | Patches page in the launcher | works |
 | Launcher window (`make tcc`): game folder, translation, GCC step, Play, Settings, Patches, Tools | works on Windows; offscreen on Linux |
@@ -216,7 +216,8 @@ through them; fullscreen, borderless or a window; one switch for graphics
 card or software, with texture quality and filtering as before. Apply
 changes the size at once, through the game's own resolution change, also
 in a running game. The game's GUI is laid out for at most 1024 lines;
-above that the strip below the side panel gets the panel's own texture.
+above that the side panel's last box, the one with the small view of the
+map, grows to the screen's bottom and its view shows as much more.
 Switched off, the panel, the sizes and the window are as the game shipped
 them. How it works: [docs/graphics.md](docs/graphics.md).
 

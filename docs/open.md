@@ -33,9 +33,9 @@ is the current one. Tick a box in the commit that finishes it.
 - [x] The gcc step's title and line ("Optimizing the game", "GCC is
       optimizing the translated game"), seen offscreen on Linux in both
       languages
-- [ ] Windows: gcc without console windows (`host_run_hidden`); compiled
-      with MinGW, not yet run on Windows. Test: Tools, Translate again,
-      no window may appear and `gen/hot/hot.dll` must be built
+- [x] Windows: gcc without console windows (`host_run_hidden`). The owner
+      translated again on Windows (2026-12-07): no console window opened,
+      and `gen/hot/hot.dll` was built (12 cores, 6.2 s)
 - [ ] Run the updated Windows and Ubuntu 22.04 CI jobs
 - [ ] Installer test with `gcc/`: install, the first start builds
       `%APPDATA%\ReSettlered4\gen\hot\hot.dll`, play, uninstall clean
@@ -67,8 +67,8 @@ is the current one. Tick a box in the commit that finishes it.
       and the Mission CD start
 - [x] The game language: the copy's `Config/MiscData1.cfg` decides it, the
       launcher's setting switches it (`game_language`)
-- [ ] The "reinstall the game" message on a campaign: fixed by the user
-      folder, the owner's test is outstanding
+- [x] The "reinstall the game" message on a campaign: fixed by the user
+      folder, confirmed by the owner (2026-12-07)
 - [ ] The other menu screens (options, statistics, the end of a game)
 - [ ] A campaign mission played to its end
 - [ ] Keyboard in a game: shortcuts, typing a name
@@ -173,12 +173,14 @@ is the current one. Tick a box in the commit that finishes it.
         (`guest_free`). Tested headless with two maps in one run. The
         game never frees its own buffer of the set (0x7b875c), as before
   - [x] 5. The strip below the side panel above 1024 lines (owner,
-        2026-12-07: the panel's texture): a filler dialog with the tab
-        row's picture, tiled downwards (`docs/graphics.md`, The strip).
-        Tested headless at 1050, 1080, 1440 and 2160 lines, after size
-        changes in a game, in the TinyCC build
-  - [ ] 5b. The strip on a real screen; the texture's repeat shows as a
-        pattern at large heights (owner to look)
+        2026-12-07, after the tiled texture looked bad: the last box
+        grows): the small view's box reaches the screen's bottom, its
+        frame's sides repeated where they match best, the view as much
+        taller (`docs/graphics.md`, The strip). Tested headless at 1080,
+        1440 and 2160 lines, in software, after size changes in a game,
+        with two maps in one run, in the TinyCC build
+  - [ ] 5b. The grown box on a real screen; the magnifiers and the
+        crosshair with a taller view
   - [x] 6. Texts in the other languages (owner, 2026-12-07: Claude
         translates): all the game's languages the runtime shows, in their
         code pages; seen in French, Spanish, Polish, Hungarian, Czech

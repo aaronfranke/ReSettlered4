@@ -120,6 +120,17 @@
 #define FN_GFX_CREATE_GUI_SURFACE 18c080b0
 #define FN_GFX_DESTROY_GUI_SURFACE 0x18c08270u
 #define GFX_GUI_ONLY 0x18c38fcau
+/* each GUI surface's rectangle (left, top, right, bottom and a dword more); a move keeps its size */
+#define GFX_GUI_RECTS 0x18c40a68u
+#define GFX_GUI_RECT 20u
+/* IGfxEngine::EnableCameraWindow (this, on, x, y, width, height), stdcall: the side panel's small
+ * view, which the game asks for at 16,818 174x190 (0x55f6a7); GfxEngine keeps its height at
+ * CAMERA_H and takes only heights below CAMERA_MAX_H (256). GAME_GFX is the game's IGfxEngine. */
+#define FN_GFX_CAMERA_WINDOW 18c07d10
+#define FN_GFX_CAMERA_WINDOW_ADDR 0x18c07d10u
+#define CAMERA_H 0x18c3904cu
+#define CAMERA_MAX_H 0x18c333e8u
+#define GAME_GFX 0xa32a08u
 /* IGfxEngine::BeginWriteToSurface (this, surface, pitch in bytes *) gives the pixels,
  * IGfxEngine::EndWriteToSurface (this, surface); stdcall */
 #define FN_GFX_BEGIN_WRITE 0x18c082f0u

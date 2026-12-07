@@ -30,7 +30,7 @@ Two things matter most to the owner (2026-12-07):
 | The panel's layout | Done. Dialog 0x24 rewritten in a copy of the GUI set, six controls added |
 | The panel's logic | Done. Paging, rows, display modes, renderer switch, Apply |
 | Size at once in a running game | Done. Apply takes the game's own resolution change; tested headless up and down |
-| The strip below the side panel | Done. Filled with the tab row's texture from 1025 to 2160 lines, at once after a size change too |
+| The strip below the side panel | Done. The small view's box grows to the screen's bottom, the view with it; tested from 1080 to 2160 lines, after size changes in a game, in software |
 | The panel's texts | Done in all the game's languages the runtime shows; seen in French, Spanish, Polish, Hungarian, Czech |
 | The copy of the GUI set | Freed when the next map's copy took its place |
 | Launcher Patches page | Done. Four patches a page, turned with the game's gems |
@@ -64,9 +64,10 @@ All from 2026-12-07.
   the bottom right, as the game's own pages do, instead of a Back button.
 - A new size takes effect at once in a running game; if that had not
   worked, at the next map.
-- Above 1024 lines the strip below the side panel gets the panel's own
-  texture from the game's pictures; the boxes stay where the game puts
-  them.
+- Above 1024 lines the side panel's last box, the one with the small
+  view, grows to the screen's bottom: its frame goes on down and the
+  small view shows as much more of the map. (The first try, the tab row's
+  texture tiled into the strip, looked bad.)
 - The panel's new words are translated into every language of the game
   the runtime can show (by Claude; the game's texts have none of them).
 
@@ -170,31 +171,38 @@ What each repurposed control was:
 
 The side panel is a column of dialogs that ends at line 1024, and the
 landscape starts right of it, so above 1024 lines a strip stayed black.
-`display.c` adds one dialog to its copy of the set, the filler, at the
-column's end and as wide as the column, with a dialog type (and so a GUI
-surface number) no dialog of the set has, 9 in the Romans' set. Its
-picture is the tab row's (996 in the Romans' set, 210x40), the panel's
-brown texture with the gold edge. How it is drawn follows from GuiEngine's
-rules (`docs/game-notes.md`, GUI sets, dialogs and GUI surfaces):
+`display.c` lets the column's last box, the one with the small view
+(dialog 2 at 0,768 210x256 in the Romans' set), grow to the screen's
+bottom. GuiEngine draws a picture only at its size or smaller
+(`docs/game-notes.md`, GUI sets, dialogs and GUI surfaces), so the box
+keeps its dialog and picture and the patch puts the lines together:
 
-- Up to 40 lines of strip, the filler is a plain dialog of that height
-  and GuiEngine draws the top of the picture.
-- Taller, the filler has the plain fill and one picture control at the
-  top, under which GuiEngine restores the picture. After GuiEngine drew
-  the filler whole (`f_18803c70` with its type, replaced), the patch
-  copies rows 0 to 38 down the rest of the surface; the picture's last
-  row is a darker edge that would draw a line at every repeat.
-- The filler opens right after the game opens the column's last box
-  (`OpenDialog` 0x188039f0 replaced), as high as the screen needs. Apply
-  sets its height for the new size before GfxEngine is made again;
-  GuiEngine then makes the surface again from the dialog.
+- A filler dialog continues the box below line 1024, as wide as the
+  column, with a plain background and a dialog type (and so a GUI
+  surface number) no dialog of the set has, 9 in the Romans' set. It
+  opens right after the game opens the box (`OpenDialog` 0x188039f0
+  replaced), as high as the screen needs; its callback is 0x41cf20, a
+  game function that only returns true.
+- When GuiEngine drew the box whole (`f_18803c70` with its type,
+  replaced), the patch saves its lines. From the view's last line on, the
+  box's surface and then the filler's get the frame's sides: the lines
+  from a starting line to the view's end, repeated, the starting line
+  chosen where the line above it looks most like the view's last line
+  outside the view, so the seam hardly shows (as ReSettlered II widens
+  its frame). The frame's bottom (16 lines) goes to the screen's bottom.
+- The small view (`EnableCameraWindow` 0x18c07d10, replaced) gets the
+  same number of lines more, with GfxEngine's limit of 256 lines raised
+  for that call. After a size change the box is drawn whole again and
+  the patch asks for the view again with the game's values.
+- Apply sets the filler's height for the new size before GfxEngine is
+  made again; GuiEngine then makes the surfaces again from the dialogs.
+  Writing into a surface never goes past the lines GfxEngine's rectangle
+  for it has (0x18c40a68), which can still be the fixed size for a moment.
 - In a game GfxEngine has the filler's surface already at a fixed size
   (210x256 for number 9) and `CreateGuiSurface` only moves it. For the
   filler's number in the patch's set, `CreateGuiSurface` (replaced) frees
   that surface and makes it at the filler's size, with GfxEngine's "GUI
   only" byte set meanwhile the way `f_18c08a40` does it.
-- The dialog's callback is 0x41cf20, a game function that only returns
-  true.
 
 GuiEngine keeps a pointer to the set and copies nothing, so the patch
 frees its copy of the last map once GuiEngine has the next one (at the
@@ -248,15 +256,15 @@ Without the game's pictures there are Back and Next buttons.
   with the hot module. Each time the panel, the side panel and the map were drawn
   at the new size.
 - The strip: `--set display_width=1920 --set display_height=1080` (or
-  1680x1050, 2560x1440, 3840x2160) after the free game chain and
-  `--exit-after 50000 --screenshot`; look at the bottom left. Tested
-  headless on 2026-12-07: 1050 lines (the plain dialog), 1080, 1440 and
-  2160 lines, a change from 1280x1024 to 1920x1080 (with the throwaway
-  mode) and from 1920x1080 to 1024x768 in a game, the TinyCC build at
-  1920x1080, and two maps in one run (end the game: `--click 48000:22,60
-  --click 51000:180,228 --click 54000:55,437`, the statistics' gem
-  `--click 60000:612,548`, then the free game chain again from 64000);
-  the first map's copy of the set was freed at the second.
+  2560x1440, 3840x2160) after the free game chain and `--exit-after
+  50000 --screenshot`; look at the bottom left. Tested headless on
+  2026-12-07: 1080, 1440 and 2160 lines, 1440 in software, a change from
+  1280x1024 to 1920x1080 (with the throwaway mode) and from 1920x1080 to
+  1024x768 in a game, the TinyCC build at 1440, and two maps in one run
+  (end the game: `--click 48000:22,60 --click 51000:180,228 --click
+  54000:55,437`, the statistics' gem `--click 60000:612,548`, then the
+  free game chain again from 64000); the first map's copy of the set was
+  freed at the second (tested with the tiled filler before).
 - Texts in another language: `--set game_language=N` (2 French, 3
   Spanish, 5 Polish, 11 Hungarian, 13 Czech were looked at).
 - Paging needs more than three sizes; headless has only three. For the
@@ -310,15 +318,15 @@ Without the game's pictures there are Back and Next buttons.
   have opened on the owner's only screen.
 - The size at once on a real screen, in each display mode, and with a
   saved game loaded afterwards.
-- The strip on a real screen; at large heights the texture's repeat
-  every 39 lines shows as a pattern (the owner to look).
+- The grown box on a real screen; the magnifiers' zoom and the
+  crosshair with a taller view not tried.
 - The game's own words for low and high texture quality are too wide
   for the one line the layout gives them in Polish ("Wysoka") and
   Hungarian ("Alacsony").
 - The translations by a native speaker; Finnish and Russian not seen
   (the GOG copy has neither).
-- A look at the panel and the strip with each people played (Vikings,
-  Mayas, Trojans): their tab row picture and free dialog type.
+- A look at the panel and the grown box with each people played
+  (Vikings, Mayas, Trojans): their box picture, view and free dialog type.
 - The game itself never frees its own buffer of the GUI set (0x7b875c),
   as in the original.
 - A faster readback for the mix (later, owner).

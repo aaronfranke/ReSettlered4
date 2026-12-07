@@ -53,10 +53,9 @@ Done since: saving and loading (fixed by two analysis fixes, see
 the Add On and the Mission CD start (tested with `--click`).
 
 Next, in this order:
-1. The "reinstall the game" message the owner saw on a campaign: does
-   it come back with the current build? If so, find what the
-   installation check reads (`docs/game-notes.md`, Saving, loading,
-   campaigns).
+1. The "reinstall the game" message the owner saw on a campaign: gone
+   since the user folder takes what the game writes; the owner confirmed
+   it (2026-12-07).
 2. The other menu screens (options, statistics, the end of a game), a
    campaign mission played to its end.
 3. Language: done differently (owner, 2026-12-07). The copy's

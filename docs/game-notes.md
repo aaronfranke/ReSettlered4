@@ -601,7 +601,8 @@ a campaign mission the game copies the graphics set of the campaign's
 people over the active one with `CopyFileA` (`Gfx\35.gfx`, `.gil`,
 `.p24`..`.p46`, `.pi2`, `.pi4` to `Gfx\1.*`); if that fails it says "It
 was not possible to start the game. You may have to reinstall THE
-SETTLERS IV." The
+SETTLERS IV." Since the copies go to the user folder, the message is
+gone (confirmed by the owner, 2026-12-07). The
 briefing music `Snd\Campaign\roman01.mp3` and similar.
 
 The game has an installation check: `CInstallationInfo` (vtable
@@ -792,7 +793,8 @@ lines (`modern_display` fills it, below).
 
 #### GUI sets, dialogs and GUI surfaces
 
-Found while filling the strip below the side panel (2026-12-07):
+Found while filling the strip below the side panel (2026-12-07; first
+with the tab row's texture, then by growing the last box):
 
 - The side panel is a column of dialogs as wide as the panel (210) at
   the left edge, in the Romans' set: 0 (0,0 281x210, minimap and icons),
@@ -800,7 +802,8 @@ Found while filling the strip below the side panel (2026-12-07):
   the gold edge on the right, its last row darker), the middle boxes
   (0,250 210x350 or 0,210 210x390), 1 (0,600 210x168) and 2 (0,768
   210x256). The column ends at line 1024; the landscape starts right of
-  it, so below it nothing is drawn.
+  it (also where the map is far from its edge, tried by scrolling), so
+  below it nothing is drawn.
 - GuiEngine keeps a pointer to the set it gets (0x18811b08) and copies
   nothing. The game reads the in-game set into a new buffer at every map
   start (0x4c62e8, stored at 0x7b875c at 0x4c62f4) and never frees the
@@ -846,7 +849,22 @@ Found while filling the strip below the side panel (2026-12-07):
   its rectangle and draws each whole (0x18807588).
 - `IGfxEngine::BeginWriteToSurface` (0x18c082f0, this, surface, pitch *)
   locks a GUI surface and gives its pixels and the pitch in bytes;
-  `EndWriteToSurface` (0x18c083f0) unlocks it.
+  `EndWriteToSurface` (0x18c083f0) unlocks it. Each GUI surface's
+  rectangle is at 0x18c40a68 + 20 per number (left, top, right, bottom,
+  a dword more); `SetGuiSurfacePosition` (0x18c08470) moves it and keeps
+  its size.
+- The small view in the side panel's last box (the magnifiers' map) is
+  `IGfxEngine::EnableCameraWindow` (0x18c07d10, stdcall this, on, x, y,
+  width, height), which the game calls with 16, 818, 174, 190 (0x55f6a7);
+  in the Romans' box (0,768 210x256) that is lines 50 to 240, with 16
+  lines of frame below. It keeps x and y plus the window's origin at
+  0x18c39040 and 0x18c39044, width and height at 0x18c39048 and
+  0x18c3904c (DLL globals, which a new engine keeps), and refuses a width
+  of 210 (0x18c333e4) or a height of 256 (0x18c333e8) and more; nothing
+  else reads those two limits. `RenderFrame` draws the view through a
+  viewport of that rectangle (`f_18c0e910` at 0x18c058ce), straight into
+  the frame. Taller views were drawn correctly on the graphics card and
+  in software (2026-12-07, up to 2160 lines).
 - The game's text table (`[0xa32a3c]`, thiscall method +4 with the text
   number) has "Graphics" only as the credits' heading for the artists
   (0x96, 0x2c7) and nothing for fullscreen, window or apply. The tooltip

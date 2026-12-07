@@ -321,32 +321,32 @@ int module_hot_progress(int *total)
 /* Runs a program to its end; its output goes to the log, the last line into err. */
 static bool run(const char *const *args, char *err, size_t errsz)
 {
+    size_t n = 0;
+    int code = -1;
+#ifdef _WIN32
+    /* cc1 sits deeper than gcc/bin, where the toolchain's DLLs are; started through SDL,
+     * every gcc would open a console window */
+    char bin[1200];
+    snprintf(bin, sizeof bin, "%sgcc\\bin", SDL_GetBasePath());
+    char *out;
+    if (!host_run_hidden(args, bin, &out, &n, &code)) {
+        snprintf(err, errsz, "cannot start %s: Windows error %d", args[0], code);
+        return false;
+    }
+#else
     SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)args);
     SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
     SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
-#ifdef _WIN32
-    /* cc1 sits deeper than gcc/bin, where the toolchain's DLLs are */
-    SDL_Environment *env = SDL_CreateEnvironment(true);
-    const char *old = SDL_GetEnvironmentVariable(env, "PATH");
-    char path[8192];
-    snprintf(path, sizeof path, "%sgcc\\bin;%s", SDL_GetBasePath(), old ? old : "");
-    SDL_SetEnvironmentVariable(env, "PATH", path, true);
-    SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, env);
-#endif
     SDL_Process *proc = SDL_CreateProcessWithProperties(props);
     SDL_DestroyProperties(props);
-#ifdef _WIN32
-    SDL_DestroyEnvironment(env);
-#endif
     if (!proc) {
         snprintf(err, errsz, "cannot start %s: %s", args[0], SDL_GetError());
         return false;
     }
-    size_t n = 0;
-    int code = -1;
     char *out = SDL_ReadProcess(proc, &n, &code);
     SDL_DestroyProcess(proc);
+#endif
     /* line by line by hand: strtok is not for several threads */
     const char *last = "";
     for (char *p = out, *end = out ? out + n : NULL; p && p < end;) {
@@ -362,7 +362,11 @@ static bool run(const char *const *args, char *err, size_t errsz)
     }
     if (code != 0)
         snprintf(err, errsz, "%s failed (%d): %s", args[0], code, last[0] ? last : "no message");
+#ifdef _WIN32
+    free(out);
+#else
     SDL_free(out);
+#endif
     return code == 0;
 }
 

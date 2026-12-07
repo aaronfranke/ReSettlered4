@@ -20,8 +20,8 @@ const char *const launcher_en[T_COUNT] = {
     [T_TRANSLATE_TEXT] = "The game is translated into code for this computer. This takes "
         "a few seconds and happens again when ReSettlered IV or the game changes.",
     [T_TRANSLATE_FAILED] = "The game could not be translated.",
-    [T_HOT_TEXT] = "The parts of the game that run most are now compiled with gcc, so it runs "
-        "faster: %d of %d.",
+    [T_HOT_TITLE] = "Optimizing the game",
+    [T_HOT_TEXT] = "GCC is optimizing the translated game: %d of %d.",
     [T_HOT_FAILED] = "The faster code could not be built. The game runs, only slower.",
     [T_TRANSLATED] = "The game has been translated again.",
     [T_PLAY] = "Play",

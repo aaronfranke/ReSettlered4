@@ -82,7 +82,12 @@ Nothing derived from the game is distributed, as with the repository.
    Windows through `dlltool`'s import libraries, from the process on
    Linux. A failed build writes `gen/hot/failed.txt` and is not tried
    again until the next translation; the game then runs on TinyCC's
-   code alone and the launcher says so once. A build from uncommitted changes (`+` in its revision)
+   code alone and the launcher says so once. On Windows gcc starts
+   through `host_run_hidden` (`CreateProcessW` with `CREATE_NO_WINDOW`),
+   not SDL: the launcher has no console, so each gcc started through SDL
+   opened a console window of its own (owner, 2026-12-07: looks like
+   malware). SDL's background flag would hide them too, but its processes
+   then always report exit code 0. A build from uncommitted changes (`+` in its revision)
    translates at every start. The configs come along in `tcc/config/`.
    Measured: translating 6.2 s, compiling 3.6 s, so about 10 s from
    start to the game's first window. The log goes to `resettlered4.log`
@@ -124,8 +129,9 @@ Nothing derived from the game is distributed, as with the repository.
      software, the `software_render` patch), log as in ReSettlered II
      (normal; detailed, `-v` for the game: its own debug output and the
      runtime's repeating lines; everything, `-v -v`: every native call
-     too). The translation page shows the gcc step with its own line and
-     a bar counting the files. The game language (owner, 2026-12-07: its own
+     too). The translation page shows the gcc step with its own title
+     ("Optimizing the game") and line ("GCC is optimizing the translated
+     game: 12 of 37.", owner, 2026-12-07) and a bar counting the files. The game language (owner, 2026-12-07: its own
      setting, apart from the launcher's language) opens a scroll with
      "As installed" (the copy's own `Config/MiscData1.cfg`) and, in three
      columns, every language the copy has texts for (`Txt/S4_Texts.dat<n>`

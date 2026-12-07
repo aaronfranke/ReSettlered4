@@ -770,10 +770,10 @@ static void page_translate(void)
         top = scroll(h);
     }
     ui_ink(true);
-    float y = scroll_title(top, tr(T_TRANSLATE_TITLE));
     int total = 0, done = module_hot_progress(&total);
     char text[512];
     bool compiling = SDL_GetAtomicInt(&work.compiling) && total > 0;
+    float y = scroll_title(top, tr(compiling ? T_HOT_TITLE : T_TRANSLATE_TITLE));
     if (compiling)
         snprintf(text, sizeof text, tr(T_HOT_TEXT), done, total);
     else

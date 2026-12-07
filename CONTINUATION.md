@@ -87,6 +87,9 @@ How the module is built (`module_build_hot`):
   shared object takes them when loaded.
 - `gen/hot/built.txt` (or `failed.txt`) holds `gen/source.txt`'s text, so
   nothing is built twice. Every translation deletes both files.
+- On Windows gcc starts through `host_run_hidden` (`runtime/host_win32.c`,
+  `CREATE_NO_WINDOW`), so no console window opens per file. Not yet run
+  on Windows: check with Tools, Translate again.
 
 ## Setting up a machine
 

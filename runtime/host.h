@@ -31,4 +31,10 @@ HostCoro *host_coro_main(void);
 HostCoro *host_coro_new(void (*fn)(void *), void *arg, uint64_t stack_size);
 void host_coro_switch(HostCoro *to);
 
+#ifdef _WIN32
+/* Runs a console program to its end without a console window, dir_first (or NULL) ahead of
+ * PATH; standard output and error together in *out (free()), false with the error in *code. */
+bool host_run_hidden(const char *const *args, const char *dir_first, char **out, size_t *n, int *code);
+#endif
+
 #endif

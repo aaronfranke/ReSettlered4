@@ -30,6 +30,12 @@ is the current one. Tick a box in the commit that finishes it.
 - [x] Local Linux tar.gz on Aurora/Fedora 45: the first headless start
       builds `hot.so`, the next loads the same file and reaches a free
       game. The offscreen launcher also builds and starts the game.
+- [x] The gcc step's title and line ("Optimizing the game", "GCC is
+      optimizing the translated game"), seen offscreen on Linux in both
+      languages
+- [ ] Windows: gcc without console windows (`host_run_hidden`); compiled
+      with MinGW, not yet run on Windows. Test: Tools, Translate again,
+      no window may appear and `gen/hot/hot.dll` must be built
 - [ ] Run the updated Windows and Ubuntu 22.04 CI jobs
 - [ ] Installer test with `gcc/`: install, the first start builds
       `%APPDATA%\ReSettlered4\gen\hot\hot.dll`, play, uninstall clean

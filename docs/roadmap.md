@@ -123,6 +123,28 @@ GPU path at 800x600 TinyCC gives 25 to 30 fps and gcc 370 to 840. Half of
 TinyCC's time goes to Miles' MP3 decoder `mp3dec.asi` (2.4 % with gcc),
 37 % to GfxEngine; `MusicEnabled = 0` does not stop the decoding.
 
+Owner's decision (2026-12-07), replacing the background build: no
+compiler runs while the game is played. At the first start and after an
+update, the launcher's visible step "the game is being translated" (progress
+bar and a line on what runs, as in ReSettlered II) translates the game and
+then compiles the hot parts with a shipped gcc at -O1 on about 75 % of the
+cores, so the PC stays responsive; the result is cached in the data folder.
+The cold rest is compiled with TinyCC (today at every start, 2 to 3 s;
+whether TinyCC's output can be cached too is to be checked). The hot parts
+are measured with the profiler, not guessed, and listed per game version in
+the config; without a list or without gcc everything runs on TinyCC as
+today. A wait of about a minute is acceptable. gcc ships with every desktop
+build, Windows and Linux (a normal Linux system has none): in the package,
+or downloaded by the launcher into the data folder after asking ("faster
+with this package, download it?"), never from the system's packages.
+Package size grows by an estimated 50 to 100 MB (not measured); the owner
+accepts it. Antivirus programs reacting to a freshly compiled module in the
+data folder must be tested. Android may start experimentally (as in
+ReSettlered II, which uses TinyCC only). Order: first why `mp3dec.asi`
+takes half of TinyCC's time, then the profile and the hot list with
+measurements (TinyCC alone, the mix, all gcc), then gcc in the package and
+the launcher's step.
+
 ## 6. Sound, music and video: done
 
 1. Cooperative guest threads (owner's decision): own CPU state and guest

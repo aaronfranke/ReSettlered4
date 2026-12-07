@@ -313,10 +313,14 @@ for the `__LINE__` the patch macros pass). The Windows package, zip and installe
 exist (`make dist`, `packaging/windows/installer.iss`; GPL 3 or later,
 owner 2026-12-07; docs/launcher.md step 3). The CI builds them on every push
 (`.github/workflows/build.yml`: Windows installer and zip, Linux tar.gz,
-the pre-release "nightly", releases for tags v*). Open, in the owner's
-order: the optimising compiler in the background (the laptop
-measurement in docs/tests/performance.md: half of TinyCC's time in
-`mp3dec.asi`), updates; maybe an in-game language choice as a patch.
+the pre-release "nightly", releases for tags v*). Next, the owner's go
+(2026-12-07, docs/roadmap.md milestone 5): the hot parts compiled once by
+a shipped gcc in the launcher's visible translation step, the rest with
+TinyCC, no compiler while playing. First why `mp3dec.asi` takes half of
+TinyCC's time (docs/tests/performance.md), then the profile and the hot
+list with measurements, then gcc in the packages (Windows and Linux) and
+the launcher's step. Later: updates, maybe an in-game language choice as
+a patch, experimental Android.
 
 The map that "no longer scrolled" (owner, 2026-12-06)
 was the original's rule: with BorderScroll on in the options and the

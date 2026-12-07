@@ -68,6 +68,7 @@ On Windows everything runs in an MSYS2 UCRT64 shell. From another shell:
 make                                   # recompile the modules (when recomp/ or config/ change) and build
 build/resettlered4 -g orig --headless --user-dir $SCRATCH/user   # run until the first missing piece
 python tools/pescan.py orig            # hashes, sections, imports and exports of every PE file
+make dist                              # the package for players in dist/ (installer: docs/development.md)
 ```
 
 `orig` is a junction to the installed GOG game

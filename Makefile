@@ -120,7 +120,7 @@ REV := $(if $(REV),$(REV)$(if $(shell git status --porcelain --untracked-files=n
 REV_TIME := $(or $(shell git log -1 --format=%ct 2>/dev/null),0)
 VERSION_H := $(BUILD)/version.h
 
-.PHONY: all recomp run clean clean-gen tcc shaders FORCE
+.PHONY: all recomp run clean clean-gen tcc shaders dist FORCE
 all: $(RECOMP)
 	@$(MAKE) --no-print-directory $(GEN_STAMP)
 	@$(MAKE) --no-print-directory $(BIN) $(SDL_DLL)
@@ -221,6 +221,12 @@ TCC_STAMP := $(TCC_DIR)/.stamp
 TCC_FILES := $(wildcard third_party/tinycc/include/*.h runtime/tcclibc/*.h runtime/*.h third_party/tinycc/lib/*.c     third_party/tinycc/lib/*.S patches/s4/*.c patches/s4/*/*.h config/*.json)
 
 tcc: $(TCC_BIN) $(TCC_STAMP) $(SDL_DLL)
+
+# the package for players of this system (tools/package.sh) in dist/; on Windows
+# Inno Setup then makes the installer from it (packaging/windows/installer.iss)
+VERSION ?= $(REV)
+dist: tcc
+	tools/package.sh $(VERSION) dist
 
 $(TCC_BIN): $(TCC_OBJS) $(FONT_OBJ) $(ICON_OBJ) $(RC_OBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)

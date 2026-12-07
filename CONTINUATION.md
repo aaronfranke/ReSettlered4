@@ -309,9 +309,14 @@ launcher setting (the GOG copy's `MiscData1.cfg` says English, which is
 why the menus came up English; `game_language` patch, code pages 1250 and
 1251 in GDI). The comments of runtime/, recomp/, patches/ and tools/ are
 cut to the facts too (2026-12-07; objdump of every object the same but
-for the `__LINE__` the patch macros pass). Open, in the owner's order: the
-Windows installer and a zip, then CI; maybe an in-game language choice
-as a patch later.
+for the `__LINE__` the patch macros pass). The Windows package, zip and installer
+exist (`make dist`, `packaging/windows/installer.iss`; GPL 3 or later,
+owner 2026-12-07; docs/launcher.md step 3). Open, in the owner's order:
+the CI (GitHub Actions like ReSettlered II's `.github/workflows/build.yml`:
+Windows package and installer, Linux tar.gz, nightly and tagged
+releases), then the optimising compiler in the background (the laptop
+measurement in docs/tests/performance.md: half of TinyCC's time in
+`mp3dec.asi`), updates; maybe an in-game language choice as a patch.
 
 The map that "no longer scrolled" (owner, 2026-12-06)
 was the original's rule: with BorderScroll on in the options and the

@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Packs the program for players (make tcc) on the system it runs on, as
+# ReSettlered II does; the CI will run it too.
+#
+#   tools/package.sh VERSION [OUTDIR]
+#
+#   Windows  OUTDIR/ReSettlered4/ and OUTDIR/ReSettlered4-VERSION-windows-x86_64.zip
+#            (MSYS2 UCRT64); Inno Setup makes the installer from the folder
+#            (packaging/windows/installer.iss)
+#   Linux    OUTDIR/ReSettlered4-VERSION-linux-x86_64.tar.gz
+#
+# Only the program for players goes in: it holds no code of the game and
+# translates the player's copy on their machine. Never pack the program of
+# a plain make, which has the translated game linked in.
+set -euo pipefail
+
+version=${1:?usage: tools/package.sh VERSION [OUTDIR]}
+out=${2:-dist}
+root=$(cd "$(dirname "$0")/.." && pwd)
+build=${BUILD:-$root/build}
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+
+case "$(uname -s)" in
+    Linux*) system=linux ;;
+    MINGW*|MSYS*|CYGWIN*) system=windows ;;
+    *) echo "package.sh: no package for $(uname -s) yet" >&2; exit 1 ;;
+esac
+exe=$build/resettlered4-tcc
+[ "$system" = windows ] && exe=$exe.exe
+for f in "$exe" "$build/tcc/.stamp"; do
+    [ -e "$f" ] || { echo "package.sh: $f missing; run make tcc first" >&2; exit 1; }
+done
+
+# what the program reads next to itself (SDL_GetBasePath, module_tcc.c)
+resources() {
+    cp -R "$build/tcc" "$1/"
+    rm -f "$1/tcc/.stamp"
+}
+
+# ours and those of everything built in or shipped beside the program
+licenses() {
+    local d=$1/licenses
+    mkdir -p "$d"
+    cp "$root/LICENSE" "$d/ReSettlered4-GPL-3.txt"
+    cp "$root/third_party/SDL3/LICENSE.txt" "$d/SDL3-zlib.txt"
+    cp "$root/third_party/tinycc/COPYING" "$d/TinyCC-LGPL-2.1.txt"
+    cp "$root/third_party/tinycc/RELICENSING" "$d/TinyCC-RELICENSING.txt"
+    cp "$root/third_party/capstone/LICENSE.TXT" "$d/Capstone-BSD.txt"
+    cp "$root/third_party/capstone/LICENSE_LLVM.TXT" "$d/Capstone-LLVM.txt"
+    cp "$root/third_party/liberation-fonts/LICENSE" "$d/LiberationFonts-OFL.txt"
+    cp "$root/third_party/cinzel/OFL.txt" "$d/Cinzel-OFL.txt"
+    sed -n '/^This software is available under 2 licenses/,$p' "$root/third_party/stb/stb_truetype.h" \
+        > "$d/stb_truetype.txt"
+    cp "$root/packaging/licenses.txt" "$d/README.txt"
+}
+
+readme() {
+    sed "s/@VERSION@/$version/" "$root/packaging/README.txt" > "$1"
+}
+
+case $system in
+windows)
+    dir=$out/ReSettlered4
+    rm -rf "$dir"
+    mkdir -p "$dir"
+    cp "$exe" "$dir/ReSettlered4.exe"
+    # SDL3 and what it needs of MSYS2 (libiconv), from the import tables; the
+    # DLLs Windows has itself are not in MSYS2's bin
+    bin=${MINGW_PREFIX:-/ucrt64}/bin
+    todo=("$exe")
+    while [ ${#todo[@]} -gt 0 ]; do
+        file=${todo[0]}
+        todo=("${todo[@]:1}")
+        for name in $(objdump -p "$file" | awk '/DLL Name:/ {print $3}' | tr -d '\r'); do
+            if [ -e "$bin/$name" ] && [ ! -e "$dir/$name" ]; then
+                cp "$bin/$name" "$dir/"
+                todo+=("$bin/$name")
+            fi
+        done
+    done
+    [ -e "$dir/SDL3.dll" ] || { echo "package.sh: SDL3.dll not found in $bin" >&2; exit 1; }
+    echo "package.sh: DLLs: $(cd "$dir" && ls *.dll | tr '\n' ' ')"
+    resources "$dir"
+    licenses "$dir"
+    if [ -e "$dir/libiconv-2.dll" ]; then
+        cp "${MINGW_PREFIX:-/ucrt64}/share/licenses/libiconv/COPYING.LIB" "$dir/licenses/libiconv-LGPL-2.1.txt"
+    fi
+    readme "$dir/README.txt"
+    zipfile=ReSettlered4-$version-windows-x86_64.zip
+    rm -f "$out/$zipfile"
+    # MSYS2 has no zip unless installed; Windows' own tar (bsdtar) writes one
+    if command -v zip >/dev/null; then
+        (cd "$out" && zip -qr "$zipfile" ReSettlered4)
+    else
+        (cd "$out" && "$SYSTEMROOT/System32/tar.exe" -a -c -f "$zipfile" ReSettlered4)
+    fi
+    ;;
+linux)
+    stage=$(mktemp -d)
+    trap 'rm -rf "$stage"' EXIT
+    dir=$stage/ReSettlered4
+    mkdir -p "$dir/lib"
+    cp "$exe" "$dir/resettlered4"
+    resources "$dir"
+    licenses "$dir"
+    readme "$dir/README.txt"
+    # SDL3 beside it in lib/, found through the run path
+    sdl=$(ldd "$exe" | awk '/libSDL3/ {print $3; exit}')
+    [ -n "$sdl" ] || { echo "package.sh: the program does not link libSDL3" >&2; exit 1; }
+    cp -L "$sdl" "$dir/lib/$(basename "$sdl")"
+    patchelf --set-rpath '$ORIGIN/lib' "$dir/resettlered4"
+    cp "$root/assets/icon-256.png" "$dir/resettlered4.png"
+    tar -C "$stage" -czf "$out/ReSettlered4-$version-linux-x86_64.tar.gz" ReSettlered4
+    ;;
+esac
+echo "package.sh: $(ls "$out")"

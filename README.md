@@ -41,6 +41,12 @@ build/resettlered4 -g orig --headless --user-dir /tmp/s4user
 
 [docs/architecture.md](docs/architecture.md).
 
+## License
+
+ReSettlered IV is free software under the GNU General Public License 3 or
+later ([LICENSE](LICENSE)). The game is not part of it: every player
+supplies their own copy.
+
 ## Third-party code
 
 Capstone (BSD), stb_truetype (public domain or MIT), the Liberation

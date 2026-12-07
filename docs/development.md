@@ -50,9 +50,15 @@ make                  # recompiler, then gen/ from the game, then build/resettle
 make GAME=/other/copy # another copy of the game (paths without spaces)
 make tcc              # build/resettlered4-tcc, the program for players: without -g its launcher window, with -g GAME it translates the game into the user folder and compiles it with TinyCC at start (docs/launcher.md)
 make shaders          # runtime/shaders/ into runtime/gpu_shaders.h (committed)
+make dist             # the package for players of this system in dist/ (tools/package.sh): on Windows dist/ReSettlered4/ and a zip
 make clean            # build/
 make clean-gen        # gen/
 ```
+
+The Windows installer is made from `dist/ReSettlered4` by Inno Setup 6.7 or
+newer (`winget install JRSoftware.InnoSetup`), in `packaging/windows`:
+`ISCC /DVersion=VERSION /DSource=..\..\dist\ReSettlered4
+/DOutput=..\..\dist installer.iss`.
 
 The GPU shaders are compiled for every SDL_GPU backend ahead of time:
 SPIR-V for Vulkan (`glslc` from shaderc), MSL for Metal and HLSL for

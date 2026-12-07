@@ -163,7 +163,26 @@ Nothing derived from the game is distributed, as with the repository.
      with dark ink text and wooden bars as buttons. When the pictures
      cannot be read, the pages keep the drawn look described above and
      the windows the drawn scroll.
-3. **Packages and CI**: Windows installer and zip first.
+3. **Packages and CI**: Windows installer and zip done (2026-12-07), CI
+   next. `make dist` runs `tools/package.sh`, which packs only the
+   program for players (no game code in it): on Windows
+   `dist/ReSettlered4/` with `ReSettlered4.exe`, `SDL3.dll` and what it
+   imports from MSYS2 (`libiconv-2.dll`), the `tcc/` folder the program
+   compiles from, `README.txt` (`packaging/README.txt`) and `licenses/`
+   (ReSettlered IV under the GPL 3 or later, owner 2026-12-07, and every
+   library built in or shipped), and a zip of that folder; a Linux branch
+   makes a tar.gz with SDL3 in `lib/` (untested until the CI). The
+   installer (`packaging/windows/installer.iss`, after ReSettlered II's)
+   installs for the current user without administrator rights into
+   `%LOCALAPPDATA%\Programs\ReSettlered4`, German or English after the
+   Windows display language, dark with the pictures from `tools/logo.py`,
+   a Start menu entry and an optional desktop icon; uninstalling asks
+   before it deletes the data folder `%APPDATA%\ReSettlered4`, a silent
+   uninstall keeps it. Tested on Windows 11: the package from its folder
+   (first start, translation, TinyCC, the game starting), and a silent
+   install, the installed program, and a silent uninstall that left
+   nothing behind but the data folder. Not looked at yet: the wizard's
+   pages on screen.
 5. **The optimising compiler in the background** (roadmap 5).
 6. **Updates** from the GitHub releases, as in ReSettlered II.
 7. **The game's pictures** behind the pages, and the Patches page inside

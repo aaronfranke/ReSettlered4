@@ -41,6 +41,11 @@ void fatal(const char *fmt, ...)
     log_line(stderr, "fatal", msg);
     if (log_file)
         log_line(log_file, "fatal", msg);
+    /* before the screenshot, which a broken state can make fault again */
+    fprintf(stderr, "registers: eax=%08x ebx=%08x ecx=%08x edx=%08x esi=%08x edi=%08x ebp=%08x esp=%08x\n", EAX,
+            EBX, ECX, EDX, ESI, EDI, EBP, ESP);
+    print_backtrace();
+    host_backtrace();
     video_save_screenshot();
     /* a player started the program without a console: say it in a window */
     if (!opt.headless && !opt.launched) {
@@ -48,17 +53,21 @@ void fatal(const char *fmt, ...)
         snprintf(box, sizeof box, "%s%s%s", msg, log_name[0] ? "\n\nThe log: " : "", log_name);
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "ReSettlered IV", box, NULL);
     }
-    fprintf(stderr, "registers: eax=%08x ebx=%08x ecx=%08x edx=%08x esi=%08x edi=%08x ebp=%08x esp=%08x\n", EAX,
-            EBX, ECX, EDX, ESI, EDI, EBP, ESP);
-    print_backtrace();
     exit(2);
 }
 
-static void fault_report(uint64_t a, int sig)
+static void fault_report(uint64_t a, uint64_t pc, int sig)
 {
+    /* code no module holds is what TinyCC compiled */
+    char code[512];
+    host_code_name(pc, code, sizeof code);
+    if (!code[0])
+        snprintf(code, sizeof code, "TinyCC's code or none");
     if (a >= MEMBASE && a < MEMBASE + 0x100000000ULL)
-        fatal("guest memory fault (signal %d) at guest address 0x%08llx", sig, (unsigned long long)(a - MEMBASE));
-    fatal("host fault (signal %d) at 0x%llx", sig, (unsigned long long)a);
+        fatal("guest memory fault (signal %d) at guest address 0x%08llx, host code at 0x%llx (%s)", sig,
+              (unsigned long long)(a - MEMBASE), (unsigned long long)pc, code);
+    fatal("host fault (signal %d) at 0x%llx, host code at 0x%llx (%s)", sig, (unsigned long long)a,
+          (unsigned long long)pc, code);
 }
 
 static void usage(void)

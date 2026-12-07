@@ -144,3 +144,59 @@ showed the map drawn right in every build.
 
 - The laptop with the macros.
 - A window.
+
+## The hot list (2026-12-07)
+
+The owner's plan (docs/roadmap.md, milestone 5): gcc compiles the measured
+hot functions once, TinyCC the rest. Measured on the desktop under
+Windows, headless, with the profiles of the TinyCC build listing every
+function.
+
+### Profiles
+
+| Run | Settings | Functions for 90 / 95 / 99 % of the game code's samples |
+|---|---|---|
+| The logo videos and the intro, 7 to 70 s | | 14 / 23 / 43 |
+| A free game with five scrolls, 90 to 150 s | GPU path | 30 / 53 / 126 |
+
+The software renderer (`--set software_render=1`) adds its own. The
+configs list the functions for 99 % of each of the three runs, 175 in
+nine modules (`"hot"` in `config/*.json`); the recompiler adds the 64
+functions they jump into, 239 in all, in 35 files of 3.8 MB C.
+
+### Results
+
+| Run | TinyCC alone | TinyCC and the hot module | gcc `-O1` throughout |
+|---|---|---|---|
+| Videos (640x480, 25 frames a second) | 22 to 26 fps | 25 fps | 25 fps |
+| Free game with scrolling, GPU path, 1280x1024 | 45 to 51 fps | 117 to 146 fps | 115 to 156 fps |
+| The same with the software renderer | 13 to 14 fps | 50 to 60 fps | 59 to 70 fps |
+
+`tools/hot-module.sh` builds the module with MSYS2's gcc on 12 of the 16
+threads in 6 to 7 s; TinyCC compiles the rest at start in about 5 s, as
+before.
+
+### Findings
+
+1. The time is concentrated: under 250 functions of 28 898 carry the
+   game. The first list, without the jump targets, left the software
+   renderer at 44 fps: 0x18c2f639 jumps into 0x18c2f695 and 0x18c2fde9,
+   which TinyCC still compiled, and the profile counted their time for
+   0x18c2f639. The recompiler now takes jump targets in.
+2. On the software renderer the mix stays about 15 % behind gcc
+   throughout. Every hot function remains in the module (95 % of the
+   samples), so the cause is in how the module's code runs; open. A
+   guess: the module reaches `cpu` through a pointer held in a register,
+   where the program's own code addresses it directly.
+3. Linux (Ubuntu 26.04 in WSL 2): the hot module as `hot.so` works with
+   the software renderer (200 s). On the GPU path WSL's software Vulkan
+   driver (lavapipe) crashes in its own worker thread (a `memcpy` at
+   address -1) after about a minute at about 55 fps, with the module and
+   with the gcc build alike, never at TinyCC's 37 fps; the laptop's Intel
+   driver ran gcc at 370 to 840 fps. Not followed up.
+
+### Not measured
+
+- A long game, campaigns, many settlers: the lists cover the start of
+  one map.
+- Linux with a real graphics driver; the laptop.

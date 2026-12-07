@@ -4,5 +4,6 @@
     "module": "SoundEngine.dll 20011211 as shipped in the game's Exe folder"
   },
   "extra_entries": [],
-  "noreturn": []
+  "noreturn": [],
+  "hot": ["0x19001198", "0x19001f60", "0x19001fa3", "0x190023c0", "0x190023ff"]
 }

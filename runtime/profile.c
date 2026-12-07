@@ -109,9 +109,11 @@ static void report(void)
             (unsigned long long)unknown);
     for (int k = 0; k < nm; k++)
         fprintf(f, "  %5.1f%%  %s\n", total ? 100.0 * (double)mn[k] / (double)total : 0.0, mods[k]);
-    fprintf(f, "\ntop functions:\n");
-    for (int i = 0; i < 60 && c[i].n; i++)
-        fprintf(f, "  %5.1f%%  0x%08x  %s\n", 100.0 * (double)c[i].n / (double)total, c[i].fn,
+    /* every function with its sample count, for the list of hot ones */
+    fprintf(f, "\nfunctions:\n");
+    for (int i = 0; i < MAX_COUNTS && c[i].n; i++)
+        fprintf(f, "  %5.1f%%  %8llu  0x%08x  %s\n", 100.0 * (double)c[i].n / (double)total,
+                (unsigned long long)c[i].n, c[i].fn,
                 is_native(c[i].fn) ? native_name(c[i].fn) : module_name_at(c[i].fn));
     fclose(f);
     free(c);

@@ -120,6 +120,7 @@ DLLs the game and Miles load themselves: the three Miles plugins,
    into another function counts that function's flags on entry as read.
 
 Output in `gen/`: `funcs.h`, `code_NNN.c` (150 functions per file),
+`hot/code_NNN.c` (the hot functions, 8 per file, see Start),
 `functable.c` (address to function, sorted), `modules.c` (name, file,
 sha256, base, size, entry of each module), `analysis.log` (rejected
 candidates with the reason, and every gap of 16 bytes or more in the code
@@ -335,7 +336,19 @@ recompiler in a process of its own, into `gen/` in the user folder,
 skipped while `gen/source.txt` matches) and compiles `gen/` and
 `patches/s4/` with libtcc into memory at start (`module_tcc.c`, as in
 ReSettlered II's launcher), reaching the runtime only through an export
-table. Started without `-g`, that program opens its launcher window
+table. The functions a config lists as `"hot"` go to `gen/hot/`; when
+gcc has built them into `gen/hot/hot.dll` or `hot.so` from the same
+`gen/` (`hot/built.txt` equal to `source.txt`), the program loads that
+module, TinyCC compiles the rest with `gen/hot/stubs.c` (a weak `f_X`
+calling the module's `f_X_orig`, so a patch still wins), and the hot
+code calls every game function through a slot (`gen/hot/calls.h`,
+`link.c`) that `module_load` fills after TinyCC has linked: the module's
+own function, or what TinyCC linked when a patch replaces it or the
+function is cold. The module takes the runtime's variables by dllimport
+from the program (Windows: the program exports its symbols, the
+module's import library comes from `dlltool`) or from the program's
+dynamic symbols (Linux, `-rdynamic`). Without a current module TinyCC
+compiles `gen/hot/` as well. Started without `-g`, that program opens its launcher window
 instead (`module_launcher`, `runtime/launcher.c` and `ui.c`, linked
 into it only; docs/launcher.md), which starts the game as a process of
 its own and draws its pages from the game's menu pictures

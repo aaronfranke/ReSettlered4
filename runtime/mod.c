@@ -64,6 +64,14 @@ void mod_note_replace(uint32_t addr, GuestFn fn, const char *file, int line)
     replaces[nreplaces++] = (Replace){addr, fn, file, line};
 }
 
+bool mod_replaced(uint32_t addr)
+{
+    for (int i = 0; i < nreplaces; i++)
+        if (replaces[i].addr == addr)
+            return true;
+    return false;
+}
+
 void mods_init(void)
 {
     for (int i = 0; i < nreplaces; i++) {

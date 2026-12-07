@@ -6,9 +6,9 @@
 #include <stdint.h>
 #include <string.h>
 
-/* TinyCC on Windows reaches the program's own variables only through dllimport
- * (make tcc); gcc links them directly. */
-#if defined(__TINYC__) && defined(_WIN32)
+/* TinyCC on Windows (make tcc) and the hot module reach the program's own variables
+ * only through dllimport; gcc links them directly into the program. */
+#if defined(_WIN32) && (defined(__TINYC__) || defined(S4R_HOT_MODULE))
 #define RT_DATA __declspec(dllimport)
 #else
 #define RT_DATA

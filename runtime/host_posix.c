@@ -1,7 +1,13 @@
 /* host.h for Linux and macOS. */
 #define _GNU_SOURCE
+#include <dlfcn.h>
+#if defined(__GLIBC__) || defined(__APPLE__)
+#include <execinfo.h>
+#define HAVE_BACKTRACE 1
+#endif
 #include <pthread.h>
 #include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ucontext.h>
@@ -100,15 +106,55 @@ void host_coro_switch(HostCoro *to)
     swapcontext(&from->ctx, &to->ctx);
 }
 
-static void (*fault_report)(uint64_t, int);
+static void (*fault_report)(uint64_t, uint64_t, int);
 
 static void on_fault(int sig, siginfo_t *si, void *uc)
 {
-    (void)uc;
-    fault_report((uint64_t)(uintptr_t)si->si_addr, sig);
+    const ucontext_t *u = uc;
+    uint64_t pc = 0;
+#if defined(__linux__) && defined(__x86_64__)
+    pc = (uint64_t)u->uc_mcontext.gregs[REG_RIP];
+#elif defined(__linux__) && defined(__aarch64__)
+    pc = (uint64_t)u->uc_mcontext.pc;
+#elif defined(__APPLE__) && defined(__x86_64__)
+    pc = (uint64_t)u->uc_mcontext->__ss.__rip;
+#elif defined(__APPLE__) && defined(__aarch64__)
+    pc = (uint64_t)u->uc_mcontext->__ss.__pc;
+#else
+    (void)u;
+#endif
+    fault_report((uint64_t)(uintptr_t)si->si_addr, pc, sig);
 }
 
-void host_fault_handler(void (*report)(uint64_t host_addr, int sig))
+void host_code_name(uint64_t pc, char *out, size_t n)
+{
+    Dl_info di;
+    out[0] = 0;
+    if (!pc || !dladdr((void *)(uintptr_t)pc, &di) || !di.dli_fname)
+        return;
+    const char *file = strrchr(di.dli_fname, '/');
+    snprintf(out, n, "%s+0x%llx%s%s", file ? file + 1 : di.dli_fname,
+             (unsigned long long)(pc - (uint64_t)(uintptr_t)di.dli_fbase), di.dli_sname ? ", in " : "",
+             di.dli_sname ? di.dli_sname : "");
+}
+
+void host_backtrace(void)
+{
+    void *pcs[48];
+#ifdef HAVE_BACKTRACE
+    int n = backtrace(pcs, 48);
+#else
+    int n = 0;
+#endif
+    fprintf(stderr, "host call stack:\n");
+    for (int i = 0; i < n; i++) {
+        char name[512];
+        host_code_name((uint64_t)(uintptr_t)pcs[i], name, sizeof name);
+        fprintf(stderr, "  %p  %s\n", pcs[i], name[0] ? name : "TinyCC's code or none");
+    }
+}
+
+void host_fault_handler(void (*report)(uint64_t host_addr, uint64_t pc, int sig))
 {
     fault_report = report;
     struct sigaction sa;

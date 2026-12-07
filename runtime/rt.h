@@ -127,6 +127,8 @@ const char *settings_get_str(const char *key);
 void settings_set(const char *key, int value);
 void settings_set_str(const char *key, const char *text);
 void mods_init(void);
+/* a patch replaces the game function at addr (MOD_REPLACE) */
+bool mod_replaced(uint32_t addr);
 uint32_t module_load_library(const char *name);
 bool module_is_loaded(uint32_t base);
 _Noreturn void run_entry(void);

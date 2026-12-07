@@ -133,6 +133,14 @@ instead of 25 fps on Windows and 30 instead of 23 on Linux (gcc: 125).
 On Linux, `fpreg` as `double` instead of `long double` gives 37 fps
 together with the macros; the owner chose `double` for every host.
 
+The hot list (2026-12-07, `docs/tests/performance.md`): 175 functions
+from three profiles plus 64 they jump into, compiled by gcc into a
+module the TinyCC program loads (`gen/hot/`, docs/architecture.md,
+Start). Free game with scrolling at 1280x1024: TinyCC 45 to 51 fps, the
+mix 117 to 146, gcc 115 to 156; software renderer 14, 50 to 60 and 59 to
+70; gcc needs 6 to 7 s for the module. Next: the shipped gcc and the
+launcher's translation step.
+
 Owner's decision (2026-12-07), replacing the background build: no
 compiler runs while the game is played. At the first start and after an
 update, the launcher's visible step "the game is being translated" (progress

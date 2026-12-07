@@ -20,6 +20,26 @@ typedef struct {
     int on_demand;              /* mapped at start, DllMain on the first LoadLibraryA */
 } ModuleInfo;
 
+/* The hot module: the functions a config lists as "hot", compiled by gcc into a DLL or
+ * shared object (gen/hot/link.c). Each slot is a game function the hot code calls. */
+typedef struct {
+    uint32_t addr;
+    void (**slot)(void);
+} HotSlot;
+
+typedef struct {
+    const FuncEntry *funcs;
+    size_t nfuncs;
+    const HotSlot *slots;
+    size_t nslots;
+} HotModule;
+
+#ifdef _WIN32
+#define HOT_EXPORT __declspec(dllexport)
+#else
+#define HOT_EXPORT __attribute__((visibility("default")))
+#endif
+
 /* What gen/ defines: the functions sorted by addr, and the modules in
  * load order with the main executable first. */
 extern const FuncEntry gen_functable_def[];

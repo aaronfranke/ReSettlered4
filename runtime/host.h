@@ -4,6 +4,7 @@
 #define S4R_HOST_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /* Reserve 4 GiB + 64 KiB of address space at MEMBASE, inaccessible. */
@@ -12,8 +13,12 @@ bool host_reserve(void *base, uint64_t size);
 bool host_commit(void *p, uint64_t size);
 /* Run fn on a new thread with the given stack size. */
 bool host_thread(void *(*fn)(void *), uint64_t stack_size);
-/* Report faults inside the guest range with the guest address. */
-void host_fault_handler(void (*report)(uint64_t host_addr, int sig));
+/* Report faults inside the guest range with the guest address, and the code at pc. */
+void host_fault_handler(void (*report)(uint64_t host_addr, uint64_t pc, int sig));
+/* the module (and on Linux and macOS the symbol) code at pc belongs to, or "" */
+void host_code_name(uint64_t pc, char *out, size_t n);
+/* the host's own call stack to stderr, for a fatal stop */
+void host_backtrace(void);
 uint64_t host_time_us(void);
 void host_sleep_us(uint64_t us);
 /* Sleep until an absolute host_time_us() deadline. */

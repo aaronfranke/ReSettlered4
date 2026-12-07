@@ -4,5 +4,6 @@
     "module": "mp3dec.asi 6.1c, a Miles Sound System plugin (the MPEG audio decoder) that mss32 loads with LoadLibraryA"
   },
   "extra_entries": [],
-  "noreturn": []
+  "noreturn": [],
+  "hot": ["0x26f01dd0", "0x26f03550", "0x26f03a30", "0x26f05110", "0x26f06070", "0x26f06260", "0x26f06f96", "0x26f07916"]
 }

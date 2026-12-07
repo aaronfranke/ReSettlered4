@@ -109,7 +109,7 @@ ifdef WINDOWS
 RC_OBJ := $(BUILD)/resettlered4-rc.o
 endif
 
-GEN_SRCS := $(wildcard $(GEN)/*.c)
+GEN_SRCS := $(wildcard $(GEN)/*.c $(GEN)/hot/code_*.c)
 GEN_OBJS := $(GEN_SRCS:$(GEN)/%.c=$(BUILD)/gen/%.o)
 GEN_STAMP := $(GEN)/.stamp
 
@@ -228,8 +228,15 @@ VERSION ?= $(REV)
 dist: tcc
 	tools/package.sh $(VERSION) dist
 
+# the hot module gcc builds from gen/hot/ links against the program's runtime
+ifdef WINDOWS
+TCC_LDFLAGS := -Wl,--export-all-symbols
+else
+TCC_LDFLAGS := -rdynamic
+endif
+
 $(TCC_BIN): $(TCC_OBJS) $(FONT_OBJ) $(ICON_OBJ) $(RC_OBJ)
-	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)
+	$(CC) $(CFLAGS) $(TCC_LDFLAGS) -o $@ $^ $(LIBS)
 
 $(BUILD)/third_party/libtcc.o: third_party/tinycc/libtcc.c $(wildcard third_party/tinycc/*.[ch])
 	@mkdir -p $(dir $@)

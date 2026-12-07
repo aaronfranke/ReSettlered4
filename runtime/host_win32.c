@@ -2,6 +2,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <signal.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "host.h"
 
@@ -100,7 +102,7 @@ HostCoro *host_coro_new(void (*fn)(void *), void *arg, uint64_t stack_size)
 
 void host_coro_switch(HostCoro *to) { SwitchToFiber(to->fiber); }
 
-static void (*fault_report)(uint64_t, int);
+static void (*fault_report)(uint64_t, uint64_t, int);
 
 static int fault_signal(DWORD code)
 {
@@ -138,7 +140,7 @@ static LONG WINAPI on_guest_fault(EXCEPTION_POINTERS *ep)
         return EXCEPTION_CONTINUE_SEARCH;
     uint64_t a = (uint64_t)er->ExceptionInformation[1];
     if (a >= reserved_base && a - reserved_base < reserved_size)
-        fault_report(a, SIGSEGV);
+        fault_report(a, (uint64_t)(uintptr_t)er->ExceptionAddress, SIGSEGV);
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -147,11 +149,37 @@ static LONG WINAPI on_unhandled(EXCEPTION_POINTERS *ep)
     EXCEPTION_RECORD *er = ep->ExceptionRecord;
     int sig = fault_signal(er->ExceptionCode);
     if (sig)
-        fault_report(fault_address(er), sig);
+        fault_report(fault_address(er), (uint64_t)(uintptr_t)er->ExceptionAddress, sig);
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
-void host_fault_handler(void (*report)(uint64_t host_addr, int sig))
+void host_code_name(uint64_t pc, char *out, size_t n)
+{
+    HMODULE m;
+    char path[MAX_PATH];
+    out[0] = 0;
+    if (!pc || !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+                                       | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                   (LPCSTR)(uintptr_t)pc, &m)
+        || !GetModuleFileNameA(m, path, sizeof path))
+        return;
+    const char *file = strrchr(path, '\\');
+    snprintf(out, n, "%s+0x%llx", file ? file + 1 : path, (unsigned long long)(pc - (uint64_t)(uintptr_t)m));
+}
+
+void host_backtrace(void)
+{
+    void *pcs[48];
+    USHORT n = CaptureStackBackTrace(0, 48, pcs, NULL);
+    fprintf(stderr, "host call stack:\n");
+    for (USHORT i = 0; i < n; i++) {
+        char name[512];
+        host_code_name((uint64_t)(uintptr_t)pcs[i], name, sizeof name);
+        fprintf(stderr, "  %p  %s\n", pcs[i], name[0] ? name : "TinyCC's code or none");
+    }
+}
+
+void host_fault_handler(void (*report)(uint64_t host_addr, uint64_t pc, int sig))
 {
     fault_report = report;
     AddVectoredExceptionHandler(1, on_guest_fault);

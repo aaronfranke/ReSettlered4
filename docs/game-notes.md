@@ -847,6 +847,20 @@ The file name suffix pattern `...5` / `...6` (555 and 565) recurs for
 graphics, which matches the game choosing its data by the pixel format of
 the DirectDraw surface.
 
+## Hot code
+
+Where the time goes, from `--profile` runs of the TinyCC build
+(docs/tests/performance.md, The hot list); the configs list these and
+the rest of the hot functions under `"hot"`:
+
+- Videos: `binkw32.dll` 0x30023dc0 alone takes 66 % while one plays.
+- GPU path in a game: GfxEngine 0x18c0b5c0 and 0x18c11bb0, S4_Main
+  0x426d90.
+- Software renderer: GfxEngine 0x18c17350, 0x18c1d060 and 0x18c2f639,
+  which runs on by jumping into 0x18c2f695 and 0x18c2fde9.
+- Sound: Miles' mixer thread 0x211015b0, its stream thread 0x2111c5d0,
+  `mp3dec.asi`'s synthesis window 0x26f07916.
+
 ## Open questions
 
 - Does the GOG `S4_Main.exe` still check for a CD, and where?

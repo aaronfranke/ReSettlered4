@@ -51,6 +51,7 @@ make GAME=/other/copy # another copy of the game (paths without spaces)
 make tcc              # build/resettlered4-tcc, the program for players: without -g its launcher window, with -g GAME it translates the game into the user folder and compiles it with TinyCC at start (docs/launcher.md)
 make shaders          # runtime/shaders/ into runtime/gpu_shaders.h (committed)
 make dist             # the package for players of this system in dist/ (tools/package.sh): on Windows dist/ReSettlered4/ and a zip
+tools/hot-module.sh gen build/tcc resettlered4-tcc.exe   # gcc -O1 over gen/hot/ into the module make tcc's program loads (docs/architecture.md, Start)
 make clean            # build/
 make clean-gen        # gen/
 ```
@@ -99,7 +100,7 @@ build/resettlered4 -g orig --headless --user-dir SCRATCH/user
 | `--wav FILE` | also write the sound output to `FILE` (WAV, 48 kHz, 16-bit stereo), to check sound in headless runs |
 | `--fps` | log the frames shown per second every five seconds |
 | `--display N` | open the window on display `N`, counted in SDL's order from 1 (the log names it); with `SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0` in the environment the window does not take the focus, so a test window can run on a second monitor while someone uses the first |
-| `--profile MS:FILE` | from `MS` milliseconds on, sample which game function runs every millisecond; the report (per module, top functions) goes to `FILE` at exit (give a Windows path on Windows) |
+| `--profile MS:FILE` | from `MS` milliseconds on, sample which game function runs every millisecond; the report (per module, then every function sampled with its count, most first) goes to `FILE` at exit (give a Windows path on Windows) |
 | `--gen DIR` | `make tcc` build: compile the generated sources in `DIR` instead of translating the game into `gen/` in the user folder |
 | `--script FILE` | `resettlered4-tcc` without `-g`: a test script for the launcher window (docs/launcher.md, step 2) |
 | `--launched` | set by the launcher window for the game it starts: the log is appended to, and a stop shows no message box (the window shows it) |
@@ -153,7 +154,13 @@ each message:
   and loads itself) or to the native DLL list in
   `runtime/win32/kernel32.c` (Windows DLLs).
 
-Each stop prints the registers and the guest call stack.
+- `host fault (signal N) at ADDR, host code at PC (module+offset)`: the
+  program itself crashed, not the game's code; the host call stack
+  names the modules (on Linux and macOS with symbols). Code no module
+  holds is TinyCC's.
+
+Each stop prints the registers, the guest call stack and the host call
+stack.
 
 ## Reading the generated code
 
@@ -163,6 +170,12 @@ original instruction above each statement:
 ```
     /* 00582835: call dword ptr [0x5c1348] ; KERNEL32.dll!OpenMutexA */
 ```
+
+The functions a module's config lists under `"hot"` are in
+`gen/hot/code_NNN.c`, together with every function they jump into (a
+jump keeps no shadow-stack entry, so `--profile` counts its time for the
+function that jumped). The lists come from `--profile` runs of the TinyCC
+build (docs/tests/performance.md, The hot list).
 
 `gen/analysis.log` lists rejected candidates and every unreached gap of 16
 bytes or more in the code (`gap ADDR+SIZE: first bytes`): a gap that

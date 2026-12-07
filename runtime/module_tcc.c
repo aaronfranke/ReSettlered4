@@ -56,7 +56,7 @@ static void add_file(TCCState *s, const char *path)
         fatal("TinyCC could not compile %s (see the messages above)", path);
 }
 
-static void add_dir(TCCState *s, const char *dir)
+static void add_dir(TCCState *s, const char *dir, const char *prefix)
 {
     DIR *d = opendir(dir);
     if (!d)
@@ -65,7 +65,7 @@ static void add_dir(TCCState *s, const char *dir)
     char path[2048];
     while ((e = readdir(d))) {
         size_t n = strlen(e->d_name);
-        if (n > 2 && !strcmp(e->d_name + n - 2, ".c")) {
+        if (n > 2 && !strcmp(e->d_name + n - 2, ".c") && !strncmp(e->d_name, prefix, strlen(prefix))) {
             snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
             add_file(s, path);
         }
@@ -192,11 +192,70 @@ void module_prepare(void)
     opt.gen_dir = gen;
 }
 
+#ifdef _WIN32
+#define HOT_FILE "hot/hot.dll"
+#else
+#define HOT_FILE "hot/hot.so"
+#endif
+
+/* a missing file reads as empty */
+static char *read_text(const char *dir, const char *name)
+{
+    char path[2048];
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    uint8_t *data = NULL;
+    size_t n = 0;
+    if (!read_file(path, &data, &n))
+        n = 0;
+    char *s = malloc(n + 1);
+    if (n)
+        memcpy(s, data, n);
+    s[n] = 0;
+    free(data);
+    return s;
+}
+
+/* The hot functions gcc compiled (module.h), if they were built from this gen/: the
+ * builder copies source.txt to hot/built.txt. */
+static const HotModule *hot_open(const char *gen)
+{
+    char *source = read_text(gen, "source.txt"), *built = read_text(gen, "hot/built.txt");
+    bool current = !strcmp(source, built);
+    free(source);
+    free(built);
+    char path[2048];
+    snprintf(path, sizeof path, "%s/%s", gen, HOT_FILE);
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return NULL;
+    fclose(f);
+    if (!current) {
+        rt_log("%s was built from other game code; TinyCC compiles everything", path);
+        return NULL;
+    }
+    SDL_SharedObject *so = SDL_LoadObject(path);
+    if (!so)
+        fatal("cannot load %s: %s", path, SDL_GetError());
+    const HotModule *hot = (const HotModule *)(void *)SDL_LoadFunction(so, "hot_module_def");
+    if (!hot)
+        fatal("%s has no hot_module_def", path);
+    return hot;
+}
+
+static GuestFn hot_fn(const HotModule *hot, uint32_t addr)
+{
+    for (size_t i = 0; i < hot->nfuncs; i++)
+        if (hot->funcs[i].addr == addr)
+            return hot->funcs[i].fn;
+    return NULL;
+}
+
 void module_load(void)
 {
     const char *gen = opt.gen_dir ? opt.gen_dir : "gen";
     uint64_t t0 = host_time_us();
     char base[1024], path[2048];
+    const HotModule *hot = hot_open(gen);
     snprintf(base, sizeof base, "%stcc", SDL_GetBasePath());
     TCCState *s = tcc_new();
     if (!s)
@@ -212,9 +271,20 @@ void module_load(void)
     snprintf(path, sizeof path, "%s/patches/s4/gog", base);
     tcc_add_include_path(s, path);
     tcc_add_include_path(s, gen);
-    add_dir(s, gen);
+    add_dir(s, gen, "");
+    snprintf(path, sizeof path, "%s/hot", gen);
+    if (hot) {
+        snprintf(path, sizeof path, "%s/hot/stubs.c", gen);
+        add_file(s, path);
+        for (size_t i = 0; i < hot->nfuncs; i++) {
+            char name[32];
+            snprintf(name, sizeof name, "f_%08x_orig", hot->funcs[i].addr);
+            tcc_add_symbol(s, name, (const void *)hot->funcs[i].fn);
+        }
+    } else
+        add_dir(s, path, "code_");
     snprintf(path, sizeof path, "%s/patches/s4", base);
-    add_dir(s, path);
+    add_dir(s, path, "");
     snprintf(path, sizeof path, "%s/lib/builtin.c", base);
     add_file(s, path);
 #ifdef __x86_64__
@@ -249,6 +319,19 @@ void module_load(void)
     if (!run_ctors || !ft || !nf || !mt || !nm || !hk || !nh)
         fatal("the code TinyCC compiled from %s lacks its tables", gen);
     run_ctors();
+    /* a hot function calls a hot one directly unless a patch replaces it */
+    for (size_t i = 0; hot && i < hot->nslots; i++) {
+        uint32_t a = hot->slots[i].addr;
+        GuestFn f = mod_replaced(a) ? NULL : hot_fn(hot, a);
+        if (!f) {
+            char name[32];
+            snprintf(name, sizeof name, "f_%08x", a);
+            f = (GuestFn)tcc_get_symbol(s, name);
+        }
+        if (!f)
+            fatal("the hot module calls 0x%08x, which the code TinyCC compiled lacks", a);
+        *hot->slots[i].slot = f;
+    }
     gen_functable = ft;
     gen_nfuncs = *nf;
     gen_modules = mt;
@@ -256,5 +339,6 @@ void module_load(void)
     gen_hooks = hk;
     gen_nhooks = *nh;
     /* the state stays alive: the code TinyCC made lives in it */
-    rt_log("TinyCC compiled %s in %llu ms", gen, (unsigned long long)((host_time_us() - t0) / 1000));
+    rt_log("TinyCC compiled %s in %llu ms%s", gen, (unsigned long long)((host_time_us() - t0) / 1000),
+           hot ? ", the hot functions came from " HOT_FILE : "");
 }

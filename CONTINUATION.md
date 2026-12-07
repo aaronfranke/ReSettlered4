@@ -323,9 +323,15 @@ TinyCC, no compiler while playing. The decoder question is answered
 `MusicEnabled = 0` only mutes the stream; TinyCC's helpers as macros made
 the TinyCC build 75 % faster on Windows (25 to 44 fps in a game). `fpreg`
 is `double` on every host now (owner, 2026-12-07; Linux 30 to 37 fps).
-Open: the laptop run again with the new build. Next the profile
-and the hot list with measurements, then gcc in the packages (Windows
-and Linux) and the launcher's step. Later: updates, maybe an in-game language choice as
+Open: the laptop run again with the new build. The hot list is done
+(docs/tests/performance.md, The hot list): `"hot"` in the configs,
+`gen/hot/`, the module loaded by `module_tcc.c`, `tools/hot-module.sh`
+to build it by hand; the mix runs the GPU path as fast as gcc. Next:
+gcc in the packages (Windows and Linux, in the package or downloaded
+into the data folder after asking) and the launcher's translation step
+building the module on three quarters of the cores (its builder in C,
+from `tools/hot-module.sh`). Open: the software renderer's mix 15 %
+behind gcc; WSL's lavapipe crashing at about 55 fps. Later: updates, maybe an in-game language choice as
 a patch, experimental Android.
 
 The map that "no longer scrolled" (owner, 2026-12-06)

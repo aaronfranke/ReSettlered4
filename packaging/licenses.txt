@@ -5,3 +5,8 @@ fonts Liberation Sans and Cinzel (SIL Open Font License 1.1). On Windows,
 SDL3.dll comes with libiconv-2.dll (LGPL 2.1 or later). The source code of
 ReSettlered IV and of the libraries built into it, with the changes made to
 them, is at https://github.com/fthomys/ReSettlered4
+
+The gcc/ folder contains GCC, GNU binutils and the libraries they need.
+See gcc/sources.txt in this directory for the packaged versions and their
+source downloads, including the distribution patches. The licence notices
+are in the same folder as that list.

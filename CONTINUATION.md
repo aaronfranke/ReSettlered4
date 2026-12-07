@@ -27,17 +27,19 @@ A free game at 1280x1024 then runs at 117 to 146 fps. For comparison:
 zip and the Linux tar.gz on every push and replaces the pre-release
 "nightly".
 
-Not done yet: gcc in those packages (the next step, below), the Linux
-package on a real system, the laptop with the current build.
+The package scripts now bundle GCC. The local Aurora/Fedora 45 tar.gz
+passed the headless and offscreen launcher tests. The updated CI jobs,
+the Windows installer with GCC, Linux with a graphics driver, and the
+laptop with the current build still need testing.
 
 ## Git
 
-Everything is pushed to `main` (`git@github.com:fthomys/ReSettlered4.git`,
-a private repository) up to `e4cb52d`, and the CI is green for it. The
-work of 2026-12-07, newest first:
+The last confirmed green CI run was for `e4cb52d`. The work of
+2026-12-07 before the GCC packaging change, newest first:
 
 | Commit | What |
 |---|---|
+| `d007b5c` | the roadmap checklist, the handoff and `tools/hotlist.py` |
 | `e4cb52d` | the program builds the hot module with the gcc beside it, the launcher's bar, `tools/gcc-bundle.sh`, log levels |
 | `6e79cc8` | the hot list, `gen/hot/`, the module loaded by the TinyCC program, fault reports with the host stack |
 | `8ad05c6` | x87 registers as `double` on every host |
@@ -45,35 +47,31 @@ work of 2026-12-07, newest first:
 | `ebd3359` | the owner's compiler plan in the roadmap |
 | `ab8e79d`, `66632d7` | CI; Windows package, zip and installer |
 
-`diag.txt` in the checkout's root is the owner's old log: never commit
-it. The owner wants a commit and a push after each finished piece:
-one-line messages, no body, no trailers, no attribution.
+`diag.txt` in the checkout's root is the owner's old log. Keep it out
+of git. Commit and push only when asked. Use a one-line commit message
+with no body, trailers or attribution.
 
-## Next: gcc in the packages
+## Packaged GCC and release checks
 
-The owner chose to put gcc in the package (2026-12-07). The program
-looks for it in `gcc/` beside itself (`gcc_here` in
-`runtime/module_tcc.c`). `tools/gcc-bundle.sh OUT` puts it together from
-the build machine's gcc, in gcc's own layout: the driver, cc1, collect2,
-as and ld, plus dlltool on Windows, with the libraries they load. On
-Windows that is 55 MB, 23 MB zipped.
+`tools/package.sh` puts `gcc/` beside the program on Windows and Linux.
+Windows CI uses MSYS2 UCRT64. Linux CI uses GCC 11 and binutils on
+Ubuntu 22.04. Each package build compiles and links a small module with
+the bundled tools. `licenses/gcc/sources.txt` records the exact package
+sources. Notices come from installed packages or the MSYS2 source
+archives.
 
-1. `tools/package.sh`: run `tools/gcc-bundle.sh "$dir/gcc"` for the
-   Windows folder and for the Linux staging folder. The installer takes
-   subfolders (`recursesubdirs` in `packaging/windows/installer.iss`).
-2. Licences into `licenses/`. MSYS2 has `share/licenses/` for gcc,
-   libgcc, binutils, gettext-runtime (libintl), libiconv, winpthreads,
-   zlib and zstd. GMP, MPFR, MPC and isl have none there: take theirs
-   from the packages' sources. Add where the sources of the exact
-   versions are to `packaging/licenses.txt` (GPL). On Linux, the
-   packages' `/usr/share/doc/*/copyright`.
-3. CI (`.github/workflows/build.yml`): the Windows job has MSYS2's gcc
-   already. The Linux job (ubuntu-22.04) bundles the runner's gcc-11 and
-   binutils with `patchelf`. That path has never run.
-4. Test the installer silently: install, first start, then check that
-   `%APPDATA%\ReSettlered4\gen\hot\hot.dll` is built and the log says so.
-   Then play and uninstall. Watch Windows Defender with the freshly
-   built DLL.
+Local test on Aurora/Fedora 45: the complete tar.gz was 25 MiB. In a
+scratch user folder with no system compiler on PATH, the first start
+built `hot.so`; the next reused it and reached a free game in software
+rendering. The offscreen launcher also built the module and started
+the game. The cache test used a fixed test revision because a dirty
+revision forces translation on every start.
+
+Next, run the updated CI jobs and test their packages. Use a scratch user
+folder for Windows first start and restart. Check that the launcher
+builds and reuses `gen/hot/hot.dll`, watch Windows Defender when the DLL
+is created, and check that uninstall removes the program. Run the
+Ubuntu archive with a real graphics driver.
 
 How the module is built (`module_build_hot`):
 

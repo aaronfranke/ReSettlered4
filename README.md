@@ -27,6 +27,10 @@ Your own copy of Die Siedler IV Gold from GOG. This repository contains no
 game files and nothing made from them; the build reads your copy and
 refuses any other version (checked by sha256).
 
+The Windows and Linux packages include GCC. The launcher uses it to
+compile the hot functions when it translates your copy. The package's
+`licenses/gcc/sources.txt` lists the exact toolchain sources.
+
 ## Build
 
 See [docs/development.md](docs/development.md). In short, with the game

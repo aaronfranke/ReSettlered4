@@ -59,6 +59,32 @@ readme() {
     sed "s/@VERSION@/$version/" "$root/packaging/README.txt" > "$1"
 }
 
+bundle_gcc() (
+    local dir=$1 bin=$1/gcc/bin smoke suffix=so gcc=$1/gcc/bin/gcc
+    local -a compile_flags=(-fPIC) link_flags=()
+    "$root/tools/gcc-bundle.sh" "$dir/gcc" "$dir/licenses/gcc"
+    smoke=$(mktemp -d)
+    trap 'rm -rf "$smoke"' EXIT
+    cd "$smoke"
+    unset LD_LIBRARY_PATH
+    local prefix=$bin
+    printf 'int hot_smoke(void) { return 42; }\n' > hot.c
+    if [ "$system" = windows ]; then
+        gcc=$gcc.exe
+        prefix=$(cygpath -m "$bin")
+        suffix=dll
+        compile_flags=()
+        printf 'int DllMainCRTStartup(void) { return 1; }\n' >> hot.c
+        printf 'EXPORTS\nGetLastError\n' > kernel32.def
+        PATH="$bin" "$bin/dlltool.exe" -D KERNEL32.dll -d kernel32.def -l kernel32.a
+        printf 'extern unsigned long GetLastError(void);\nunsigned long smoke_import(void) { return GetLastError(); }\n' >> hot.c
+        link_flags=("-Wl,-e,DllMainCRTStartup" kernel32.a)
+    fi
+    PATH="$bin" "$gcc" "-B$prefix/" -nostdinc -O1 "${compile_flags[@]}" -c hot.c -o hot.o
+    PATH="$bin" "$gcc" "-B$prefix/" -nostdlib -shared -fno-use-linker-plugin \
+        -o "hot.$suffix" hot.o "${link_flags[@]}"
+)
+
 case $system in
 windows)
     dir=$out/ReSettlered4
@@ -86,6 +112,7 @@ windows)
     if [ -e "$dir/libiconv-2.dll" ]; then
         cp "${MINGW_PREFIX:-/ucrt64}/share/licenses/libiconv/COPYING.LIB" "$dir/licenses/libiconv-LGPL-2.1.txt"
     fi
+    bundle_gcc "$dir"
     readme "$dir/README.txt"
     zipfile=ReSettlered4-$version-windows-x86_64.zip
     rm -f "$out/$zipfile"
@@ -104,6 +131,7 @@ linux)
     cp "$exe" "$dir/resettlered4"
     resources "$dir"
     licenses "$dir"
+    bundle_gcc "$dir"
     readme "$dir/README.txt"
     # SDL3 beside it in lib/, found through the run path
     sdl=$(ldd "$exe" | awk '/libSDL3/ {print $3; exit}')

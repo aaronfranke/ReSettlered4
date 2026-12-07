@@ -21,13 +21,16 @@ is the current one. Tick a box in the commit that finishes it.
       (`module_build_hot`, three quarters of the cores), the launcher's
       translation step shows it with a bar; `tools/gcc-bundle.sh`
 - [x] Log levels as in ReSettlered II (launcher Settings, `-v`)
-- [ ] `tools/package.sh`: `gcc/` from `tools/gcc-bundle.sh` into the
-      Windows folder, zip and installer (owner: gcc in the package)
-- [ ] The licences of what `gcc/` holds (gcc, binutils, GMP, MPFR, MPC,
-      isl, zlib, zstd, libiconv, libintl, winpthreads) in `licenses/`, with
-      where their sources are (GPL)
-- [ ] CI: the Windows job bundles MSYS2's gcc, the Linux job the runner's
-      gcc with its libraries (never run yet) into the tar.gz
+- [x] `tools/package.sh`: bundle GCC into the Windows staging folder for
+      the zip and installer, and into the Linux tar.gz
+- [x] Copy GCC and dependency notices into `licenses/gcc/` and list the
+      exact source downloads in `sources.txt`
+- [x] Configure CI to bundle MSYS2's GCC on Windows and GCC 11 on Ubuntu
+      22.04. Compile and link a small module before archiving each package.
+- [x] Local Linux tar.gz on Aurora/Fedora 45: the first headless start
+      builds `hot.so`, the next loads the same file and reaches a free
+      game. The offscreen launcher also builds and starts the game.
+- [ ] Run the updated Windows and Ubuntu 22.04 CI jobs
 - [ ] Installer test with `gcc/`: install, the first start builds
       `%APPDATA%\ReSettlered4\gen\hot\hot.dll`, play, uninstall clean
 - [ ] Antivirus programs (Windows Defender first) on the freshly built
@@ -101,7 +104,7 @@ is the current one. Tick a box in the commit that finishes it.
 - [x] Windows package, zip and installer (`make dist`); CI with the
       nightly pre-release and releases for `v*` tags
 - [ ] The installer's wizard pages looked at on screen
-- [ ] The Linux tar.gz run on a real Linux system
+- [ ] The Ubuntu 22.04 CI tar.gz run with a real Linux graphics driver
 - [ ] Updates from the GitHub releases, as in ReSettlered II
 - [ ] The GOG offline installer as a source, unpacked with innoextract
 - [ ] macOS

@@ -184,14 +184,15 @@ Nothing derived from the game is distributed, as with the repository.
    (`packaging/release-notes.md`). macOS and Android are left out until
    ReSettlered IV runs there. The first run (2026-12-07) passed in about
    2.5 minutes; the nightly's Windows zip starts on Windows 11 with a clean
-   revision. The Linux tar.gz has not been run yet. `make dist` runs `tools/package.sh`, which packs only the
-   program for players (no game code in it): on Windows
-   `dist/ReSettlered4/` with `ReSettlered4.exe`, `SDL3.dll` and what it
-   imports from MSYS2 (`libiconv-2.dll`), the `tcc/` folder the program
-   compiles from, `README.txt` (`packaging/README.txt`) and `licenses/`
-   (ReSettlered IV under the GPL 3 or later, owner 2026-12-07, and every
-   library built in or shipped), and a zip of that folder; a Linux branch
-   makes a tar.gz with SDL3 in `lib/` (untested until the CI). The
+   revision. `make dist` runs `tools/package.sh`, which stages the player
+   program, SDL3, `tcc/`, `gcc/`, `README.txt` and `licenses/`. The
+   bundle contains only ReSettlered IV and its dependencies. The Windows
+   zip and installer take the same staging folder. Linux gets a tar.gz
+   with SDL3 in `lib/`. The package build compiles and links a small
+   module with the bundled GCC before archiving. The exact toolchain
+   sources are listed in `licenses/gcc/sources.txt`. A local Aurora/Fedora
+   45 tar.gz built `hot.so` on first start and reused it on the next
+   headless run. The updated CI builds still need testing. The
    installer (`packaging/windows/installer.iss`, after ReSettlered II's)
    installs for the current user without administrator rights into
    `%LOCALAPPDATA%\Programs\ReSettlered4`, German or English after the

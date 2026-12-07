@@ -45,7 +45,7 @@ jobs:
       - name: Packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build patchelf \
+          sudo apt-get install -y --no-install-recommends cmake ninja-build patchelf gcc-11 binutils \
             libasound2-dev libpulse-dev libpipewire-0.3-dev libx11-dev libxext-dev \
             libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
             libxkbcommon-dev libwayland-dev libdecor-0-dev libegl1-mesa-dev \
@@ -71,8 +71,7 @@ jobs:
         run: PKG_CONFIG_PATH="$HOME/sdl/lib/pkgconfig" make -j"$(nproc)" tcc
       - name: Package
         run: |
-          LD_LIBRARY_PATH="$HOME/sdl/lib" PKG_CONFIG_PATH="$HOME/sdl/lib/pkgconfig" \
-            tools/package.sh "${{ needs.version.outputs.version }}" dist
+          GCC=gcc-11 LD_LIBRARY_PATH="$HOME/sdl/lib" tools/package.sh "${{ needs.version.outputs.version }}" dist
       - uses: actions/upload-artifact@v7
         with:
           path: dist/ReSettlered4-${{ needs.version.outputs.version }}-linux-x86_64.tar.gz
@@ -97,7 +96,7 @@ jobs:
           msystem: UCRT64
           update: true
           install: >-
-            git make zip
+            curl git make zip zstd
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-sdl3

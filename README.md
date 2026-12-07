@@ -317,8 +317,8 @@ the configs grow ([docs/development.md](docs/development.md#when-it-stops)).
 
 | Directory | What | License |
 |---|---|---|
-| `third_party/SDL3` | SDL 3.4.20 public headers, used when pkg-config has no sdl3 | zlib |
-| `third_party/capstone` | Capstone 5.0.7, the x86 part: the recompiler's disassembler | BSD 3-clause; the X86 tables from LLVM under `LICENSE_LLVM.TXT` |
+| `third_party/SDL3` | SDL 3.4.22 public headers, used when pkg-config has no sdl3 | zlib |
+| `third_party/capstone` | Capstone 5.0.9, the x86 part: the recompiler's disassembler | BSD 3-clause; the X86 tables from LLVM under `LICENSE_LLVM.TXT` |
 | `third_party/tinycc` | TinyCC 0.9.28rc (libtcc), compiles the game code in the launcher build | LGPL 2.1 or later; parts MIT (`RELICENSING`) |
 | `third_party/stb` | stb_truetype 1.28, renders the fonts | public domain (or MIT) |
 | `third_party/liberation-fonts` | Liberation Sans, metric-compatible with Arial, for the game's text and the launcher | SIL Open Font License 1.1 |

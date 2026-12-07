@@ -52,8 +52,8 @@ CS_FLAGS := -DCAPSTONE_HAS_X86 -DCAPSTONE_USE_SYS_DYN_MEM -Ithird_party/capstone
 # SDL3 from pkg-config (MSYS2: mingw-w64-ucrt-x86_64-sdl3; Linux: the
 # distribution's SDL3 development package). Systems with a read-only /usr
 # (Fedora Atomic and similar) often have only the runtime library: then
-# the bundled headers and that library do, as long as the library is not
-# older than the headers (3.4.20).
+# the bundled headers and that library do, as long as the library is 3.4.20
+# or newer (the bundled 3.4.22 headers declare nothing 3.4.20 lacks).
 SDL_CFLAGS := $(shell pkg-config --cflags sdl3 2>/dev/null)
 SDL_LIBS := $(shell pkg-config --libs sdl3 2>/dev/null)
 ifeq ($(strip $(SDL_LIBS)),)

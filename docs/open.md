@@ -90,9 +90,12 @@ is the current one. Tick a box in the commit that finishes it.
 - [x] `drag_scroll` and `drag_board` (grabbing the map with the right
       button)
 - [x] The Patches page in the launcher
-- [x] `skip_intro` on the launcher's Patches page, off by default. Tested
-      both settings in the Linux TinyCC build and started the first Roman
-      mission with the patch active.
+- [x] `skip_intro` on the launcher's Patches page, off by default: none
+      of the three startup videos, both logos included. Tested headless
+      on Linux: gcc build on, no `.bik` is opened, the main menu is up at
+      8 s and the first Roman mission starts; off, all three play;
+      TinyCC build on, main menu without a video. The Patches page
+      offscreen in English and German.
 - [ ] The Patches page inside the game
 - [ ] Scrolling with the keyboard and the middle button
 - [ ] Modern resolutions and window modes (a patch to the mode lists;

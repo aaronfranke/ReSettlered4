@@ -13,7 +13,7 @@ section and partly functions nothing in the module points to; when the
 game does reach an untranslated address, it stops with that address, and
 the address goes into the module's `config/*.json` as an extra entry.
 
-Numbers verified on 2026-12-07 after adding the `skip_intro` hook.
+Numbers verified on 2026-12-07 after moving the `skip_intro` hook.
 The recompiler prints one line per module and lists gaps in
 `gen/analysis.log`.
 

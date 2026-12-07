@@ -52,7 +52,8 @@ const char *const launcher_en[T_COUNT] = {
     [T_PATCH_DRAG_BOARD_HINT] = "The right button grabs the map as in ReSettlered II: "
         "the map follows the pointer, and the pointer stays free.",
     [T_PATCH_SKIP_INTRO] = "Skip intro",
-    [T_PATCH_SKIP_INTRO_HINT] = "Skips the opening cinematic after the two startup logos.",
+    [T_PATCH_SKIP_INTRO_HINT] = "No Ubisoft or Blue Byte logo and no opening cinematic: "
+        "the game starts in the main menu.",
     [T_TOOLS_TEXT] = "The game folder, the translation and ReSettlered IV's folders.",
     [T_CHANGE_FOLDER] = "Choose another game folder…",
     [T_RETRANSLATE] = "Translate again",

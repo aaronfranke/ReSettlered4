@@ -517,10 +517,12 @@ three `CStateVideo` states (factory 0x4dde70). Their IDs are 7 at
 state loads the filename from the table at 0x6534dc (0x4ddffb).
 Those IDs are `UbiSoft_Logo.bik`, `BB_Logo.bik` and `S4.bik`;
 `Intro.bik` is ID 2 and is outside this startup sequence. The
-final startup video enqueue begins at 0x4eb346. The original branch
-that skips the full block (0x4eb2ce) goes to 0x4eb381, which starts
-queuing the main menu (factory 0x4d4a40). The `skip_intro` hook at
-0x4eb346 takes that same path after the two logo entries are queued.
+original branch that skips the full block (0x4eb2ce, `jne` rel32,
+compares the value with EBP, which is 1 here) goes to 0x4eb381, which
+starts queuing the main menu (factory 0x4d4a40). The `skip_intro` hook
+at 0x4eb2d4, the block's first instruction, takes that same path, so
+none of the three videos is queued; registers and stack are those of
+the original branch.
 
 #### Starting a free game
 

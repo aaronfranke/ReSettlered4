@@ -36,6 +36,8 @@ static const PatchDef patch_defs[P_COUNT] = {
     /* the right button grabs the map, as in ReSettlered II: the map
      * follows the pointer, which stays free (patches/s4/scroll.c) */
     [P_DRAG_BOARD] = {"drag_board", 1, PATCH_COMFORT},
+    /* none of the startup videos (both logos and S4.bik), straight to the
+     * main menu (patches/s4/intro.c) */
     [P_SKIP_INTRO] = {"skip_intro", 0, PATCH_COMFORT},
 };
 

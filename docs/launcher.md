@@ -137,8 +137,8 @@ Nothing derived from the game is distributed, as with the repository.
      130 for German, 131 otherwise). A click fires only one button, so a
      window it opens does not take the same click. Patches: the comfort group of `runtime/patchlist.h` with a
      tick and a line on each (`drag_scroll`, `drag_board`, `skip_intro`).
-     Skip intro is off by default and skips the opening cinematic after
-     the two startup logos. Tools:
+     Skip intro is off by default and skips all three startup videos
+     (the Ubisoft and Blue Byte logos and `S4.bik`). Tools:
      another game folder, translating again, opening the saved games,
      the data folder and the log.
    - Play translates first when `gen/source.txt` is out of date, then

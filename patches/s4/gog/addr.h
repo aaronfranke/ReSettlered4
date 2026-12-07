@@ -26,7 +26,9 @@
 #define HOOK_DRAG_RELEASE 004c8762       /* the pointer back to the press point */
 #define DRAG_DONE 0x4ca47du              /* the handler's common exit */
 
-#define HOOK_QUEUE_INTRO 004eb346
+/* the startup path's block that queues the Ubisoft logo, the Blue Byte logo and S4.bik;
+ * the main menu is queued after it, where the game goes when its video flag is off */
+#define HOOK_QUEUE_VIDEOS 004eb2d4
 #define QUEUE_MAIN_MENU 0x4eb381u
 
 #endif

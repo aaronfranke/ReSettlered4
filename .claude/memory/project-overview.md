@@ -16,7 +16,7 @@ Standing decisions by the owner:
 - ReSettlered II (`../ReSettlered`) is the model for patches and their behaviour (owner, 2026-12-06): camera, Patches page in the menu, defaults. First: `drag_board` (right button grabs the map, on by default).
 - Android much later, like ReSettlered II (`../ReSettlered/android`), but before multiplayer; keep the code from closing that door (owner, 2026-12-06).
 - Patches can change code inside a function: `MOD_HOOK(addr)` with the place and its allowed targets listed under `"hooks"` in the module config (2026-12-06; first use: the `drag_scroll` patch, owner decided both border and drag scrolling should work).
-- `skip_intro` is an opt-in launcher patch. It omits the opening cinematic from the startup queue after the two logo entries. See the startup screen sequence in `docs/game-notes.md`.
+- `skip_intro` is an opt-in launcher patch. It skips all three startup videos, the Ubisoft and Blue Byte logos included (owner, 2026-12-07: the first version kept the logos, which was wrong). See the startup screen sequence in `docs/game-notes.md`.
 - Text: GDI fonts are rendered from a bundled Liberation Sans (metric-compatible with Arial, SIL OFL) with stb_truetype, the same on every OS.
 - Sound comes through cooperative guest threads (coroutines switched at Sleep, waits, the message queue, timers), so Miles stays recompiled; DirectSound is a software device mixed on SDL audio (works since 2026-12-06: effects, music, Bink videos; the owner heard it on a real device).
 - Language: the copy's own (its Config/MiscData1.cfg), or any other language of the copy chosen in the launcher (owner, 2026-12-07: its own setting, apart from the launcher's language).

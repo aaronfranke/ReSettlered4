@@ -21,8 +21,9 @@ no usable card or the player turns `software_render` on. Sound effects,
 music and the Bink videos play. Saving, loading and campaign missions
 work.
 
-The launcher's Patches page includes an optional Skip intro switch for
-the opening cinematic after the startup logos.
+The launcher's Patches page includes an optional Skip intro switch: no
+Ubisoft or Blue Byte logo and no opening cinematic, the game starts in
+the main menu.
 
 ## You need
 

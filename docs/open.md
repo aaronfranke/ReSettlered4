@@ -90,6 +90,9 @@ is the current one. Tick a box in the commit that finishes it.
 - [x] `drag_scroll` and `drag_board` (grabbing the map with the right
       button)
 - [x] The Patches page in the launcher
+- [x] `skip_intro` on the launcher's Patches page, off by default. Tested
+      both settings in the Linux TinyCC build and started the first Roman
+      mission with the patch active.
 - [ ] The Patches page inside the game
 - [ ] Scrolling with the keyboard and the middle button
 - [ ] Modern resolutions and window modes (a patch to the mode lists;

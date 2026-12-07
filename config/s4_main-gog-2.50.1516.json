@@ -11,6 +11,7 @@
     {"at": "0x4c82dc", "targets": ["0x4ca47d"], "why": "patches/s4/scroll.c: grabbing the map, start without FixCursor and centring"},
     {"at": "0x4c8378", "targets": ["0x4c83b2"], "why": "patches/s4/scroll.c: grabbing the map, the distance from the pointer's last position"},
     {"at": "0x4c83cc", "targets": ["0x4ca47d"], "why": "patches/s4/scroll.c: grabbing the map, no centring"},
-    {"at": "0x4c8762", "targets": ["0x4ca47d"], "why": "patches/s4/scroll.c: grabbing the map, the pointer stays where it was let go"}
+    {"at": "0x4c8762", "targets": ["0x4ca47d"], "why": "patches/s4/scroll.c: grabbing the map, the pointer stays where it was let go"},
+    {"at": "0x4eb346", "targets": ["0x4eb381"], "why": "patches/s4/intro.c: omit the opening cinematic from the startup queue"}
   ]
 }

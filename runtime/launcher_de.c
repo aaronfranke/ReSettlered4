@@ -51,6 +51,8 @@ const char *const launcher_de[T_COUNT] = {
     [T_PATCH_DRAG_BOARD] = "Karte greifen",
     [T_PATCH_DRAG_BOARD_HINT] = "Die rechte Maustaste greift die Karte wie in "
         "ReSettlered II: Die Karte folgt dem Zeiger, der Zeiger bleibt frei.",
+    [T_PATCH_SKIP_INTRO] = "Intro überspringen",
+    [T_PATCH_SKIP_INTRO_HINT] = "Überspringt den Vorspann nach den beiden Startlogos.",
     [T_TOOLS_TEXT] = "Spielordner, Übersetzung und die Ordner von ReSettlered IV.",
     [T_CHANGE_FOLDER] = "Anderen Spielordner wählen…",
     [T_RETRANSLATE] = "Neu übersetzen",

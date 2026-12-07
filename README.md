@@ -21,6 +21,9 @@ no usable card or the player turns `software_render` on. Sound effects,
 music and the Bink videos play. Saving, loading and campaign missions
 work.
 
+The launcher's Patches page includes an optional Skip intro switch for
+the opening cinematic after the startup logos.
+
 ## You need
 
 Your own copy of Die Siedler IV Gold from GOG. This repository contains no

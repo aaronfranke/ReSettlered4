@@ -510,6 +510,18 @@ IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE)` (or `downsell<n>.bmp`, chosen by
 copy has none of these files, so the screen ends at once and the main
 menu follows (`StateMainMenu.cpp`).
 
+The startup path in `f_004eadf0` queues the slideshow at 0x4eb2bb.
+When the value at 0x7b8e28 is 1, the block at 0x4eb2d4 then queues
+three `CStateVideo` states (factory 0x4dde70). Their IDs are 7 at
+0x4eb2f2, 1 at 0x4eb309 and 0 at 0x4eb34a. The factory's video
+state loads the filename from the table at 0x6534dc (0x4ddffb).
+Those IDs are `UbiSoft_Logo.bik`, `BB_Logo.bik` and `S4.bik`;
+`Intro.bik` is ID 2 and is outside this startup sequence. The
+final startup video enqueue begins at 0x4eb346. The original branch
+that skips the full block (0x4eb2ce) goes to 0x4eb381, which starts
+queuing the main menu (factory 0x4d4a40). The `skip_intro` hook at
+0x4eb346 takes that same path after the two logo entries are queued.
+
 #### Starting a free game
 
 Main menu "Single Player" (the button at 630,254 of the 800x600 menu),

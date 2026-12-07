@@ -937,6 +937,7 @@ static void page_patches(void)
     } list[] = {
         {P_DRAG_SCROLL, T_PATCH_DRAG_SCROLL, T_PATCH_DRAG_SCROLL_HINT},
         {P_DRAG_BOARD, T_PATCH_DRAG_BOARD, T_PATCH_DRAG_BOARD_HINT},
+        {P_SKIP_INTRO, T_PATCH_SKIP_INTRO, T_PATCH_SKIP_INTRO_HINT},
     };
     for (size_t i = 0; i < sizeof list / sizeof list[0]; i++) {
         bool on = patch_on(list[i].id);

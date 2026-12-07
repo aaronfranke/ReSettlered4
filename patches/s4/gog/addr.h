@@ -26,4 +26,7 @@
 #define HOOK_DRAG_RELEASE 004c8762       /* the pointer back to the press point */
 #define DRAG_DONE 0x4ca47du              /* the handler's common exit */
 
+#define HOOK_QUEUE_INTRO 004eb346
+#define QUEUE_MAIN_MENU 0x4eb381u
+
 #endif

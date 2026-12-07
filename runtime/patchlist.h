@@ -9,6 +9,7 @@ typedef enum {
     P_SOFTWARE_RENDER,
     P_DRAG_SCROLL,
     P_DRAG_BOARD,
+    P_SKIP_INTRO,
     P_COUNT
 } PatchId;
 
@@ -35,6 +36,7 @@ static const PatchDef patch_defs[P_COUNT] = {
     /* the right button grabs the map, as in ReSettlered II: the map
      * follows the pointer, which stays free (patches/s4/scroll.c) */
     [P_DRAG_BOARD] = {"drag_board", 1, PATCH_COMFORT},
+    [P_SKIP_INTRO] = {"skip_intro", 0, PATCH_COMFORT},
 };
 
 /* the game's text language, an index of Txt/S4_Texts.dat<n>; unset or -1 is

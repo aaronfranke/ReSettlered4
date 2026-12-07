@@ -233,7 +233,7 @@ The runtime stops loudly at the first thing it cannot do
 | `runtime/profile.c` | `--profile` |
 | `runtime/win32/` | KERNEL32, USER32 (`window.c`, `user32.c`), GDI32, DirectDraw, Direct3D, DirectSound, the registry, SEH, COM |
 | `runtime/launcher.c`, `ui.c`, `drawn.c`, `s4pics.c` | the launcher window, its drawing, the game's menu pictures |
-| `runtime/mod.c`, `patches/s4/` | patches (`drag_scroll`, `drag_board`, `software_render`, `game_language`), addresses in `patches/s4/gog/addr.h` |
+| `runtime/mod.c`, `patches/s4/` | patches (`drag_scroll`, `drag_board`, `skip_intro`, `software_render`, `game_language`), addresses in `patches/s4/gog/addr.h` |
 | `tools/` | `package.sh`, `gcc-bundle.sh`, `hot-module.sh`, `hotlist.py`, `pescan.py`, `logo.py`, `shaders.py` |
 | `packaging/`, `.github/workflows/build.yml` | installer, README and licences for players; CI |
 

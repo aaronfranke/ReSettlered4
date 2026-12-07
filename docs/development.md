@@ -112,7 +112,7 @@ build/resettlered4 -g orig --headless --user-dir SCRATCH/user
 | `--gen DIR` | `make tcc` build: compile the generated sources in `DIR` instead of translating the game into `gen/` in the user folder |
 | `--script FILE` | `resettlered4-tcc` without `-g`: a test script for the launcher window (docs/launcher.md, step 2) |
 | `--launched` | set by the launcher window for the game it starts: the log is appended to, and a stop shows no message box (the window shows it) |
-| `--set KEY=N` | a runtime setting or patch switch (`runtime/patchlist.h`) over `settings.ini` in the user folder; repeatable |
+| `--set KEY=N` | a runtime setting or patch switch (`runtime/patchlist.h`) over `settings.ini` in the user folder; repeatable. `--set skip_intro=1` skips the opening cinematic after the startup logos |
 
 The logo videos and the intro play first; a left click skips each one,
 so the chains below start with `--click 3000:300,300 --click 5000:300,300

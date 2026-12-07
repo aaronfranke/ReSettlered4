@@ -236,6 +236,8 @@ switched, and comfort patches on top of the original, each off-able:
 - camera scrolling as in ReSettlered II's camera patch: grabbing the map
   with the right button is done (`drag_board`); keyboard scrolling and
   the middle button are not;
+- `skip_intro` skips the opening cinematic after the startup logos.
+  Enable it on the launcher's Patches page;
 - modern resolutions and window modes: the game offers only its five
   16-bit modes up to 1280x1024 (GfxEngine's mode callback at 0x18c100a0
   looks for exactly these), so 1920x1080 and more need a patch to the

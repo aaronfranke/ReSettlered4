@@ -307,10 +307,11 @@ window and all windows are a parchment scroll drawn in code in the
 game's shapes and sizes (runtime/drawn.c), on a calmer rock. Since 2026-12-07 the game language is a
 launcher setting (the GOG copy's `MiscData1.cfg` says English, which is
 why the menus came up English; `game_language` patch, code pages 1250 and
-1251 in GDI). Open, in the owner's order: maybe an in-game language
-choice as a patch later, the antislop-code pass over the older
-comments of runtime/, recomp/, patches/ and tools/ (only comments; check
-with objdump that the code stays the same), then the Windows installer.
+1251 in GDI). The comments of runtime/, recomp/, patches/ and tools/ are
+cut to the facts too (2026-12-07; objdump of every object the same but
+for the `__LINE__` the patch macros pass). Open, in the owner's order: the
+Windows installer and a zip, then CI; maybe an in-game language choice
+as a patch later.
 
 The map that "no longer scrolled" (owner, 2026-12-06)
 was the original's rule: with BorderScroll on in the options and the

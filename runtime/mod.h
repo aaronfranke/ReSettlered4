@@ -1,11 +1,5 @@
-/* Interface for patches and mods: C files linked into the game that
- * replace or wrap recompiled game functions (patches/s4/, as in
- * ReSettlered II).
- *
- * A game function is named after its address, f_<8 hex digits>, and keeps
- * the game's conventions: stdcall and cdecl take their arguments on the
- * stack, thiscall passes `this` in ECX, results come back in EAX.
- * Registers and guest memory are accessed with the macros from cpu.h. */
+/* Patches and mods (patches/s4/, as in ReSettlered II): C files that replace or wrap
+ * translated game functions, named f_<address>, which keep the game's conventions. */
 #ifndef S4R_MOD_H
 #define S4R_MOD_H
 
@@ -26,10 +20,8 @@ void mod_note_replace(uint32_t addr, GuestFn fn, const char *file, int line);
     static Mod mod_self_ = {name_, init_, 0}; \
     __attribute__((constructor)) static void mod_self_register_(void) { mod_register(&mod_self_); }
 
-/* Replace the game function at an address, 8 hex digits without 0x, or a
- * macro from patches/s4/<version>/addr.h that stands for them (each macro
- * hands its argument on, so the name is replaced before pasting). The
- * replacement ends with MOD_ORIGINAL or MOD_RETURN. */
+/* Replaces the game function at an address (8 hex digits, or an addr.h macro, expanded
+ * before pasting); the replacement ends with MOD_ORIGINAL or MOD_RETURN. */
 #define MOD_REPLACE(addr) MOD_REPLACE_(addr)
 #define MOD_REPLACE_(addr) \
     void f_##addr(void); \
@@ -38,12 +30,8 @@ void mod_note_replace(uint32_t addr, GuestFn fn, const char *file, int line);
     { mod_note_replace(0x##addr##u, f_##addr, __FILE__, __LINE__); } \
     void f_##addr(void)
 
-/* Run code before the game's instruction at an address (8 hex digits)
- * that a config lists under "hooks", with the registers as they are
- * there. The hook returns 0 for the game to go on with that instruction,
- * or one of the targets the config lists for it to continue there; any
- * other address stops. Several patches may hook one place: the first that
- * returns a target wins. */
+/* Runs before the instruction at addr a config lists under "hooks", with its registers:
+ * 0 goes on, a listed target continues there, others stop; the first target wins. */
 typedef uint32_t (*HookFn)(void);
 void mod_note_hook(uint32_t addr, HookFn fn, const char *file, int line);
 #define MOD_HOOK(addr) MOD_HOOK_(addr)

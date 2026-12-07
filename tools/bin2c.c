@@ -1,7 +1,5 @@
-/* bin2c NAME FILE > out.c: FILE as `const unsigned char NAME[]` and
- * `const unsigned long NAME_size`. Builds the bundled fonts into the
- * program, so it needs no data folder next to it. Plain C, because
- * xxd and .incbin are not on every host the runtime builds on. */
+/* bin2c NAME FILE > out.c: FILE as `const unsigned char NAME[]` and `NAME_size`, for the
+ * bundled fonts; plain C, as xxd and .incbin are not on every host. */
 #include <stdio.h>
 
 int main(int argc, char **argv)

@@ -129,10 +129,8 @@ static uint64_t fault_address(EXCEPTION_RECORD *er)
     return (uint64_t)(uintptr_t)er->ExceptionAddress;
 }
 
-/* Vectored handlers see first-chance exceptions, including ones that SDL or
- * a graphics driver catch themselves. A fault inside the guest range is
- * always ours and always fatal, so that is reported here; everything else
- * waits until nobody handled it. */
+/* Vectored handlers see first-chance exceptions, also ones SDL or a driver catch: a fault
+ * in the guest range is always fatal and reported here, others only when nobody handled them. */
 static LONG WINAPI on_guest_fault(EXCEPTION_POINTERS *ep)
 {
     EXCEPTION_RECORD *er = ep->ExceptionRecord;
@@ -171,9 +169,8 @@ uint64_t host_time_us(void)
            + (uint64_t)(now.QuadPart % freq.QuadPart) * 1000000u / (uint64_t)freq.QuadPart;
 }
 
-/* Sleep() waits in whole timer ticks (often 15.6 ms), too coarse for 60 fps
- * pacing. A high-resolution waitable timer (Windows 10 1803 and later) waits
- * to about half a millisecond; one per thread, as a timer has one due time. */
+/* Sleep() waits whole timer ticks (often 15.6 ms); a high-resolution waitable timer
+ * (Windows 10 1803 on) waits to about 0.5 ms, one per thread as each has one due time. */
 void host_sleep_us(uint64_t us)
 {
     static __thread HANDLE timer;

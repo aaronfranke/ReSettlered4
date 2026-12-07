@@ -1,19 +1,13 @@
-/* Guest CPU state and memory access used by the recompiled code.
- *
- * Guest linear addresses are 32-bit offsets into one 4 GiB host
- * reservation at a fixed host address, so translated code addresses
- * guest memory as MEM + (uint32_t)addr. The model is flat: only fs and gs
- * have a base (fs points at the thread information block).
- */
+/* Guest CPU state and memory for the translated code: guest addresses are offsets
+ * into one 4 GiB reservation (MEM), flat, with bases only in fs and gs. */
 #ifndef S4R_CPU_H
 #define S4R_CPU_H
 
 #include <stdint.h>
 #include <string.h>
 
-/* The runtime's variables as the game code declares them. TinyCC on
- * Windows reaches a variable of the program it runs in only through
- * dllimport (make tcc); gcc links them directly. */
+/* TinyCC on Windows reaches the program's own variables only through dllimport
+ * (make tcc); gcc links them directly. */
 #if defined(__TINYC__) && defined(_WIN32)
 #define RT_DATA __declspec(dllimport)
 #else
@@ -160,12 +154,8 @@ extern RT_DATA volatile int rt_yield_pending;
 void rt_yield(void);
 #define YIELD_CHECK() do { if (__builtin_expect(rt_yield_pending, 0)) rt_yield(); } while (0)
 
-/* Call protocol. The guest return address goes on the guest stack as
- * usual and onto a shadow stack of expected return addresses. When a RET
- * pops a different address (push/ret jumps, longjmp-style unwinding),
- * rt_ret_mismatch() either runs the code at that address as a
- * continuation or tells the caller to return so an outer frame can take
- * over. */
+/* Call protocol: return addresses go on the guest stack and a shadow stack; a RET to
+ * another address runs it as a continuation or makes the caller return (rt_ret_mismatch). */
 /* the running guest thread's shadow stack (thread.c swaps it) */
 extern RT_DATA uint32_t *rt_shadow;
 extern RT_DATA uint32_t rt_shadow_top;

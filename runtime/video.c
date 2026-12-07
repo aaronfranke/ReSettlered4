@@ -1,12 +1,5 @@
-/* The picture on the host: an SDL3 window showing what the game presents
- * through DirectDraw, and the screenshot file for tests.
- *
- * SDL is called from the thread that runs guest code, inside the native
- * functions that present (Flip, Blt to the primary surface) and read the
- * message queue. Without --headless the window opens with the game's
- * first display mode. The renderer runs on the SDL_GPU device that the
- * Direct3D path draws with (gpu.c), when there is one, so a frame the
- * card drew is shown without leaving it. */
+/* The SDL3 window showing what the game presents through DirectDraw, called from the
+ * guest thread; its renderer shares the Direct3D path's SDL_GPU device if there is one. */
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -299,9 +292,8 @@ void video_add_click(unsigned ms, int x, int y)
     clicks[nclicks++] = (Click){ms, x, y, 0};
 }
 
-/* Scripted right-button drags (--drag MS:X,Y:DX,DY), for testing
- * scrolling headless: press at X,Y, move the pointer by DX,DY every 16 ms
- * for a second, from wherever the game last put it, then release. */
+/* Scripted right-button drags (--drag MS:X,Y:DX,DY): press at X,Y, move by DX,DY every
+ * 16 ms for a second from wherever the game put the pointer, then release. */
 typedef struct {
     unsigned ms;
     int x, y, dx, dy, stage;    /* 0 waiting, 1 held, 2 done */
@@ -359,9 +351,8 @@ static void run_clicks(void)
     }
 }
 
-/* SDL key to Windows virtual key code. Letters follow the keyboard
- * layout (the key that types 'z' is VK_Z), everything else the key's
- * position. *ext marks the keys Windows flags as extended. */
+/* SDL key to Windows virtual key: letters by the layout (the key typing 'z' is VK_Z),
+ * the rest by position; *ext marks the keys Windows flags as extended. */
 static int virtual_key(const SDL_KeyboardEvent *k, bool *ext)
 {
     *ext = false;

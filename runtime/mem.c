@@ -1,10 +1,5 @@
-/* Guest memory: the 4 GiB reservation, VirtualAlloc-style regions and the
- * Win32 heaps, all inside guest memory so guest pointers stay 32-bit.
- *
- * The heap keeps its bookkeeping on the host side (free lists per size
- * class) and only an 8-byte header in guest memory, so a guest that writes
- * past its block corrupts its neighbour, as on Windows, but not the heap's
- * own lists. */
+/* Guest memory: the 4 GiB reservation, regions and Win32 heaps. Heap lists live on the
+ * host and only 8-byte headers in guest memory, so an overrun hurts the neighbour only. */
 #include <stdlib.h>
 #include <string.h>
 
@@ -76,8 +71,6 @@ bool region_free(uint32_t base)
         units[u + k] = 0;
     return true;
 }
-
-/* ---- heaps ---- */
 
 #define HDR 8u
 #define SEGMENT 0x400000u

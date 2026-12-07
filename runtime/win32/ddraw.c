@@ -1,11 +1,5 @@
-/* DirectDraw 7 in software.
- *
- * GfxEngine creates IDirectDraw7 with DirectDrawCreateEx and draws into
- * 16-bit surfaces (docs/game-notes.md, Graphics start). A surface's
- * pixels are RGB565 in guest memory, so Lock hands the game a pointer it
- * can write through; whatever reaches the primary surface (Flip, Blt,
- * Unlock) is shown by video.c. Methods are added as the game calls them:
- * the others stop with their name (com.c). */
+/* DirectDraw 7 for GfxEngine: RGB565 surfaces in guest memory, so Lock hands out
+ * a pointer; video.c shows what reaches the primary. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -57,8 +51,6 @@ enum { DDCKEY_DESTBLT = 0x2, DDCKEY_SRCBLT = 0x8 };
 #define SD_PIXELFORMAT 72
 #define SD_CAPS 104
 
-/* ---- the objects ---- */
-
 static uint32_t dd_obj, dd_refs, coop_hwnd, coop_flags;
 static int mode_w, mode_h, mode_bpp;
 
@@ -76,19 +68,15 @@ typedef struct {
     /* its DDPIXELFORMAT as created: RGB565 unless the game asked for
      * another 16-bit format (textures with alpha, z-buffers) */
     uint8_t pf[32];
-    /* On the graphics card (gpu.c). A texture is uploaded again when its
-     * pixels changed (version) or a blit wants it with another colour
-     * key. A surface Direct3D draws into is owned by the card: from then
-     * on its pixels live only there, and blits into it are drawn there. */
+    /* on the card (gpu.c), uploaded again when the pixels or the colour key change;
+     * a surface Direct3D draws into lives only there from then on */
     GpuTex *gpu;
     bool gpu_owned;
     uint32_t version, gpu_version;
     bool gpu_keyed;
     uint16_t gpu_key;
-    /* what changed since the last upload, and what the open locks may
-     * change: x0, y0, x1, y1, empty when x0 >= x1. GfxEngine loads single
-     * sprites into big cache pages; uploading only the changed part keeps
-     * that from sending whole pages every frame. */
+    /* changed since the last upload, and what open locks may change (x0, y0, x1, y1);
+     * GfxEngine loads single sprites into big cache pages */
     int dirty[4], locked[4];
 } Surface;
 
@@ -350,8 +338,6 @@ static void describe(const Surface *s, uint32_t d, uint32_t surface_ptr)
     WD(d + SD_CAPS, s->caps);
 }
 
-/* ---- DirectDrawCreateEx and IDirectDraw7 ---- */
-
 /* DirectDrawCreateEx(guid, lplpDD, iid, outer) */
 static void dd_DirectDrawCreateEx(void)
 {
@@ -403,9 +389,8 @@ static void dd_Release(void)
     RET_STD(1, dd_refs);
 }
 
-/* GetDeviceIdentifier(DDDEVICEIDENTIFIER2 *, flags): driver[512],
- * description[512], version, vendor, device, subsystem, revision, guid,
- * WHQL level; GfxEngine prints them into its trace */
+/* GetDeviceIdentifier(DDDEVICEIDENTIFIER2 *, flags): driver[512], description[512],
+ * version, vendor, device, subsystem, revision, guid, WHQL level; only traced */
 static void dd_GetDeviceIdentifier(void)
 {
     uint32_t id = ARG(1);
@@ -442,9 +427,8 @@ static void dd_SetDisplayMode(void)
     RET_STD(6, DD_OK);
 }
 
-/* GetCaps(DDCAPS *driver, DDCAPS *emulation), DDCAPS_DX7 (380 bytes).
- * GfxEngine wants blits with color fill and source color keys, and at
- * least 8,000,000 bytes of video memory with the screen counted in. */
+/* GetCaps(DDCAPS *driver, DDCAPS *emulation), DDCAPS_DX7 (380 bytes): GfxEngine
+ * wants colour fill and source key blits and 8,000,000 bytes of video memory. */
 static void dd_GetCaps(void)
 {
     for (int k = 1; k <= 2; k++) {
@@ -463,9 +447,8 @@ static void dd_GetCaps(void)
     RET_STD(3, DD_OK);
 }
 
-/* GetAvailableVidMem(DDSCAPS2 *, total *, free *): the same amount as
- * GetCaps, all of it free; surfaces live in guest memory, so there is no
- * card memory to run out of */
+/* GetAvailableVidMem(DDSCAPS2 *, total *, free *): GetCaps' amount, all free,
+ * since the surfaces live in guest memory */
 static void dd_GetAvailableVidMem(void)
 {
     if (ARG(2))
@@ -475,10 +458,8 @@ static void dd_GetAvailableVidMem(void)
     RET_STD(4, DD_OK);
 }
 
-/* EnumDisplayModes(flags, DDSURFACEDESC2 *filter, context, callback):
- * the five 16-bit modes the game knows (its callback at 0x18c100a0 looks
- * for exactly these); callback(DDSURFACEDESC2 *, context) stdcall,
- * DDENUMRET_CANCEL (0) stops */
+/* EnumDisplayModes(flags, filter, context, callback): the five 16-bit modes the
+ * game's callback (0x18c100a0) looks for; callback(desc *, context), 0 stops */
 static void dd_EnumDisplayModes(void)
 {
     uint32_t filter = ARG(2), ctx = ARG(3), cb = ARG(4);
@@ -607,8 +588,6 @@ static void dd_CreateClipper(void)
     RET_STD(4, DD_OK);
 }
 
-/* ---- IDirectDrawClipper ---- */
-
 static void clip_AddRef(void) { RET_STD(1, ++clipper_of(ARG(0), "IDirectDrawClipper::AddRef")->refs); }
 
 static void clip_Release(void)
@@ -635,8 +614,6 @@ static void clip_GetHWnd(void)
     WD(ARG(1), clipper_of(ARG(0), "IDirectDrawClipper::GetHWnd")->hwnd);
     RET_STD(2, DD_OK);
 }
-
-/* ---- IDirectDrawSurface7 ---- */
 
 static void surf_QueryInterface(void)
 {
@@ -844,19 +821,15 @@ static void blit(Surface *d, int dx0, int dy0, int dx1, int dy1, const Surface *
               RD32(s->pf + 16), RD32(s->pf + 20), RD32(s->pf + 24), RD32(s->pf + 28), RD32(d->pf + 16),
               RD32(d->pf + 20), RD32(d->pf + 24), RD32(d->pf + 28), RD(ESP));
     if (s->gpu_owned) {
-        /* GfxEngine draws its scene into a surface of its own and blits
-         * that to the back buffer: the back buffer follows it onto the
-         * card, and the copy stays there */
+        /* GfxEngine draws its scene into a surface and blits that to the back
+         * buffer: the back buffer follows it onto the card */
         if (keyed)
             fatal("a colour keyed blit from a surface on the graphics card (not seen in the game yet), called "
                   "from 0x%08x",
                   RD(ESP));
         if (d == s) {
-            /* GfxEngine moves its scene surface onto itself while the
-             * map scrolls (0x18c04632). A texture cannot be read and
-             * drawn into in one pass, so the copy goes through another;
-             * freeing it records the draws first, and SDL keeps it until
-             * the card is done. */
+            /* the scene surface onto itself while the map scrolls (0x18c04632): one
+             * pass cannot read and draw a texture, so through a copy SDL keeps until done */
             GpuTex *tmp = gpu_tex_new(sw, sh);
             gpu_blit(tmp, 0, 0, sw, sh, s->gpu, sx0, sy0, sx1, sy1, false);
             gpu_blit(d->gpu, dx0, dy0, dx1, dy1, tmp, 0, 0, sw, sh, false);
@@ -1052,13 +1025,8 @@ static void own_on_gpu(Surface *s)
     }
 }
 
-/* The CPU wants the pixels of a surface the card owns: they come back
- * into guest memory and the surface is the CPU's again; the next Direct3D
- * use uploads only what the CPU changed. GfxEngine does this every frame
- * with the landscape in hardware and the objects in software, a mix the
- * game sets itself after a change in the graphics options: Direct3D draws
- * the landscape, then the objects are drawn into the same surface through
- * Lock. On Windows that was a lock of video memory, slow there as well. */
+/* The CPU wants pixels the card owns: they come back into guest memory. GfxEngine
+ * does this every frame with the landscape in hardware and the objects in software. */
 static void own_on_cpu(Surface *s)
 {
     if (!s->gpu_owned)

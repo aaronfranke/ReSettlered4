@@ -16,7 +16,7 @@
 #define RT_PRINTF(a, b) __attribute__((format(printf, a, b)))
 #endif
 
-/* ---- guest memory map ---- */
+/* guest memory map */
 #define STACK_TOP 0x00200000u           /* main thread, grows down */
 #define STACK_SIZE 0x00100000u
 #define TEB_ADDR 0x7ffde000u
@@ -33,7 +33,7 @@
  * folder (read-only) and the user folder. */
 #define GUEST_ROOT "C:\\Settlers4"
 
-/* ---- main.c ---- */
+/* main.c */
 typedef struct {
     const char *game_dir;
     const char *user_dir;
@@ -59,7 +59,7 @@ void rt_log(const char *fmt, ...) RT_PRINTF(1, 2);
 /* The guest call stack (shadow stack) for error messages. */
 void print_backtrace(void);
 
-/* ---- mem.c ---- */
+/* mem.c */
 void mem_init(void);
 void mem_commit(uint32_t base, uint32_t size);
 /* VirtualAlloc-style regions at 64 KiB granularity; 0 when full */
@@ -81,7 +81,7 @@ uint32_t guest_strdup(const char *s);
 const char *gstr(uint32_t p);
 void gstrcpy(uint32_t dst, const char *src);
 
-/* ---- loader.c ---- */
+/* loader.c */
 typedef struct {
     const ModuleInfo *info;
     void *pe;                   /* PEFile *, opaque here */
@@ -100,10 +100,8 @@ uint32_t module_export(uint32_t hmodule, const char *name, uint16_t ordinal);
 /* what GetProcAddress needs for any DLL: translated export, native
  * function, or a stub that stops with the name when called */
 uint32_t resolve_import(const char *dll, const char *name, uint16_t ordinal);
-/* FindResource and LoadResource in one: the data of a resource of a
- * loaded module and its size, 0 if missing. type and name are ids below
- * 0x10000, else guest string pointers; name 0 takes the first. The first
- * language is taken. */
+/* FindResource and LoadResource in one: data and size of a module's resource, 0 if
+ * missing; type and name are ids below 0x10000 or guest strings, name 0 the first. */
 uint32_t module_resource(uint32_t hmodule, uint32_t type, uint32_t name, uint32_t *size);
 void run_dll_mains(void);
 void teb_init(uint32_t teb, uint32_t stack_lo, uint32_t stack_hi, uint32_t thread_id);
@@ -111,9 +109,8 @@ void teb_init(uint32_t teb, uint32_t stack_lo, uint32_t stack_hi, uint32_t threa
 /* thread.c: cooperative guest threads */
 void threads_init(uint32_t main_teb);
 uint32_t thread_current_id(void);
-/* Block the running thread until ready(ctx) holds or the host_time_us()
- * deadline passes (0: none), letting the other threads run; with neither,
- * only give way once. True if ready held (or there was no condition). */
+/* Blocks the running thread until ready(ctx) holds or the deadline (host_time_us, 0
+ * none) passes, letting the others run; with neither it gives way once. True if ready. */
 bool thread_wait(uint64_t deadline_us, bool (*ready)(void *ctx), void *ctx);
 void thread_yield(void);
 int thread_create(uint32_t start, uint32_t param, uint32_t stack_size, bool suspended, uint32_t *id_out);
@@ -134,7 +131,7 @@ uint32_t module_load_library(const char *name);
 bool module_is_loaded(uint32_t base);
 _Noreturn void run_entry(void);
 
-/* ---- vfs.c: guest paths to host paths ---- */
+/* vfs.c: guest paths to host paths */
 const char *vfs_cwd(void);
 /* the host file for a guest path: user folder first, then game folder */
 bool vfs_lookup(const char *guest, char *host, size_t n);
@@ -153,20 +150,18 @@ bool vfs_copy_up(const char *guest, char *host, size_t n);
 bool vfs_mkdir(const char *guest);
 bool vfs_delete(const char *guest);
 
-/* ---- dispatch.c ---- */
+/* dispatch.c */
 GuestFn find_function(uint32_t addr);
 /* the start of the translated function at or below addr, 0 if none */
 uint32_t function_before(uint32_t addr);
 /* --profile MS:FILE (profile.c): from MS milliseconds on, sample which
  * function runs; the report goes to FILE at exit */
 void profile_start(unsigned from_ms, const char *path);
-/* Call guest code at target with the arguments already pushed. False when
- * it did not return but transferred control to an outer guest frame (a
- * catch block resuming its function): the caller must then return at once,
- * leaving cpu.last_ret alone, so the frames in between unwind. */
+/* Calls guest code at target with its arguments pushed. False when a catch resumed an
+ * outer frame: the caller returns at once, leaving cpu.last_ret, so the frames unwind. */
 bool guest_call(uint32_t target);
 
-/* ---- win32/native.c ---- */
+/* win32/native.c */
 typedef void (*NativeFn)(void);
 typedef struct {
     const char *dll, *name;
@@ -185,7 +180,7 @@ const char *native_name(uint32_t addr);
 #define RET_STD(nargs, val) do { EAX = (uint32_t)(val); cpu.last_ret = RD(ESP); ESP += 4 + 4 * (nargs); } while (0)
 #define RET_CDECL(val) do { EAX = (uint32_t)(val); cpu.last_ret = RD(ESP); ESP += 4; } while (0)
 
-/* ---- win32/: the native DLLs ---- */
+/* win32/: the native DLLs */
 extern const NativeExport winmm_exports[];
 extern const NativeExport version_exports[];
 extern const NativeExport advapi32_exports[];
@@ -226,7 +221,7 @@ bool window_mouse_down(int button);
 void window_cursor(int *x, int *y);
 extern const NativeExport dbghelp_exports[];
 
-/* ---- win32/com.c: COM objects in guest memory ---- */
+/* win32/com.c */
 /* the vtable of iface (built once): methods is NULL-terminated, in the
  * interface's order; each entry is the native "iface::method" */
 uint32_t com_vtable(const char *dll, const char *iface, const char *const *methods);
@@ -236,13 +231,13 @@ void com_free(uint32_t obj);
 #define COM_INDEX(obj) RD((obj) + 4)
 bool guid_is(uint32_t guid, const uint8_t want[16]);
 
-/* ---- audio.c: the sound on the host ---- */
+/* audio.c */
 #define AUDIO_RATE 48000
 bool audio_open(void (*mix)(float *out, int frames));
 void audio_lock(void);
 void audio_unlock(void);
 
-/* ---- gpu.c: the graphics card (SDL_GPU) ---- */
+/* gpu.c: the graphics card through SDL_GPU */
 typedef struct GpuTex GpuTex;
 typedef struct {
     bool blend;                 /* SRCALPHA / INVSRCALPHA */
@@ -266,7 +261,7 @@ void gpu_blit(GpuTex *target, int dx0, int dy0, int dx1, int dy1, GpuTex *src, i
 void gpu_flush(void);
 void gpu_download_rgb565(GpuTex *t, uint16_t *out);
 
-/* ---- video.c: the picture on the host ---- */
+/* video.c */
 void video_set_mode(int w, int h);
 /* show a frame of RGB565 pixels from guest memory */
 void video_present_rgb565(uint32_t pixels, int pitch, int w, int h);
@@ -280,9 +275,8 @@ void video_show_cursor(bool show);
 void video_warp_mouse(int x, int y);
 /* --screenshot: the last frame as a BMP file (at exit and on a stop) */
 void video_save_screenshot(void);
-/* the system's folder for per-user data of ReSettlered IV, without a
- * trailing separator (%APPDATA%/ReSettlered4, ~/.local/share/ReSettlered4,
- * ~/Library/Application Support/ReSettlered4) */
+/* the system's per-user folder of ReSettlered IV, no trailing separator (%APPDATA%,
+ * ~/.local/share, ~/Library/Application Support) */
 char *video_pref_path(void);
 /* the logo as a window's icon (video.c; the launcher's window too) */
 struct SDL_Window;
@@ -293,7 +287,7 @@ void video_add_drag(unsigned ms, int x, int y, int dx, int dy);
 /* --type MS:TEXT: scripted typing for tests, '|' is Enter */
 void video_add_typing(unsigned ms, const char *text);
 
-/* ---- win32/kernel32.c ---- */
+/* win32/kernel32.c */
 extern const NativeExport kernel32_exports[];
 void kernel32_init(void);
 uint32_t win_last_error(void);

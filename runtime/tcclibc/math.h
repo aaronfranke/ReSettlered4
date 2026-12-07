@@ -11,9 +11,8 @@ long double atan2l(long double, long double), exp2l(long double), log2l(long dou
 long double remainderl(long double, long double), ldexpl(long double, int), scalbnl(long double, int);
 int ilogbl(long double);
 
-/* The classification macros in plain C: TinyCC has no builtins for them.
- * Long doubles are classified as doubles, which only misjudges values
- * outside double's range. */
+/* classification in plain C, as TinyCC has no builtins; long doubles are classified
+ * as doubles, which only misjudges values outside double's range */
 #define NAN (0.0F / 0.0F)
 #define INFINITY 1e500
 #define FP_NAN 0

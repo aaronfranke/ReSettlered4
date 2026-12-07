@@ -105,10 +105,8 @@ def draw(font_path, size):
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     lettering(img, r_mask(0), r_mask(stroke), OUTLINE, max(1, round(height / 30)), height / 70,
               r_org[1] + r_box[1], r_org[1] + r_box[3], max(1, round(height / 110)))
-    # The IV over the R's lower right leg, in Roman capitals, since the
-    # blackletter's I reads as J. I and V are set on their own with a
-    # little air between them, or their serifs run into one block. A V is
-    # wider than an I, so the numeral is a little lower than II's.
+    # The IV in Roman capitals over the R's lower right leg (blackletter's I reads as J),
+    # its letters apart so the serifs do not merge; lower than II's, as a V is wider.
     iv_height = 0.37 * n
     i_font, i_box = fitted(NUMERAL_FONT, "I", iv_height)
     v_box = i_font.getbbox("V")

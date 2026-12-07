@@ -1,13 +1,5 @@
-/* Turn PNG pictures into a C table of RGBA pixels, for the window icon:
- *
- *     pngtoc assets/icon-*.png > build/icon.c
- *
- * The build compiles and runs this, so it needs only the C library and
- * carries its own inflate. It reads what tools/logo.py writes: 8-bit
- * RGBA, not interlaced. The largest picture comes first, as SDL takes the
- * first one as the icon and the others as its smaller sizes. The runtime
- * cannot decode the PNGs itself with SDL_LoadPNG_IO: that is new in SDL
- * 3.4, and the program still runs on 3.2. */
+/* pngtoc assets/icon-*.png > build/icon.c: the icon PNGs (8-bit RGBA) as a C table, largest
+ * first for SDL; its own inflate, as SDL_LoadPNG_IO needs SDL 3.4 and the program runs on 3.2. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,7 +21,7 @@ static void *xrealloc(void *p, size_t n)
     return p;
 }
 
-/* ---- inflate (RFC 1950 and 1951) ---- */
+/* inflate, RFC 1950 and 1951 */
 
 typedef struct {
     const uint8_t *in;
@@ -252,8 +244,6 @@ static uint8_t *inflate_zlib(const uint8_t *in, size_t n, size_t *out_len)
     *out_len = s.out_len;
     return s.out;
 }
-
-/* ---- PNG ---- */
 
 typedef struct {
     int w, h;

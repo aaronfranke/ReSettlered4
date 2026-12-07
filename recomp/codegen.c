@@ -1,9 +1,5 @@
-/* Analysed x86 functions to C. Every guest function becomes
- * void f_XXXXXXXX(void) on the CPU state of runtime/cpu.h; jumps inside it
- * are gotos, calls keep the guest stack like the original. The instruction
- * semantics are ReSettlered II's; the memory model here is flat, with fs:
- * and gs: as the only segments that have a base (the thread information
- * block). */
+/* Analysed x86 functions to C: each becomes void f_XXXXXXXX(void) on runtime/cpu.h's state,
+ * jumps inside are gotos, calls keep the guest stack; ReSettlered II's semantics, flat memory. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -130,8 +126,6 @@ static void flags_ud(const Insn *ins, int *use, int *def)
         *def = FALL;
     }
 }
-
-/* ---- program ---- */
 
 struct Body {
     uint32_t entry;
@@ -298,9 +292,8 @@ static Body *build_body(Program *p, uint32_t F)
     return b;
 }
 
-/* flags live on entry to each function, so a jump or fall-through into
- * another function keeps the flags that function reads (a function the
- * analysis split in two may test flags its first half set) */
+/* flags live on entry to each function, kept by jumps into it: a function the analysis
+ * split may test flags its first half set */
 static int *entrylive_arr;
 
 /* per-instruction live-out flag masks; returns the flags live on entry */
@@ -418,8 +411,6 @@ void prog_solve(Program *p, bool quiet)
     if (!quiet)
         printf("warning: flag liveness did not converge\n");
 }
-
-/* ---- emitter ---- */
 
 typedef struct {
     Program *prog;
@@ -723,7 +714,7 @@ H(cwd) { UNUSED; (void)ins; emit(e, "DX = (AX & 0x8000) ? 0xFFFF : 0;"); }
 H(cdq) { UNUSED; (void)ins; emit(e, "EDX = (uint32_t)((int32_t)EAX >> 31);"); }
 H(nop) { UNUSED; (void)e; (void)ins; }
 
-/* ---- MMX: cpu.mm[] and the functions in runtime/mmx.h ---- */
+/* MMX: cpu.mm[] and the functions in runtime/mmx.h */
 
 static bool is_mm(const Operand *o)
 {
@@ -1526,10 +1517,8 @@ H(jmp)
             vec_push(&done, t);
             emit(e, af("case 0x%xu: %s", t, go(e, ins, t)));
         }
-        /* An index outside the table's bounds reads a neighbouring table:
-         * MSVCRT's memmove indexes its backward table with -4..-1 and lands
-         * in the forward one. Any table target inside this function is a
-         * valid destination, since the jump goes wherever the slot points. */
+        /* an index past the table reads a neighbouring one (MSVCRT's memmove: -4..-1
+         * into the forward table), so any table target in this function is valid */
         size_t ntab;
         uint32_t *tabs = map_sorted_keys(e->prog->tables, &ntab);
         for (size_t k = 0; k < ntab; k++) {
@@ -1864,11 +1853,8 @@ char *prog_generate(Program *p, uint32_t entry, int *unimpl)
         e->err = NULL;
         const U32Vec *hook = map_get(&p->hooks, a);
         if (hook) {
-            /* A patch hook (runtime/mod.h, MOD_HOOK): the patch may send
-             * the game on at one of the config's targets instead of here.
-             * A target is entered without the flags this path set, so it
-             * must set its own before reading any; the config's targets
-             * are chosen that way. */
+            /* A patch hook (MOD_HOOK) may send the game to one of the config's
+             * targets, entered without this path's flags; the configs choose them so. */
             emit(e, af("    { uint32_t t_ = mod_hook(0x%xu);", a));
             for (size_t i = 0; i < hook->n; i++) {
                 if (body_index(b, hook->v[i]) < 0)

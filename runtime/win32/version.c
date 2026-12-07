@@ -1,6 +1,5 @@
-/* VERSION: version resources of the loaded modules. The game reads its own
- * file version (GetFileVersionInfoA on its path, then VerQueryValueA of
- * "\"). Files that are not loaded modules have no version here. */
+/* VERSION: the version resources of loaded modules; the game reads its own file
+ * version (GetFileVersionInfoA, VerQueryValueA of "\"). Other files have none. */
 #include <string.h>
 
 #include "rt.h"

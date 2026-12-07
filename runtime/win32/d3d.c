@@ -1,20 +1,5 @@
-/* Direct3D 7: the device GfxEngine's capability check needs.
- *
- * InitEngine always runs a hardware check (docs/game-notes.md, Graphics
- * start): it creates a HAL device on a small 3D surface, reads its caps
- * and enumerates its texture formats, and fails the whole engine if any
- * of that is missing, whatever renderer the settings choose. The caps
- * below are what the check asks for, kept small (one texture stage, 16-bit
- * targets) because a software rasterizer will have to honour them once
- * the game draws through this device.
- *
- * The device keeps the state Direct3D 7 keeps (viewport, render states,
- * texture stage states, textures, the scene brackets) as the game sets
- * it. DrawPrimitive draws on the graphics card (gpu.c) what GfxEngine
- * draws (docs/game-notes.md, The hardware path in use): transformed
- * triangle lists, one texture with the default stage setup, alpha
- * blending, no z-buffer. Any other state stops with what it is, and the
- * methods nobody implemented stop with their name (com.c). */
+/* Direct3D 7 for GfxEngine: the HAL device its capability check needs, and the
+ * draws on the card (gpu.c); a state the shader does not do stops with its name. */
 #include <string.h>
 
 #include "rt.h"
@@ -147,9 +132,8 @@ static void dev_GetCaps(void)
     device_of(ARG(0), "IDirect3DDevice7::GetCaps");
     uint32_t d = ARG(1);
     memset(MEM + d, 0, 236);
-    /* FLOATTLVERTEX, EXECUTESYSTEMMEMORY, TLVERTEXSYSTEMMEMORY,
-     * TEXTURESYSTEMMEMORY, TEXTUREVIDEOMEMORY, DRAWPRIMTLVERTEX,
-     * CANRENDERAFTERFLIP, DRAWPRIMITIVES2, DRAWPRIMITIVES2EX */
+    /* FLOATTLVERTEX, EXECUTESYSTEMMEMORY, TLVERTEXSYSTEMMEMORY, TEXTURESYSTEMMEMORY,
+     * TEXTUREVIDEOMEMORY, DRAWPRIMTLVERTEX, CANRENDERAFTERFLIP, DRAWPRIMITIVES2(EX) */
     WD(d, 0x1 | 0x10 | 0x40 | 0x100 | 0x200 | 0x400 | 0x800 | 0x2000 | 0x8000);
     put_prim_caps(d + 4);
     put_prim_caps(d + 60);

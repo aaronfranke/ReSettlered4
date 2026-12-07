@@ -1,7 +1,5 @@
-/* Patches and mods: registration, and the check that every replacement
- * names a real function start and won over the weak alias at link time,
- * and that every hook names a place the configs prepared (a misspelt
- * address would otherwise just never run). */
+/* Patch registration, checking that every replacement names a function start and won over
+ * the weak alias, and every hook a place the configs prepared (a typo would never run). */
 #include "mod.h"
 #include "module.h"
 

@@ -1,17 +1,5 @@
-/* DirectSound in software.
- *
- * Miles opens DirectSound (docs/game-notes.md, Sound start) and mixes in a
- * guest thread of its own into a secondary buffer, polling the play
- * cursor. A buffer's samples live in guest memory, so Lock hands out
- * pointers straight into it and Unlock has nothing to copy. The playing
- * buffers are mixed into the host's sound output (audio.c) on SDL's audio
- * thread, which also moves their play cursors: the cursor the game sees
- * is where the host really is. Everything the mixer reads is changed only
- * with audio_lock held.
- *
- * The device reports no hardware buffers and no 3D, so Miles mixes in
- * software. Methods are added as the game calls them: the others stop with
- * their name (com.c). */
+/* DirectSound for Miles: buffers in guest memory, so Lock points straight in; no
+ * hardware buffers or 3D, so Miles mixes in software. */
 #include <math.h>
 #include <string.h>
 
@@ -94,7 +82,7 @@ static void update_gains(Buffer *b)
     b->gain_r = g * db100(b->pan < 0 ? b->pan : 0);
 }
 
-/* ---- the mixer, on SDL's audio thread with audio_lock held ---- */
+/* the mixer runs on SDL's audio thread; whatever it reads changes only under audio_lock */
 
 static float sample_at(const Buffer *b, uint32_t frame, int ch)
 {
@@ -136,8 +124,6 @@ static void mix(float *out, int frames)
         }
     }
 }
-
-/* ---- IDirectSound ---- */
 
 /* DirectSoundCreate(guid, LPDIRECTSOUND *, outer) */
 static void ds_DirectSoundCreate(void)
@@ -290,8 +276,6 @@ static void ds_CreateSoundBuffer(void)
     RET_STD(4, DS_OK);
 }
 
-/* ---- IDirectSoundBuffer ---- */
-
 static void buf_QueryInterface(void)
 {
     buffer_of(ARG(0), "IDirectSoundBuffer::QueryInterface");
@@ -333,7 +317,7 @@ static void buf_GetCaps(void)
     RET_STD(2, DS_OK);
 }
 
-/* GetCurrentPosition(this, DWORD *play, DWORD *write) */
+/* GetCurrentPosition(this, DWORD *play, DWORD *write): where the host's output is */
 static void buf_GetCurrentPosition(void)
 {
     Buffer *b = buffer_of(ARG(0), "IDirectSoundBuffer::GetCurrentPosition");

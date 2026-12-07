@@ -30,9 +30,8 @@ extern const size_t gen_nmodules_def;
 extern const uint32_t gen_hooks_def[];
 extern const size_t gen_nhooks_def;
 
-/* The same tables as the runtime sees them, set by module_load: from the
- * linked gen/ (module_static.c) or from the code TinyCC compiled at start
- * (module_tcc.c, the build "make tcc"). */
+/* The same tables as the runtime sees them, set by module_load: from the linked gen/
+ * (module_static.c) or from what TinyCC compiled at start (module_tcc.c). */
 extern const FuncEntry *gen_functable;
 extern size_t gen_nfuncs;
 extern const ModuleInfo *gen_modules;
@@ -41,11 +40,8 @@ extern const uint32_t *gen_hooks;
 extern size_t gen_nhooks;
 void module_load(void);
 
-/* The program for players (module_tcc.c) translates the game itself: first
- * thing in main, --translate GAME OUT runs the recompiler and exits;
- * module_prepare makes gen/ in the data folder current for opt.game_dir
- * unless --gen named sources. The build with make has gen/ linked in, and
- * these do nothing there. */
+/* The program for players translates the game itself (--translate GAME OUT, first in
+ * main) and keeps gen/ in the data folder current; the make build has gen/ linked in. */
 #include <stdbool.h>
 void module_init(int argc, char **argv);
 void module_prepare(void);

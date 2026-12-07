@@ -1,16 +1,5 @@
-/* Structured exception handling: RaiseException and RtlUnwind.
- *
- * As on x86 Windows, the handlers form a chain of registrations
- * {next, handler} starting at fs:[0], kept by the guest code itself. The
- * handlers are guest code (MSVCRT's __CxxFrameHandler and _except_handler3
- * do the C++ and __try work), so this file only builds the records and
- * walks the chain.
- *
- * A handler that catches does not return: MSVCRT jumps to the catch
- * block's continuation inside the function that caught, with that
- * function's stack. guest_call() then reports false, and every native
- * frame here returns at once so the host frames in between unwind (see
- * rt_ret_mismatch). */
+/* SEH: RaiseException and RtlUnwind walk the guest's fs:[0] chain; MSVCRT's handlers
+ * do the work. A catch makes guest_call report false, and the frames here return at once. */
 #include <string.h>
 
 #include "rt.h"

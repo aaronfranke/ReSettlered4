@@ -1,13 +1,5 @@
-/* --profile FILE: a sampling profiler for finding where the game spends
- * its time (a debugging tool, not part of how the game runs).
- *
- * A host thread looks at the top of the shadow stack every millisecond.
- * The top entry is the return address of the innermost call, so the
- * function running is the target of the call just before it: read from
- * the call instruction in guest memory (E8 rel32, or FF 15 [slot] for an
- * import). Indirect calls through registers count for their caller. The
- * reads race with the game thread on purpose; a sample now and then that
- * lands between a push and its update does not change the picture. */
+/* --profile: samples the top of the shadow stack every millisecond, a debugging tool; the
+ * function running is the target of the call before that return address. */
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,7 +31,8 @@ static void count(uint32_t fn)
     }
 }
 
-/* the function running when the innermost call returns to ret */
+/* the function running when the innermost call returns to ret, from the call instruction
+ * (E8, or FF 15 for an import); it races the game thread on purpose */
 static uint32_t running(uint32_t ret)
 {
     if (ret < 0x10000 || ret >= REGION_LO)

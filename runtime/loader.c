@@ -246,9 +246,8 @@ static void bind_imports(const LoadedModule *m)
     }
 }
 
-/* The thread information block fs points at, and the process block it
- * links to: what the CRT start-up and SEH use. */
-/* the thread information block of a guest thread, committed memory */
+/* the TEB fs points at and the PEB it links to, for the CRT start-up and SEH, in
+ * committed memory */
 void teb_init(uint32_t teb, uint32_t stack_lo, uint32_t stack_hi, uint32_t thread_id)
 {
     WD(teb + 0x00, 0xffffffffu);                /* end of the SEH chain */
@@ -318,9 +317,8 @@ void run_dll_mains(void)
             init_module(i, init_state);
 }
 
-/* LoadLibraryA of a translated module: every module is mapped from the
- * start, so loading one is only running its DllMain the first time. The
- * Miles plugins rely on that order, their DllMain comes after mss32's. */
+/* LoadLibraryA of a translated module: all are mapped from the start, so loading runs
+ * its DllMain the first time; the Miles plugins need theirs after mss32's. */
 uint32_t module_load_library(const char *name)
 {
     for (size_t i = 0; i < nloaded; i++)

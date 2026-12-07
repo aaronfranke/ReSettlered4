@@ -4,10 +4,8 @@
 
 #include "rt.h"
 
-/* wsprintf's format language with the arguments on the guest stack at
- * args: %[-][#][0][width][.prec][h|l]c|C|d|i|u|x|X|s|S|%, no floating point.
- * Writes at most 1024 bytes with the terminator, as wsprintf does. Returns
- * the length. */
+/* wsprintf's format language with the guest stack's arguments at args:
+ * %[-][#][0][width][.prec][h|l]c|C|d|i|u|x|X|s|S|%; at most 1024 bytes, as wsprintf. */
 static uint32_t guest_format(uint32_t out, const char *fmt, uint32_t args)
 {
     char buf[1025];
@@ -112,7 +110,7 @@ static void u_MessageBoxA(void)
     RET_STD(4, 1);              /* IDOK */
 }
 
-/* ---- icons and cursors: a handle remembers its resource ---- */
+/* an icon or cursor handle remembers its resource */
 
 typedef struct {
     uint32_t module, id;        /* module 0: a system icon or cursor (IDI_*, IDC_*) */
@@ -178,10 +176,8 @@ static void u_LoadBitmapA(void)
     RET_STD(2, h);
 }
 
-/* LoadImageA(instance, name, type, cx, cy, flags): bitmaps from a file
- * or a resource. The game's slideshow screen (CStateSlideshow) asks for
- * upsell0.bmp..upsell9.bmp from the current folder; the GOG version ships
- * none, so the screen is skipped. */
+/* LoadImageA(instance, name, type, cx, cy, flags): bitmaps from a file or a resource;
+ * the GOG copy lacks the slideshow's upsell0..9.bmp, so the game skips that screen. */
 static void u_LoadImageA(void)
 {
     uint32_t module = ARG(0), name = ARG(1), type = ARG(2), flags = ARG(5);

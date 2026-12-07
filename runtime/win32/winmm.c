@@ -15,15 +15,12 @@ static void w_timeGetTime(void)
 /* the host timer already has millisecond resolution */
 static void w_timePeriod(void) { RET_STD(1, 0); }
 
-/* SoundEngine sets the Windows mixer's wave volume for its volume options
- * when there is a mixer (0x1900409f). Without one it leaves the system
- * volume alone, which is what a game on someone's desktop should do. */
+/* Without a mixer, SoundEngine's volume options (0x1900409f) leave the system volume
+ * alone, as a game on someone's desktop should. */
 static void w_mixerGetNumDevs(void) { RET_STD(0, 0); }
 
-/* waveInOpen(phwi, device, format, callback, instance, flags): Miles opens
- * the microphone for the multiplayer voice chat (SoundEngine's
- * AIL_open_input). There is no recording here, as on a PC without a
- * microphone. */
+/* waveInOpen(phwi, device, format, callback, instance, flags): Miles opens the
+ * microphone for voice chat; no recording here, as on a PC without one. */
 #define MMSYSERR_NODRIVER 6
 static void w_waveInOpen(void)
 {

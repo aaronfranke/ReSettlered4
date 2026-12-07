@@ -1,7 +1,5 @@
-/* KERNEL32: process, memory, TLS, locale and time functions, natively.
- *
- * Reports Windows XP SP2, the newest system the game was released for. The
- * process is single-threaded for now: critical sections do nothing. */
+/* KERNEL32 for the game; it reports Windows XP SP2, the newest system the
+ * game was released for. */
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,8 +26,6 @@ void win_set_last_error(uint32_t e) { WD(current_teb() + 0x34, e); }
 
 static uint32_t env_a, env_w, cmdline_a, cmdline_w;
 static uint32_t exception_filter;
-
-/* ---- native DLL pseudo handles ---- */
 
 static const char *const native_dlls[] = {
     "kernel32", "user32", "gdi32", "advapi32", "shell32", "ole32", "oleaut32", "winmm", "version",
@@ -79,8 +75,6 @@ static void module_path(uint32_t h, char *out, size_t n)
     int k = handle_native_dll(h);
     snprintf(out, n, "C:\\WINDOWS\\system32\\%s.dll", k >= 0 ? native_dlls[k] : "unknown");
 }
-
-/* ---- process and modules ---- */
 
 static void k_GetVersion(void) { RET_STD(0, 0x0a280105u); }  /* 5.1.2600, NT */
 
@@ -247,9 +241,8 @@ static void k_OutputDebugStringA(void)
 
 static void k_IsBadPtr(void) { RET_STD(2, 0); }
 
-/* GetProfileStringA(section, key, default, buffer, size): there is no
- * win.ini, so every key is missing and the default comes back, cut to the
- * buffer like Windows does. Miles asks for "MSS" / "MSSDebug" this way. */
+/* GetProfileStringA(section, key, default, buffer, size): no win.ini, so the
+ * default comes back, cut to the buffer as Windows does (Miles asks for "MSS"). */
 static void k_GetProfileStringA(void)
 {
     uint32_t def = ARG(2), out = ARG(3), n = ARG(4);
@@ -331,8 +324,6 @@ static void k_GetEnvironmentStrings(void) { RET_STD(0, env_a); }
 static void k_GetEnvironmentStringsW(void) { RET_STD(0, env_w); }
 static void k_FreeEnvironmentStrings(void) { RET_STD(1, 1); }
 
-/* ---- files ---- */
-
 static void k_GetFileAttributesA(void)
 {
     const char *path = gstr(ARG(0));
@@ -343,10 +334,8 @@ static void k_GetFileAttributesA(void)
     RET_STD(1, a);
 }
 
-/* The VFS reports every file as NORMAL and stores no attributes, so this
- * only checks that the file exists. The game clears read-only on its Gfx
- * files this way at start, and those files stay untouched in the game
- * directory. */
+/* Attributes are not stored, so this only checks that the file exists; the
+ * game clears read-only on its Gfx files at start. */
 static void k_SetFileAttributesA(void)
 {
     const char *path = gstr(ARG(0));
@@ -378,8 +367,6 @@ static void k_GetCurrentDirectoryA(void)
     gstrcpy(buf, vfs_cwd());
     RET_STD(2, n);
 }
-
-/* ---- memory ---- */
 
 #define MEM_COMMIT 0x1000u
 #define MEM_RESERVE 0x2000u
@@ -421,10 +408,8 @@ static void k_HeapCreate(void) { RET_STD(3, heap_create()); }
 static void k_HeapDestroy(void) { RET_STD(1, 1); }
 static void k_GetProcessHeap(void) { RET_STD(0, process_heap()); }
 
-/* Global memory: every block is fixed and its handle is its address, so
- * GlobalLock returns the handle and GlobalHandle the pointer. Moveable
- * blocks never move on Windows NT either while they are locked, and the
- * callers (Miles, BB_Support, the game) lock right after allocating. */
+/* Every global block is fixed and its handle is its address: the callers
+ * lock right after allocating, and NT never moves a locked block either. */
 /* No error dialogs exist to suppress; the mode is only remembered. Miles
  * sets it around loading its plugins. */
 static uint32_t error_mode;
@@ -491,8 +476,6 @@ static void k_HeapReAlloc(void)
 static void k_HeapSize(void) { RET_STD(3, heap_size(ARG(0), ARG(2))); }
 static void k_HeapValidate(void) { RET_STD(3, 1); }
 
-/* ---- thread local storage, in the TEB's slots as on NT ---- */
-
 #define TLS_SLOTS 0xe10u
 static uint64_t tls_used;
 
@@ -536,10 +519,7 @@ static void k_TlsSetValue(void)
     RET_STD(2, i < 64);
 }
 
-/* ---- synchronisation ---- */
-
-/* Kernel objects by handle. Only named mutexes for now: the game's
- * single-instance check. */
+/* kernel objects by handle; named mutexes are the game's single-instance check */
 #define HANDLE_BASE 0x100u
 #define MAX_HANDLES 1024
 enum { H_FREE, H_MUTEX, H_FILE, H_FIND, H_PROCESS, H_THREAD, H_SNAPSHOT, H_MAPPING, H_EVENT };
@@ -637,8 +617,6 @@ static void k_ReleaseMutex(void)
         o->owner = 0;
     RET_STD(1, 1);
 }
-
-/* ---- threads, events and waits (thread.c runs the threads) ---- */
 
 /* the thread a handle names: the pseudo handle -2 is the running one */
 static int thread_of(uint32_t h, const char *fn)
@@ -782,9 +760,8 @@ static void k_WaitForMultipleObjects(void)
     RET_STD(4, wait_objects(ARG(1), ARG(0), ARG(2) != 0, ARG(3)));
 }
 
-/* Critical sections keep their state in the guest's RTL_CRITICAL_SECTION:
- * LockCount at +4, RecursionCount at +8, OwningThread at +12. Only a
- * thread that gave way inside one can make another wait here. */
+/* State in the guest's RTL_CRITICAL_SECTION (LockCount +4, RecursionCount +8,
+ * OwningThread +12); only a thread that gave way inside one makes another wait. */
 static bool cs_free(void *ctx) { return RD((uint32_t)(uintptr_t)ctx + 12) == 0; }
 
 static void k_EnterCriticalSection(void)
@@ -931,8 +908,6 @@ static void k_InterlockedCompareExchange(void)
     RET_STD(3, old);
 }
 
-/* ---- file handles ---- */
-
 #define GENERIC_WRITE 0x40000000u
 #define CREATE_NEW 1
 #define CREATE_ALWAYS 2
@@ -986,11 +961,8 @@ static void k_CreateFileA(void)
     RET_STD(7, h);
 }
 
-/* File mappings, read-only: a view is a copy of the file in a fresh
- * region. The game maps its .gfx and other archives this way and only
- * reads them; a writable mapping would need writes to reach the file, so
- * it stops instead. The mapping opens the file again because the game may
- * close the file handle while the mapping lives, as Windows allows. */
+/* Read-only mappings: a view is a copy of the file in a fresh region. The
+ * mapping reopens the file, since the game may close its handle meanwhile. */
 #define PAGE_READONLY 0x02u
 #define FILE_MAP_READ 0x04u
 
@@ -1288,8 +1260,6 @@ static void k_FindClose(void)
     RET_STD(1, 1);
 }
 
-/* ---- time ---- */
-
 static uint64_t start_us;
 
 static void k_GetTickCount(void) { RET_STD(0, (uint32_t)((host_time_us() - start_us) / 1000)); }
@@ -1350,9 +1320,8 @@ static void k_GetSystemTime(void)
     RET_STD(1, 0);
 }
 
-/* Minutes to add to local time for UTC: the host's current offset,
- * without daylight saving rules. GetTimeZoneInformation and
- * FileTimeToLocalFileTime both use it, so the guest's times agree. */
+/* Minutes to add to local time for UTC: the host's offset now, without
+ * daylight saving rules, shared by both functions so the times agree. */
 static long tz_bias_minutes(void)
 {
     time_t now = time(NULL);
@@ -1413,10 +1382,8 @@ static void k_GetSystemTimeAsFileTime(void)
     RET_STD(1, 0);
 }
 
-/* ---- code pages and character types ----
- * The game is German and English: code page 1252, taken as Latin-1. The
- * 0x80-0x9f range of 1252 (euro sign, curly quotes) maps to the C1 controls
- * here; nothing the game needs at start-up depends on it. */
+/* Code page 1252 taken as Latin-1: 0x80-0x9f (euro sign, curly quotes)
+ * become C1 controls. */
 
 static void k_GetACP(void) { RET_STD(0, 1252); }
 static void k_GetOEMCP(void) { RET_STD(0, 850); }
@@ -1620,7 +1587,7 @@ static void k_GetLocaleInfoA(void)
     RET_STD(4, len);
 }
 
-/* ---- exceptions: dispatch is in seh.c ---- */
+/* exceptions are dispatched in seh.c */
 
 static void k_UnhandledExceptionFilter(void) { fatal("UnhandledExceptionFilter called from 0x%08x", RD(ESP)); }
 

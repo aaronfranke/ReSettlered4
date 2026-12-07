@@ -1,13 +1,5 @@
-/* x86-32 decoding and control-flow analysis of one PE module: which bytes
- * are reachable code, where functions start, jump tables.
- *
- * The method is ReSettlered II's: recursive descent from certain seeds (the
- * entry point, exports, the config's extra entries), then speculative
- * exploration of every candidate code pointer, kept only when every path
- * from it decodes cleanly. DLLs have base relocations, which mark every
- * absolute address in them like the LE fixups did. S4_Main.exe has none, so
- * there candidates come from aligned dwords in the data sections that point
- * into code (vtables, callback tables) and from immediates in known code. */
+/* x86-32 decoding and control-flow analysis of a PE module, ReSettlered II's method: descent
+ * from sure seeds, then candidate code pointers kept only when every path decodes cleanly. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,11 +11,8 @@
 static const char *const JCC[] = {"jo", "jno", "jb", "jae", "je", "jne", "jbe", "ja", "js", "jns",
                                   "jp", "jnp", "jl", "jge", "jle", "jg", NULL};
 static const char *const LOOPS[] = {"loop", "loope", "loopne", "jecxz", "jcxz", NULL};
-/* Instructions VC6 never emits and the shipped libraries do not use where
- * a speculative entry point is checked. Hitting one there means data.
- * femms is not among them: mp3dec.asi has 3DNow! versions of its
- * transforms next to the x87 ones. They decode, become rt_unimpl, and
- * never run, since the cpuid the runtime reports has no 3DNow!. */
+/* Instructions VC6 never emits: one at a speculative entry means data. femms is not among them:
+ * mp3dec.asi's 3DNow! code decodes, becomes rt_unimpl and never runs (no 3DNow! in cpuid). */
 static const char *const JUNK[] = {"arpl", "bound", "into", "insb", "insw", "insd", "outsb", "outsw",
                                    "outsd", "clts", "salc", "int1", "icebp", "ud2", "fisttp",
                                    "sldt", "sidt", "aaa", "aas", "daa", "das", "xlatb", "hlt",
@@ -31,12 +20,8 @@ static const char *const JUNK[] = {"arpl", "bound", "into", "insb", "insw", "ins
                                    "in", "out", "cli", "sti", "iretd", "iret", "retf", "ljmp", "lcall",
                                    "enter", "int", "wait", NULL};
 
-/* Imports that never return: the analysis must not decode the bytes after
- * a call to them, which are often padding or the next function.
- * RaiseException is not one: it returns when a handler continues the
- * exception (Miles names its threads with the debugger exception
- * 0x406d1388 and goes on), and the SDK does not declare it noreturn, so
- * the compiler always put real code after the call. */
+/* Imports that never return, so the bytes after the call are not decoded. Not RaiseException:
+ * it returns when a handler continues (Miles names its threads with 0x406d1388). */
 static const char *const NORETURN_IMPORTS[] = {"ExitProcess", "ExitThread", "_exit", "exit",
                                                "abort", "_CxxThrowException", "longjmp", "_amsg_exit",
                                                "FatalAppExitA", "?terminate@@YAXXZ", NULL};
@@ -68,8 +53,6 @@ void an_log(Analyzer *an, const char *fmt, ...)
     }
     an->log[an->nlog++] = xstrdup(buf);
 }
-
-/* ---- image ---- */
 
 static bool img_has(const Image *img, uint32_t a)
 {
@@ -171,8 +154,6 @@ bool an_call_noreturn(const Analyzer *an, const Insn *ins)
     const PEImport *im = an_iat_import(an, ins);
     return im && im->name && in_list(NORETURN_IMPORTS, im->name);
 }
-
-/* ---- decoding ---- */
 
 static const char *seg_name(x86_reg r)
 {
@@ -311,8 +292,6 @@ void an_init(Analyzer *an, const char *name, PEFile *pe, const uint8_t *mem, uin
     an->md = h;
 }
 
-/* ---- exploration ---- */
-
 typedef struct {
     bool ok;
     char reason[320];
@@ -356,9 +335,8 @@ static bool has_fixup_in(const Analyzer *an, const Insn *ins)
     return false;
 }
 
-/* An absolute memory operand must name this image (its globals), and in a
- * module with relocations the address must carry one. fs: and gs: are the
- * thread information block. */
+/* An absolute memory operand must name this image's globals, with a relocation in a
+ * module that has them; fs: and gs: are the thread information block. */
 static bool bad_abs(const Analyzer *an, const Insn *ins)
 {
     for (int i = 0; i < ins->nops; i++) {
@@ -397,11 +375,8 @@ static bool after_x87(const Analyzer *an, const Explore *x, uint32_t addr, int n
 
 static bool looks_junk(const Analyzer *an, const Explore *x, const Insn *ins)
 {
-    /* wait belongs to x87 code: fstcw and fstsw are wait plus the store,
-     * and the CRT's FPU exception helpers (statically linked into the
-     * Miles plugins) put a wait a few instructions after a store to raise
-     * what is pending, then classify the status word with xlat through a
-     * table. A wait or xlat far from any x87 instruction stays suspicious. */
+    /* wait belongs to x87 code (fstcw, fstsw; the CRT's FPU helpers in the Miles plugins
+     * wait after a store and xlat through a table); far from x87 it stays suspicious */
     if (!strcmp(ins->mn, "wait")) {
         uint8_t next;
         if (img_bytes(&an->img, ins->addr + 1, &next, 1) == 1 && ((next >= 0xd8 && next <= 0xdf) || next == 0x9b))
@@ -418,9 +393,8 @@ static bool looks_junk(const Analyzer *an, const Explore *x, const Insn *ins)
     if (ins->ad16)
         return true;
     if (ins->segovr && !strcmp(ins->segovr, "cs")) {
-        /* hand-written Miles mixer code calls through a table in its code
-         * section as cs:[eax*4+table]; cs is flat like ds, so the prefix
-         * changes nothing. Elsewhere it is a sign of decoding data. */
+        /* Miles' hand-written mixer calls through cs:[eax*4+table], harmless as cs is
+         * flat; elsewhere the prefix is a sign of decoding data */
         for (int i = 0; i < ins->nops; i++)
             if (ins->ops[i].kind == OP_MEM && img_has(&an->img, ins->ops[i].disp))
                 return false;
@@ -483,11 +457,8 @@ static bool code_slot(const Analyzer *an, uint32_t ea, uint32_t *target)
     return img_u32(&an->img, ea, target) && img_is_code(&an->img, *target);
 }
 
-/* jmp/call [reg*4 + table] or [reg + table]. VC6 switches look like
- *     cmp eax, N ; ja default ; jmp [eax*4 + table]
- * sometimes with a byte table in between (movzx eax, byte [eax + bytes]),
- * in which case the bound is the byte table's and the jump table ends where
- * its slots stop pointing into code. */
+/* jmp/call [reg*4 + table] or [reg + table], VC6's cmp eax, N ; ja ; jmp [eax*4 + table];
+ * with a byte table between (movzx), N bounds that, and the slots end where they leave code. */
 static Table *find_table(Analyzer *an, const Explore *x, const Insn *ins, uint32_t *tbl_out)
 {
     if (!ins->nops || ins->ops[0].kind != OP_MEM)
@@ -518,9 +489,8 @@ static Table *find_table(Analyzer *an, const Explore *x, const Insn *ins, uint32
         int np = prev_insns(an, x, ins->addr, 6, prev);
         for (int i = 0; i < np; i++) {
             Insn *p = prev[i];
-            /* cmp reg, N ; jae ... ; neg reg ; jmp [reg*4 + end]: the slots
-             * run from end - 4 * (N - 1) up to end (MSVCRT's memmove
-             * copies its last dwords this way, 0x7800584b) */
+            /* cmp reg, N ; jae ; neg reg ; jmp [reg*4 + end]: slots from end - 4 * (N - 1)
+             * up to end (MSVCRT's memmove copies its last dwords so, 0x7800584b) */
             if (i == 0 && !strcmp(p->mn, "neg") && p->ops[0].kind == OP_REG &&
                 !strcmp(reg32(p->ops[0].reg), reg32(idx))) {
                 negated = true;
@@ -800,11 +770,8 @@ static void collect_candidates(Analyzer *an, Map *cands)
     }
 }
 
-/* Does a function plausibly start at t, judging by the bytes before it? A
- * VC6 function follows the end of another (ret, ret n, jmp, a call that
- * does not return, an import thunk jmp [iat], a jump table) or alignment
- * filler, or starts its section. Of the 5121 functions S4_Main.exe calls
- * directly, 5121 pass. */
+/* Does a function plausibly start at t? VC6 functions follow another's end (ret, jmp, a
+ * noreturn call, a thunk, a jump table), filler or the section start: 5121 of 5121 do. */
 static bool after_boundary(const Analyzer *an, uint32_t t)
 {
     uint8_t p[8];
@@ -832,15 +799,8 @@ static bool eh_magic(uint32_t m)
     return m == 0x19930520 || m == 0x19930521 || m == 0x19930522;
 }
 
-/* Code that only the C++ exception tables point at. Every function with a
- * try block or an object to destroy registers a handler stub
- *     mov eax, offset FuncInfo ; jmp __CxxFrameHandler
- * whose FuncInfo (magic 0x1993052x) lists the unwind actions and the catch
- * blocks. MSVCRT calls those funclets, and a catch funclet returns the
- * address where its function goes on (mov eax, offset cont ; ret), which
- * MSVCRT then jumps to. None of these is a call target in the code, and in
- * S4_Main.exe the stubs are not 16-byte aligned, so the candidate rounds
- * cannot find them. */
+/* Funclets only the C++ exception tables reach: each stub is mov eax, FuncInfo ; jmp
+ * __CxxFrameHandler, and nothing calls its funclets, so the candidate rounds miss them. */
 static void eh_seeds(Analyzer *an, U32Vec *out)
 {
     const Image *img = &an->img;
@@ -901,9 +861,8 @@ static void eh_seeds(Analyzer *an, U32Vec *out)
            ncatch, ncont);
 }
 
-/* jmp [IAT slot] thunks. Data points at them too (the copy constructor of
- * an imported exception class in a ThrowInfo), and they sit 6 bytes apart,
- * not on the 16-byte boundaries the candidate rounds accept. */
+/* jmp [IAT slot] thunks: data points at them too (a ThrowInfo's imported copy constructor),
+ * 6 bytes apart, off the 16-byte boundaries the candidate rounds accept. */
 static void thunk_seeds(Analyzer *an, U32Vec *out)
 {
     const Image *img = &an->img;
@@ -919,18 +878,15 @@ static void thunk_seeds(Analyzer *an, U32Vec *out)
             if (p[0] != 0xff || p[1] != 0x25)
                 continue;
             memcpy(&slot, p + 2, 4);
-            /* a thunk of its own follows filler, a ret or another thunk; a
-             * jmp [slot] after anything else is a tail call inside a
-             * function (mov ecx, obj ; jmp [slot]) */
+            /* a thunk of its own follows filler, a ret or another thunk; after anything
+             * else jmp [slot] is a tail call (mov ecx, obj ; jmp [slot]) */
             bool own = a - lo >= 6 &&
                        (p[-1] == 0x90 || p[-1] == 0xcc || p[-1] == 0xc3 || (p[-6] == 0xff && p[-5] == 0x25));
             if (own && map_has(&img->iat, slot)) {
                 vec_push(out, a);
                 n++;
-                /* a call to the thunk of a function that never returns
-                 * (S4_Main's _CxxThrowException at 0x5b0280) ends the
-                 * caller's code like a direct call does; past it come
-                 * padding and jump tables */
+                /* a call to the thunk of a noreturn function (S4_Main's _CxxThrowException,
+                 * 0x5b0280) ends the caller's code; padding and jump tables follow */
                 const PEImport *im = map_get(&img->iat, slot);
                 if (im && im->name && in_list(NORETURN_IMPORTS, im->name))
                     SET_ADD(&an->noreturn, a);
@@ -981,14 +937,8 @@ void an_run(Analyzer *an, const uint32_t *extra, size_t nextra, const uint32_t *
                 continue;
             bool from_data = (uintptr_t)map_get(&cands, t) == 2;
             if (map_has(&an->insns, t)) {
-                /* A known instruction (mid-function pointer): make it an
-                 * entry. From the data of a module without relocations any
-                 * number can point into code, so there only a 16-byte
-                 * boundary counts, where VC6 starts functions (static
-                 * constructors in the _initterm table, decoded before as
-                 * the tail of the function above them). In S4_Main.exe the
-                 * text "ATE" of a string ending in "_GATE" (0x00455441) had
-                 * cut a function in two between a cmp and its jae. */
+                /* a known instruction becomes an entry; from data without relocations only on
+                 * 16-byte boundaries ("ATE" of a "_GATE" string once cut a function at a jae) */
                 if (!an->img.relocs && from_data && (t & 15)) {
                     map_put(&an->rejected, t, "final");
                     continue;
@@ -1001,13 +951,8 @@ void an_run(Analyzer *an, const uint32_t *extra, size_t nextra, const uint32_t *
                 map_put(&an->rejected, t, "final");
                 continue;
             }
-            /* Without relocations any number that happens to point into code
-             * is a candidate, and one garbage function accepted early blocks
-             * real ones by overlapping them. VC6 starts functions on 16-byte
-             * boundaries (4491 of the 4516 directly called functions in
-             * S4_Main.exe) right after the end of another function, so only
-             * such addresses become new functions here, and the strict checks
-             * apply to data too. */
+            /* without relocations any number may point into code, and an early garbage function
+             * blocks real ones: only 16-byte boundaries after a function end (4491 of 4516) */
             if (!an->img.relocs && ((t & 15) || !after_boundary(an, t))) {
                 map_put(&an->rejected, t, "final");
                 continue;

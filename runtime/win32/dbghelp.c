@@ -1,6 +1,5 @@
-/* DBGHELP: BB_Support sets up symbol handling at start for its crash
- * reports. There are no symbols here; setting up succeeds, and anything
- * that would look a symbol up stops as a missing import. */
+/* DBGHELP: BB_Support's symbol setup for crash reports succeeds; a symbol lookup
+ * stops as a missing import. */
 #include "rt.h"
 
 static uint32_t sym_options;

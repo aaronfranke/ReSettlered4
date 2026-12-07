@@ -1,10 +1,5 @@
-/* Sound output: one SDL audio stream in a fixed format (AUDIO_RATE, stereo,
- * float). The DirectSound buffers are mixed into it on SDL's audio thread
- * (dsound.c); audio_lock keeps the guest side from changing a buffer while
- * the mixer reads it. Headless runs use SDL's dummy driver, which consumes
- * sound at the real rate without a device, so the game's mixer thread
- * runs the same way in tests; --wav keeps a copy of what was mixed, to
- * check that there is sound at all. */
+/* Sound output: one SDL stream (AUDIO_RATE, stereo, float) that dsound.c mixes into.
+ * Headless runs use SDL's dummy driver, which consumes at the real rate; --wav keeps a copy. */
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>

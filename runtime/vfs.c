@@ -1,10 +1,5 @@
-/* The game's view of the file system.
- *
- * The game believes it is installed at GUEST_ROOT. A path below it is
- * looked up first in the user folder, which takes everything the game
- * writes, then in the game folder, which is only ever read. Names match
- * case-insensitively on every host, as on Windows. Paths outside
- * GUEST_ROOT do not exist. */
+/* The game's file system: paths below GUEST_ROOT come from the user folder, which takes
+ * every write, then the game folder, only ever read; names match without case everywhere. */
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>

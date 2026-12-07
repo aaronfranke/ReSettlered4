@@ -1,9 +1,5 @@
-/* MMX instructions as functions on 64-bit values, little-endian lanes.
- *
- * The MMX registers are cpu.mm[0..7], separate from the x87 stack: real
- * hardware aliases them with st0-st7, which only matters to code that
- * mixes both without emms. The game asks for MMX at start
- * (docs/game-notes.md), and Bink, Miles and GfxEngine use it. */
+/* MMX as functions on 64-bit values; cpu.mm[] is kept apart from the x87 stack,
+ * which only code mixing both without emms would notice. */
 #ifndef S4R_MMX_H
 #define S4R_MMX_H
 
@@ -117,9 +113,8 @@ MMX_UNPACK(mmx_punpckhbw, b, 8, 4)
 MMX_UNPACK(mmx_punpckhwd, w, 4, 2)
 MMX_UNPACK(mmx_punpckhdq, d, 2, 1)
 
-/* shifts by the count in the second operand (an immediate or a register
- * or memory quadword); counts past the lane width clear the lane, or fill
- * it with the sign for arithmetic shifts */
+/* shifts by an immediate, register or memory count; past the lane width a lane
+ * clears, or fills with the sign for arithmetic shifts */
 #define MMX_SHIFT(name, field, n, bits, expr, over)             \
     static inline uint64_t name(uint64_t x, uint64_t c) {       \
         MmxV a = {.q = x}, r;                                   \

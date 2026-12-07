@@ -1,13 +1,5 @@
-/* Driver: reads config/modules.json, maps every listed module at the base it
- * will have at run time, analyses and translates it, and writes gen/.
- *
- * gen/ holds
- *   funcs.h        declarations of every guest function
- *   code_NNN.c     the functions, FUNCS_PER_FILE per file
- *   functable.c    guest address -> function, for indirect calls
- *   modules.c      what the runtime loads: file, sha256, base, entry
- *   analysis.log   every decision of the analysis that was not obvious
- */
+/* Reads config/modules.json, maps each module at its run-time base, analyses and translates
+ * it into gen/ (funcs.h, code_NNN.c, functable.c, modules.c, analysis.log). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,9 +66,8 @@ static void cfg_list(const Json *cfg, const char *key, U32Vec *out)
         vec_push(out, cfg_u32(a->items[i]));
 }
 
-/* The game directory's file whose path matches rel case-insensitively, one
- * directory level at a time: the configs are written with the names the
- * game uses, the disk may differ. */
+/* The game folder's file matching rel without case, a directory level at a time: the
+ * configs use the game's names, the disk may differ. */
 static char *resolve(const char *game_dir, const char *rel)
 {
     char *cur = xstrdup(game_dir);

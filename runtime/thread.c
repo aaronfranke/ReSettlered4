@@ -1,20 +1,5 @@
-/* Guest threads, cooperative: every guest thread runs on a host coroutine
- * of the one host thread (host.h), with its own CPU state, shadow stack,
- * guest stack and TEB. Only one runs at a time, so guest memory and the
- * runtime need no locks.
- *
- * A thread gives way where Windows would block or wait (Sleep, waiting for
- * an object, a contended critical section; thread_wait) and at loop
- * back-edges of the generated code when a timer asks for it
- * (YIELD_CHECK, rt_yield): with more than one runnable thread, the timer
- * thread sets rt_yield_pending every few milliseconds, so a busy thread
- * cannot starve the others, as Windows' preemption would not let it. The
- * switch at a back-edge is safe because the generated code keeps the
- * guest's registers in `cpu` and nothing live in C variables there.
- *
- * Switching stores the running thread's state and loads the next one's;
- * the thread that switches always loads the state of the one it switches
- * to, so a thread finds its own state loaded when it runs again. */
+/* Cooperative guest threads, each on a host coroutine of the one host thread: one runs
+ * at a time, so nothing needs locks (docs/architecture.md, Threads). */
 #include <stdlib.h>
 #include <string.h>
 
@@ -44,7 +29,8 @@ static GThread threads[MAX_THREADS];
 static int cur, nalive = 1;
 static uint32_t next_id = 1;
 
-/* the timer that asks a busy thread to give way */
+/* the timer that asks a busy thread to give way at a loop back-edge, safe there because
+ * the generated code keeps the guest's registers in cpu */
 static void *slice_timer(void *unused)
 {
     (void)unused;
@@ -108,9 +94,8 @@ static int pick_other(uint64_t now)
     return -1;
 }
 
-/* The earliest deadline of any thread. With other threads alive, look
- * again after 1 ms at the latest, since their conditions are checked by
- * polling; alone, sleep through to the deadline. */
+/* The earliest deadline of any thread; with others alive at most 1 ms ahead, since
+ * their conditions are polled. Alone, sleep through to the deadline. */
 static uint64_t next_deadline(uint64_t now)
 {
     uint64_t d = nalive > 1 ? now + 1000 : now + 1000000;

@@ -1,21 +1,5 @@
-/* Scrolling with the right button (docs/game-notes.md, Scrolling).
- *
- * drag_scroll: the game lets dragging scroll only when BorderScroll is
- * off or the game is not fullscreen (the test at 0x4c8287), and the
- * runtime's window counts as fullscreen to the game, so with border
- * scrolling switched on in the options, dragging did nothing and every
- * release ended as an unexpected right click. On (the default), dragging
- * scrolls whatever the setting; border scrolling keeps working.
- *
- * drag_board: the game scrolls by how far the pointer moved from the
- * middle of the screen, puts it back there every frame, keeps the drawn
- * pointer frozen, and puts the pointer back where the button went down
- * on release. On (the default), the right button grabs the map as in
- * ReSettlered II: the map follows the pointer, which moves freely and
- * stays where it was let go, so the map can be pushed along in strokes.
- * The game still enters its scroll mode, so letting go is not taken for
- * a right click (with soldiers selected, a command). Off, scrolling is
- * the game's. */
+/* Scrolling with the right button (docs/game-notes.md, Scrolling): drag_scroll lets dragging
+ * scroll with border scrolling on, drag_board makes the button grab the map as in ReSettlered II. */
 #include "addr.h"
 #include "patchlist.h"
 

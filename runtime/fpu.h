@@ -1,9 +1,5 @@
-/* x87 FPU model for translated code. Registers are fpreg (cpu.h): the
- * guest's own 80-bit format on x86-64 Linux and macOS, so precision is
- * identical there, and double elsewhere, where 80-bit memory operands are
- * converted. The precision control bits of the control word are not
- * modelled yet; Direct3D and VC6 code set them, so results can differ in
- * the last bits on hosts where fpreg is double. */
+/* x87 for translated code: fpreg is the guest's 80-bit format on x86-64 Linux and
+ * macOS, double elsewhere; the precision control bits are not modelled. */
 #ifndef S4R_FPU_H
 #define S4R_FPU_H
 

@@ -1,16 +1,5 @@
-/* Software rendering for landscape and objects.
- *
- * GfxEngine draws landscape and objects with Direct3D when the render
- * flags it is started with say so; S4_Main sets them from the settings
- * LandscapeHardware and ObjectHardware, which the GOG copy ships as 1.
- * The runtime draws that path on the graphics card. With software_render
- * on, or without a card SDL_GPU can use (render_on_gpu), GfxEngine is
- * started with both flags cleared and uses its own software renderer,
- * whatever the options say. Only the copy passed to GfxEngine changes:
- * the settings stay as they are, because the game saves GameSettings.cfg
- * whenever a value changes, also during the graphics start, and a cleared
- * setting would end up in the player's file. Otherwise GfxEngine gets the
- * flags as they are. */
+/* software_render, or no usable card: GfxEngine starts with its hardware flags cleared and
+ * renders in software. Only its copy of the flags changes, since the game saves its settings. */
 #include "addr.h"
 #include "patchlist.h"
 

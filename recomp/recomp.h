@@ -17,7 +17,7 @@
 #define FMT_PRINTF(a, b) __attribute__((format(printf, a, b)))
 #endif
 
-/* ---- util.c ---- */
+/* util.c */
 
 extern void (*rc_fatal_handler)(const char *msg);
 _Noreturn void rc_fatal(const char *fmt, ...) FMT_PRINTF(1, 2);
@@ -71,7 +71,7 @@ bool read_file(const char *path, uint8_t **data, size_t *size);
 bool write_if_changed(const char *path, const char *text, size_t len);
 char *find_file(const char *dir, const char *name);
 
-/* ---- json.c ---- */
+/* json.c */
 typedef enum { J_NULL, J_BOOL, J_NUM, J_STR, J_ARR, J_OBJ } JType;
 typedef struct Json {
     JType type;
@@ -87,7 +87,7 @@ const Json *json_get(const Json *obj, const char *key);
 void json_free(Json *j);
 int64_t json_int(const Json *j);
 
-/* ---- an.c ---- */
+/* an.c */
 enum { OP_REG, OP_IMM, OP_MEM, OP_OTHER };
 
 typedef struct {
@@ -157,7 +157,7 @@ bool an_call_noreturn(const Analyzer *an, const Insn *ins);
 /* the import behind a [disp] memory operand that is an IAT slot, or NULL */
 const PEImport *an_iat_import(const Analyzer *an, const Insn *ins);
 
-/* ---- codegen.c ---- */
+/* codegen.c */
 typedef struct Body Body;
 
 typedef struct {
@@ -179,8 +179,7 @@ void prog_solve(Program *p, bool quiet);
 /* the C of one function; arena strings */
 char *prog_generate(Program *p, uint32_t entry, int *unimpl);
 
-/* ---- recomp.c ---- */
-/* The modules config/modules.json lists, from game_dir into out_dir. */
+/* recomp.c: the modules config/modules.json lists, from game_dir into out_dir */
 void recomp_run(const char *game_dir, const char *out_dir, const char *config_dir);
 
 #endif

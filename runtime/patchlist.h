@@ -1,6 +1,5 @@
-/* The patches a player can switch. Each is a key in settings.ini (or
- * --set key=0/1). A patch that is off leaves the game as it shipped: the
- * patch code reads its key and falls through to the original function. */
+/* The patches a player can switch, keys in settings.ini (or --set key=0/1); off, a patch
+ * falls through to the original function and the game is as it shipped. */
 #ifndef S4R_PATCHLIST_H
 #define S4R_PATCHLIST_H
 
@@ -27,9 +26,8 @@ typedef struct {
 } PatchDef;
 
 static const PatchDef patch_defs[P_COUNT] = {
-    /* the game's own software renderer for landscape and objects; off,
-     * the Direct3D path draws on the graphics card, or in software anyway
-     * when there is no card SDL_GPU can use (patches/s4/render.c) */
+    /* the game's own software renderer for landscape and objects; off, the card draws
+     * the Direct3D path when SDL_GPU finds one (patches/s4/render.c) */
     [P_SOFTWARE_RENDER] = {"software_render", 0, PATCH_TECH},
     /* scrolling by dragging with the right button also when scrolling at
      * the screen border is on (patches/s4/scroll.c) */

@@ -174,10 +174,8 @@ int main(int argc, char **argv)
         else
             usage();
     }
-    /* Everything the game writes goes to the user folder: settings, saves,
-     * and the graphics set a campaign copies into place. Without
-     * --user-dir a player's run uses the system's folder for per-user
-     * data; a headless run keeps none, so tests never touch real data. */
+    /* Everything the game writes goes to the user folder; without --user-dir a player's
+     * run uses the system's per-user folder, a headless run none, so tests touch no real data. */
     if (!opt.user_dir && !opt.headless)
         opt.user_dir = video_pref_path();
     /* the log goes there first thing, before the game made any folder */

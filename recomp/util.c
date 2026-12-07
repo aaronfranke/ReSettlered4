@@ -56,8 +56,6 @@ char *xstrdup(const char *s)
     return memcpy(xmalloc(n), s, n);
 }
 
-/* ---- arena ---- */
-
 typedef struct Block {
     struct Block *next;
     size_t used, cap;
@@ -154,8 +152,6 @@ char *ajoin(char **parts, size_t n, const char *sep)
     return out;
 }
 
-/* ---- Buf ---- */
-
 void buf_addn(Buf *b, const char *s, size_t n)
 {
     if (b->len + n + 1 > b->cap) {
@@ -195,8 +191,6 @@ void buf_free(Buf *b)
     b->len = b->cap = 0;
 }
 
-/* ---- U32Vec ---- */
-
 void vec_push(U32Vec *v, uint32_t x)
 {
     if (v->n == v->cap) {
@@ -213,8 +207,6 @@ bool vec_has(const U32Vec *v, uint32_t x)
             return true;
     return false;
 }
-
-/* ---- Map ---- */
 
 static size_t slot_of(uint32_t k, size_t cap)
 {
@@ -324,8 +316,6 @@ uint32_t *map_sorted_keys(const Map *m, size_t *n)
     *n = j;
     return k;
 }
-
-/* ---- files ---- */
 
 bool read_file(const char *path, uint8_t **data, size_t *size)
 {

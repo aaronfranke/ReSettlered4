@@ -1,7 +1,5 @@
-/* Operating system services the runtime needs. host_posix.c implements
- * them for Linux and macOS; a Windows port only has to provide this file's
- * functions again (VirtualAlloc, CreateThread, a vectored exception
- * handler). */
+/* What the runtime needs from the operating system: host_posix.c for Linux and
+ * macOS, host_win32.c for Windows. */
 #ifndef S4R_HOST_H
 #define S4R_HOST_H
 
@@ -21,11 +19,8 @@ void host_sleep_us(uint64_t us);
 /* Sleep until an absolute host_time_us() deadline. */
 void host_sleep_until_us(uint64_t deadline);
 
-/* Coroutines on the calling host thread, one per guest thread (thread.c):
- * each has its own host stack, and switching saves the host registers.
- * host_coro_main() turns the running thread into the first one;
- * host_coro_new() starts fn(arg) on a stack of stack_size bytes at the
- * first switch to it. fn must never return. */
+/* Coroutines on the calling host thread, one per guest thread, each on its own stack;
+ * host_coro_new's fn starts at the first switch and must never return. */
 typedef struct HostCoro HostCoro;
 HostCoro *host_coro_main(void);
 HostCoro *host_coro_new(void (*fn)(void *), void *arg, uint64_t stack_size);

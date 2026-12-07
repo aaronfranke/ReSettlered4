@@ -1,6 +1,5 @@
-/* The program's revision (build/version.h, written by the Makefile from
- * git): the launcher shows it, and gen/source.txt names it so a new
- * program translates the game again. */
+/* The program's revision (build/version.h from git), shown by the launcher and named in
+ * gen/source.txt, so a new program translates the game again. */
 #include "rt.h"
 #include "version.h"
 

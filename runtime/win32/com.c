@@ -1,10 +1,5 @@
-/* COM objects the runtime implements (DirectDraw, Direct3D).
- *
- * An object lives in guest memory, because the game reads its vtable
- * pointer and calls through it: +0 is the vtable, +4 the index of the
- * object in its interface's host-side table. Each vtable entry is the
- * magic native address of "Interface::Method", so a method the runtime
- * does not implement stops with its name, like a missing import. */
+/* COM objects in guest memory, since the game calls through their vtables: +0 the
+ * vtable, +4 the host table index; each entry is the magic address of "Interface::Method". */
 #include <stdio.h>
 #include <string.h>
 

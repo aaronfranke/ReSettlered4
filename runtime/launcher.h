@@ -1,6 +1,5 @@
-/* The launcher window of the program for players (docs/launcher.md). Only
- * the program's own C files include this; the game code TinyCC compiles
- * never sees it, so it may use SDL. */
+/* The launcher window (docs/launcher.md). Only the program's own files include this, never
+ * the game code TinyCC compiles, so it may use SDL. */
 #ifndef S4R_LAUNCHER_H
 #define S4R_LAUNCHER_H
 

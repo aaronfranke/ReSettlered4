@@ -1,9 +1,5 @@
-/* OLEAUT32: BSTR strings and VARIANTs.
- *
- * MapAccess and SaveGameAccess pass map and save game names as BSTRs:
- * UTF-16 text with its length in bytes in the dword before it and a NUL
- * after it, allocated by the system so either side can free it. Here they
- * live on the process heap. */
+/* OLEAUT32: BSTRs (UTF-16, byte length in the dword before, NUL after) on the process
+ * heap, as MapAccess and SaveGameAccess pass names, and VARIANTs. */
 #include <string.h>
 
 #include "rt.h"

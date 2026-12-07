@@ -1,6 +1,5 @@
-/* Portable Executable reader, shared by the recompiler and the runtime so
- * that both lay out and relocate a module the same way. No Windows headers:
- * the runtime builds on Linux and macOS too. */
+/* Portable Executable reader shared by the recompiler and the runtime, so both lay out a
+ * module alike; no Windows headers, as the runtime builds on Linux and macOS. */
 #ifndef S4R_PE_H
 #define S4R_PE_H
 

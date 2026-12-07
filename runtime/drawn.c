@@ -1,6 +1,5 @@
-/* The game's parchment scroll and wooden bars drawn in code, for the windows
- * before the player's copy is known; the sizes are those of pictures 214,
- * 216, 215 and 151/152, so both are laid out alike (launcher.c, scroll). */
+/* The game's parchment scroll and wooden bars drawn in code until the copy is known, in the
+ * sizes of pictures 214, 216, 215 and 151/152, so both are laid out alike. */
 #include <math.h>
 #include <stdlib.h>
 

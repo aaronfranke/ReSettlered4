@@ -1,10 +1,5 @@
-/* Native functions behind magic guest addresses.
- *
- * Every import the translated modules do not provide gets an address of
- * its own at NATIVE_LO + 4 * slot, implemented or not, so the loader never
- * fails. Calling a slot without an implementation stops with the import's
- * name and the caller: the list of what to write next grows from what the
- * game actually calls. */
+/* Every import the translated modules lack gets a magic address NATIVE_LO + 4 * slot,
+ * so loading never fails; calling one without an implementation stops with its name. */
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,9 +39,8 @@ static NativeFn lookup(const char *dll, const char *name)
     return NULL;
 }
 
-/* Imports by ordinal get the name Windows exports at that ordinal, so
- * they are implemented and reported by name. Only the ordinals the game's
- * modules use; others stay "#n". */
+/* Imports by ordinal get the name Windows exports there, so they are implemented and
+ * reported by name; only the ordinals the game's modules use. */
 static const struct {
     const char *dll;
     uint16_t ordinal;

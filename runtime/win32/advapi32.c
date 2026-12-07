@@ -1,8 +1,5 @@
-/* ADVAPI32: the registry and the user name.
- *
- * The registry lives in memory, seeded with what the GOG installer writes
- * (docs/game-notes.md), with Path pointing at the game's guest root.
- * Keys the game creates or values it sets last until it exits. */
+/* ADVAPI32: the registry in memory, seeded with what the GOG installer writes (Path
+ * is the guest root), and the user name; changes last until the game exits. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -110,8 +107,6 @@ static void seed(void)
     set_dword("HKLM\\Software\\BlueByte\\Settlers4\\Extra1", "CDVersion", 901);
     set_dword("HKLM\\Software\\BlueByte\\Settlers4\\Extra2", "CDVersion", 1090);
 }
-
-/* ---- open keys ---- */
 
 #define KEY_HANDLE_BASE 0x00002000u
 #define MAX_KEYS 256

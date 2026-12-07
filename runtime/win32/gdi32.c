@@ -1,18 +1,5 @@
-/* GDI32: bitmaps, device contexts, fonts and the text the game draws.
- *
- * GfxEngine turns bitmap resources into masks through a memory DC and
- * GetPixel; GuiEngine2 writes every menu text with GDI fonts into
- * DirectDraw surfaces (docs/game-notes.md, Graphics start). Objects live
- * in host tables; a bitmap's pixels are in guest memory.
- *
- * Device-dependent bitmaps (LoadBitmapA, CreateCompatibleBitmap) are kept
- * as 32-bit 0x00RRGGBB, so GetPixel returns their colors exactly. On a
- * 16-bit desktop Windows would round them to 565 first.
- *
- * Fonts: the game asks for Arial only. Liberation Sans, built into the
- * program, has the same metrics, so text lays out as on Windows. Arial
- * comes in a regular and a bold face; Windows maps every other weight to
- * the nearer one, and so does this. */
+/* GDI32: bitmaps, DCs and the text GuiEngine2 writes into DirectDraw surfaces.
+ * Bitmaps keep 0x00RRGGBB, so GetPixel returns exact colours (GfxEngine's masks). */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -134,8 +121,6 @@ uint32_t gdi_bitmap_from_dib(uint32_t bi)
     }
     return hb;
 }
-
-/* ---- device contexts ---- */
 
 static uint32_t new_dc(int target)
 {
@@ -300,8 +285,6 @@ static void g_SetTextAlign(void)
     RET_STD(2, old);
 }
 
-/* ---- bitmaps ---- */
-
 static void g_CreateCompatibleBitmap(void)
 {
     gdi_get(ARG(0), G_DC, "CreateCompatibleBitmap");
@@ -386,7 +369,8 @@ static void g_BitBlt(void)
     RET_STD(9, 1);
 }
 
-/* ---- fonts and text ---- */
+/* Liberation Sans stands in for Arial with the same metrics; weights go to the
+ * nearer of its two faces, as on Windows */
 
 static stbtt_fontinfo face[2];  /* regular, bold */
 static int face_ascent[2], face_descent[2], face_em[2];
@@ -407,10 +391,8 @@ static const stbtt_fontinfo *font_face(const GdiObject *f, int *k)
     return &face[*k];
 }
 
-/* CreateFontA(height, width, escapement, orientation, weight, italic,
- * underline, strikeout, charset, out precision, clip precision, quality,
- * pitch and family, face). A negative height is the em size, a positive
- * one the cell height (ascent plus descent), as in GDI. */
+/* CreateFontA(height, width, escape, orient, weight, italic, underline, strikeout,
+ * charset, out, clip, quality, pitch, face): height < 0 is the em size, > 0 the cell */
 static void g_CreateFontA(void)
 {
     int32_t height = (int32_t)ARG(0);
@@ -517,10 +499,8 @@ static int text_width(const GdiObject *f, const uint8_t *s, size_t n)
     return w;
 }
 
-/* Draws n characters with the top of the cell at (x, y), clipped to clip
- * (x0, y0, x1, y1). Antialiased when the font asks for it
- * (ANTIALIASED_QUALITY), otherwise at a coverage of one half, which is
- * what GDI's unsmoothed text looks like. */
+/* n characters with the cell's top at (x, y), clipped to (x0, y0, x1, y1); fonts
+ * without ANTIALIASED_QUALITY at half coverage, as GDI's plain text looks */
 static void draw_text(GdiObject *dc, int x, int y, const uint8_t *s, size_t n, const int clip[4])
 {
     Target t = dc_target(dc, "text output");
@@ -610,10 +590,8 @@ static void g_GetTextExtentPoint32A(void)
 #define DT_CALCRECT 0x400
 #define DT_NOPREFIX 0x800
 
-/* DrawTextA(dc, string, length, RECT *, format): returns the text height.
- * Lines break at \n (and \r\n), and with DT_WORDBREAK between words that
- * do not fit; '&' marks the next character as a mnemonic and is dropped
- * unless DT_NOPREFIX. */
+/* DrawTextA(dc, string, length, RECT *, format): the text height. Breaks at \n and,
+ * with DT_WORDBREAK, between words; '&' marks a mnemonic unless DT_NOPREFIX. */
 static void u_DrawTextA(void)
 {
     GdiObject *dc = gdi_get(ARG(0), G_DC, "DrawTextA");
@@ -706,10 +684,8 @@ static void u_DrawTextA(void)
     RET_STD(5, (uint32_t)total);
 }
 
-/* LineDDA(x1, y1, x2, y2, LINEDDAPROC, LPARAM): calls the game's
- * procedure (stdcall: x, y, lparam) for each point of the line, the end
- * point left out as on Windows. The statistics screen draws its graphs
- * with it (0x56b583). Steps along the longer axis, Bresenham style. */
+/* LineDDA(x1, y1, x2, y2, proc, lparam): proc(x, y, lparam) stdcall per point,
+ * Bresenham style, the end left out as on Windows (statistics graphs, 0x56b583) */
 static void g_LineDDA(void)
 {
     int x = (int)ARG(0), y = (int)ARG(1);

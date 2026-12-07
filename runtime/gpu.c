@@ -1,17 +1,5 @@
-/* The graphics card, through SDL_GPU: what the Direct3D 7 path draws.
- *
- * GfxEngine's hardware path needs little (docs/game-notes.md, The hardware
- * path in use): textured, transformed triangle lists with alpha blending,
- * and plain blits of its panels onto the back buffer. Textures here are
- * RGBA8 and can also be render targets, so a DirectDraw surface the game
- * draws into with Direct3D lives on the card as one of them (ddraw.c).
- *
- * Draws are collected per frame: their vertices go into one array, and a
- * flush uploads that array and every changed texture in one copy pass,
- * then replays the draws in render passes. A texture changed while draws
- * that use it are still waiting forces a flush first, so every draw sees
- * the texels it was given. video.c shows a target through its renderer,
- * which runs on the same device (SDL_CreateGPURenderer). */
+/* GfxEngine's Direct3D path on the card through SDL_GPU: RGBA8 textures that can be
+ * render targets, draws collected per frame and replayed after one upload pass. */
 #include <SDL3/SDL.h>
 #include <stdlib.h>
 #include <string.h>
@@ -134,10 +122,8 @@ static SDL_GPUGraphicsPipeline *pipeline(SDL_GPUShader *vs, SDL_GPUShader *fs, b
     return p;
 }
 
-/* The Direct3D path draws on the card unless the player turned
- * software_render on or SDL_GPU finds no card it can use (old machines,
- * some virtual ones): then GfxEngine runs its own software renderer, as
- * on a Windows PC without 3D hardware. Decided once, at the first ask. */
+/* The card draws the Direct3D path unless software_render is on or SDL_GPU finds no
+ * card (old or virtual machines); then GfxEngine renders in software. Decided once. */
 bool render_on_gpu(void)
 {
     static int on = -1;
@@ -255,9 +241,8 @@ void gpu_draw_tl(GpuTex *target, GpuTex *tex, const void *vertices, uint32_t n, 
         add_draw(target, tex ? tex : white, st, vertices, n);
 }
 
-/* a quad over target pixels x0..x1, y0..y1 with texture coordinates
- * u0..u1, v0..v1; the corners sit half a pixel up and left, where
- * Direct3D 7 puts pixel edges (tl.vert) */
+/* a quad over target pixels x0..x1, y0..y1, texels u0..u1, v0..v1; the corners sit half
+ * a pixel up and left, where Direct3D 7 puts pixel edges (tl.vert) */
 static void quad(GpuTex *target, GpuTex *tex, const GpuState *st, float x0, float y0, float x1, float y1, float u0,
                  float v0, float u1, float v1, uint32_t color)
 {
@@ -285,11 +270,8 @@ void gpu_blit(GpuTex *target, int dx0, int dy0, int dx1, int dy1, GpuTex *src, i
          (float)sy0 / (float)src->h, (float)sx1 / (float)src->w, (float)sy1 / (float)src->h, 0xffffffffu);
 }
 
-/* Record the waiting uploads and draws into the frame's command buffer:
- * one copy pass, then a render pass per run of draws into one target.
- * Nothing is submitted here; the vertex and transfer buffers fill up
- * through the frame, and passes run in the order recorded, so a texture
- * uploaded again later in the frame does not reach the draws before. */
+/* Records the waiting uploads and draws, a copy pass and then a render pass per target;
+ * nothing is submitted, and a later upload of a texture cannot reach earlier draws. */
 static SDL_GPUCommandBuffer *cmd;
 static SDL_GPUTransferBuffer *tbuf;
 static uint32_t tcap, toff, voff;

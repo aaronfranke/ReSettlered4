@@ -1,10 +1,5 @@
-/* The game's language (docs/game-notes.md, Language).
- *
- * S4_Main reloads its texts with the Language value of
- * Config\MiscData1.cfg (0x4ec0d0), which also picks GuiEngine2's charset
- * and the logo. With game_language set, the user folder gets a copy of the
- * game's file with that value, which the game then reads in place of its
- * own; unset again, the copy goes. */
+/* game_language: the user folder gets a copy of Config/MiscData1.cfg with that Language,
+ * which the game reads in place of its own (docs/game-notes.md, Language); unset, it goes. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

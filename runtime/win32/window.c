@@ -1,11 +1,5 @@
-/* USER32 windows: classes, windows, the message queue and timers.
- *
- * The game has one top-level window whose procedure lives in EventEngine
- * (docs/game-notes.md). Window procedures are guest code; the runtime calls
- * them like Windows does, with (hwnd, msg, wParam, lParam) stdcall, from
- * inside the native function that sends the message (CreateWindowExA,
- * ShowWindow, DispatchMessageA, ...). Where Windows sends a sequence of
- * messages, the same sequence is sent here, in the same order. */
+/* USER32 windows, the message queue and timers. Window procedures are guest
+ * code, called from inside the native function that sends, in Windows' order. */
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -28,8 +22,6 @@ enum { GCL_HICON = -14, GCL_HCURSOR = -12, GCL_HBRBACKGROUND = -10, GCL_WNDPROC 
        GCL_STYLE = -26, GCL_CBWNDEXTRA = -18, GCL_CBCLSEXTRA = -20, GCL_HMODULE = -16,
        GCL_HICONSM = -34 };
 #define CW_USEDEFAULT 0x80000000u
-
-/* ---- classes ---- */
 
 typedef struct {
     char name[64];
@@ -96,8 +88,6 @@ static void u_RegisterClassA(void)
                               RD(w + 28), RD(w + 36), 0));
 }
 
-/* ---- windows ---- */
-
 typedef struct {
     bool used;
     WndClass *cls;
@@ -130,12 +120,8 @@ static Window *need_win(uint32_t hwnd, const char *fn)
     return w;
 }
 
-/* A window handle a query function receives: Windows fails the call with
- * ERROR_INVALID_WINDOW_HANDLE, and the game depends on that. Its handler
- * for event 0x11 (0x4ea8cc) reads a handle 0x18 bytes into an event that
- * is only 0x18 bytes long, so after a graphics option it passes stack
- * garbage to ClientToScreen and GetWindowRect, having zeroed the point
- * first (docs/game-notes.md, Graphics options). */
+/* Windows fails the call for an unknown handle (ERROR_INVALID_WINDOW_HANDLE):
+ * after a graphics option the game passes stack garbage (game-notes, Graphics options). */
 static Window *query_win(uint32_t hwnd, const char *fn)
 {
     Window *w = win(hwnd);
@@ -146,9 +132,8 @@ static Window *query_win(uint32_t hwnd, const char *fn)
     return w;
 }
 
-/* Send a message: call the window procedure now. False when the procedure
- * left through an exception (see guest_call); the native function must
- * then return at once. */
+/* Calls the window procedure now; false when it left through an exception
+ * (guest_call), and the native function must then return at once. */
 static bool send(uint32_t hwnd, uint32_t msg, uint32_t wp, uint32_t lp, uint32_t *result)
 {
     Window *w = win(hwnd);
@@ -362,9 +347,8 @@ static void u_IsIconic(void)
 static void u_GetActiveWindow(void) { RET_STD(0, active_hwnd); }
 static void u_GetForegroundWindow(void) { RET_STD(0, active_hwnd); }
 
-/* Window order: creation order stands in for the z-order, since the game
- * has one top-level window. Top-level windows are siblings of each other,
- * child windows of the others with the same parent. */
+/* Creation order stands in for the z-order; top-level windows are siblings,
+ * child windows those with the same parent. */
 static bool siblings(const Window *a, const Window *b)
 {
     bool ca = a->style & WS_CHILD, cb = b->style & WS_CHILD;
@@ -591,18 +575,14 @@ static void u_SetWindowPos(void)
         RET_STD(7, 1);
 }
 
-/* DirectDraw's exclusive fullscreen mode makes its window cover the
- * screen and shows it, without activating it (SWP_SHOWWINDOW |
- * SWP_NOACTIVATE). The game creates its window hidden and relies on this:
- * mouse input goes to the visible window under the pointer. */
+/* Exclusive fullscreen shows the window over the screen without activating it
+ * (SWP_SHOWWINDOW | SWP_NOACTIVATE); mouse input needs a visible window. */
 bool window_cover_screen(uint32_t hwnd, int w, int h)
 {
     if (!win(hwnd))
         return true;
     return set_window_pos(hwnd, 0, 0, w, h, 0x40 | 0x10);
 }
-
-/* ---- the message queue ---- */
 
 typedef struct {
     uint32_t hwnd, msg, wp, lp, time;
@@ -643,8 +623,6 @@ static uint32_t main_window(void)
 
 void window_post(uint32_t msg, uint32_t wp, uint32_t lp) { post_to(main_window(), msg, wp, lp); }
 
-/* ---- the mouse ---- */
-
 static uint32_t cursor_handle;
 static int cursor_count;        /* ShowCursor's display count: shown when >= 0 */
 static bool clip_on;
@@ -680,12 +658,8 @@ void window_key_state(int vk, bool down)
     key_state[vk] = (uint8_t)((key_state[vk] & 1) | (down ? 0x80 : 0));
 }
 
-/* A key from the host: WM_KEYDOWN/WM_KEYUP, or WM_SYSKEYDOWN/UP while Alt
- * is held, to the game's window. lParam carries the repeat count 1, the
- * scan code, the extended flag and on release the previous-state and
- * transition bits, as Windows sets them. The game's window is never
- * activated (it stays hidden until DirectDraw shows it), so keys go to
- * the main window. */
+/* WM_KEYDOWN/UP (WM_SYSKEY* while Alt is held) with lParam as Windows sets it,
+ * to the main window: the game's window is never activated. */
 void window_key(int vk, int scancode, bool extended, bool down, bool repeat)
 {
     window_key_state(vk, down);
@@ -702,9 +676,8 @@ void window_key(int vk, int scancode, bool extended, bool down, bool repeat)
 /* typed text, one Windows-1252 character */
 void window_char(uint8_t c) { post_to(main_window(), 0x102, c, 1); }   /* WM_CHAR */
 
-/* GetKeyState(vk): SHORT, negative while down, bit 0 toggled. The state is
- * the host's at the time the message queue was last read, which is when
- * Windows updates it too. */
+/* GetKeyState(vk): negative while down, bit 0 toggled, as of the last read of
+ * the queue, when Windows updates it too. */
 static void u_GetKeyState(void)
 {
     uint8_t k = key_state[ARG(0) & 0xff];
@@ -714,9 +687,8 @@ static void u_GetKeyState(void)
 /* GetAsyncKeyState(vk): 0x8000 while down */
 static void u_GetAsyncKeyState(void) { RET_STD(1, key_state[ARG(0) & 0xff] & 0x80 ? 0x8000u : 0); }
 
-/* Mouse messages go to the window that has the capture, else to the
- * visible top-level window under the pointer, with client coordinates.
- * Child windows: none in this game so far. */
+/* to the window with the capture, else the visible top-level window under the
+ * pointer, in client coordinates */
 static void post_mouse(uint32_t msg)
 {
     uint32_t hwnd = capture_hwnd;
@@ -802,11 +774,8 @@ static void u_GetCursorPos(void)
     RET_STD(1, 1);
 }
 
-/* Moves the host pointer too, as Windows moves the real one: the game
- * scrolls while the right button is held by putting the pointer back in
- * the middle of the screen every frame (0x4c7d52) and reading how far it
- * moved since. A position kept only in here made every host motion
- * report the old distance again, and the map slid on and on. */
+/* Moves the host pointer too: while scrolling, the game puts the pointer back
+ * in the middle every frame (0x4c7d52) and reads how far it moved since. */
 static void u_SetCursorPos(void)
 {
     cursor_x = (int32_t)ARG(0);
@@ -834,7 +803,7 @@ static void u_PostQuitMessage(void)
     RET_STD(1, 0);
 }
 
-/* ---- timers: WM_TIMER is generated when the queue is read ---- */
+/* WM_TIMER is made when the queue is read */
 
 typedef struct {
     bool used;
@@ -851,10 +820,8 @@ static void u_SetTimer(void)
     uint32_t hwnd = ARG(0), id = ARG(1), ms = ARG(2), proc = ARG(3);
     static uint32_t next_thread_timer = 0x7000;
     if (!hwnd) {
-        /* a thread timer: Windows picks the id, and proc gets WM_TIMER
-         * through DispatchMessage as with a window's (Miles uses one).
-         * There is one message queue for all guest threads, so it fires
-         * for whichever thread reads the queue, which is the main thread. */
+        /* a thread timer (Miles): Windows picks the id; one queue serves all guest
+         * threads, so it fires for the main thread, which reads it */
         if (!proc)
             fatal("SetTimer without a window or a TimerProc, called from 0x%08x", RD(ESP));
         if (!id)
@@ -976,8 +943,7 @@ static void u_GetMessageA(void)
     RET_STD(4, m.msg != WM_QUIT);
 }
 
-/* Keyboard messages would become WM_CHAR here; there is no keyboard
- * input yet. */
+/* WM_CHAR comes from the host's text input (window_char): nothing to translate */
 static void u_TranslateMessage(void) { RET_STD(1, 0); }
 
 static void u_DispatchMessageA(void)

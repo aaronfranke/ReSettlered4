@@ -5,14 +5,8 @@ double fabs(double), sqrt(double), sin(double), cos(double), tan(double);
 double atan2(double, double), exp2(double), log2(double), remainder(double, double);
 double frexp(double, int *), ldexp(double, int), scalbn(double, int);
 int ilogb(double);
-long double floorl(long double), ceill(long double), truncl(long double), nearbyintl(long double);
-long double fabsl(long double), sqrtl(long double), sinl(long double), cosl(long double), tanl(long double);
-long double atan2l(long double, long double), exp2l(long double), log2l(long double);
-long double remainderl(long double, long double), ldexpl(long double, int), scalbnl(long double, int);
-int ilogbl(long double);
 
-/* classification in plain C, as TinyCC has no builtins; long doubles are classified
- * as doubles, which only misjudges values outside double's range */
+/* classification in plain C, as TinyCC has no builtins */
 #define NAN (0.0F / 0.0F)
 #define INFINITY 1e500
 #define FP_NAN 0

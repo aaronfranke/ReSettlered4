@@ -33,14 +33,9 @@ typedef union {
 
 enum { SEG_ES, SEG_CS, SEG_SS, SEG_DS, SEG_FS, SEG_GS };
 
-/* x87 registers: the guest's own 80-bit format where the host compiler's
- * long double is that format (x86-64 Linux and macOS), double elsewhere. */
-#if defined(__x86_64__) && !defined(_WIN32)
-typedef long double fpreg;
-#define FPREG_80 1
-#else
+/* x87 registers as double on every host (owner, 2026-12-07): the game runs the FPU at
+ * 24-bit precision itself, and Windows and Linux then compute alike */
 typedef double fpreg;
-#endif
 
 typedef struct CPU {
     Reg32 r[8];                 /* eax ecx edx ebx esp ebp esi edi */

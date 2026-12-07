@@ -321,9 +321,9 @@ a shipped gcc in the launcher's visible translation step, the rest with
 TinyCC, no compiler while playing. The decoder question is answered
 (docs/tests/performance.md, Desktop): 4 to 11 % on the desktop, not half;
 `MusicEnabled = 0` only mutes the stream; TinyCC's helpers as macros made
-the TinyCC build 75 % faster on Windows (25 to 44 fps in a game). Open:
-`fpreg` as `double` on x86-64 Linux (owner's decision, measured 30 to
-37 fps there), the laptop run again with the macros. Next the profile
+the TinyCC build 75 % faster on Windows (25 to 44 fps in a game). `fpreg`
+is `double` on every host now (owner, 2026-12-07; Linux 30 to 37 fps).
+Open: the laptop run again with the new build. Next the profile
 and the hot list with measurements, then gcc in the packages (Windows
 and Linux) and the launcher's step. Later: updates, maybe an in-game language choice as
 a patch, experimental Android.

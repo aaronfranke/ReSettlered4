@@ -1692,7 +1692,7 @@ static void fpu(Em *e, const Insn *ins)
         if (opc == 0xDB) {
             switch (rg) {
             case 0: return emit(e, af("FPUSH((fpreg)(int32_t)RD(%s));", a));
-            case 1: return emit(e, af("WD(%s, (uint32_t)(int32_t)F_(trunc)(ST(0))); FPOP();", a));
+            case 1: return emit(e, af("WD(%s, (uint32_t)(int32_t)trunc(ST(0))); FPOP();", a));
             case 2: return emit(e, af("WD(%s, (uint32_t)FIST32(ST(0)));", a));
             case 3: return emit(e, af("WD(%s, (uint32_t)FIST32(ST(0))); FPOP();", a));
             case 5: return emit(e, af("FPUSH(FLD80(%s));", a));
@@ -1702,7 +1702,7 @@ static void fpu(Em *e, const Insn *ins)
         if (opc == 0xDD) {
             switch (rg) {
             case 0: return emit(e, af("FPUSH(FLD64(%s));", a));
-            case 1: return emit(e, af("WQ(%s, (uint64_t)(int64_t)F_(trunc)(ST(0))); FPOP();", a));
+            case 1: return emit(e, af("WQ(%s, (uint64_t)(int64_t)trunc(ST(0))); FPOP();", a));
             case 2: return emit(e, af("FST64(%s, ST(0));", a));
             case 3: return emit(e, af("FST64(%s, ST(0)); FPOP();", a));
             case 4: return emit(e, af("FRSTOR(%s);", a));
@@ -1713,7 +1713,7 @@ static void fpu(Em *e, const Insn *ins)
         if (opc == 0xDF) {
             switch (rg) {
             case 0: return emit(e, af("FPUSH((fpreg)(int16_t)RW(%s));", a));
-            case 1: return emit(e, af("WW(%s, (uint16_t)(int16_t)F_(trunc)(ST(0))); FPOP();", a));
+            case 1: return emit(e, af("WW(%s, (uint16_t)(int16_t)trunc(ST(0))); FPOP();", a));
             case 2: return emit(e, af("WW(%s, (uint16_t)FIST16(ST(0)));", a));
             case 3: return emit(e, af("WW(%s, (uint16_t)FIST16(ST(0))); FPOP();", a));
             case 5: return emit(e, af("FPUSH((fpreg)(int64_t)RQ(%s));", a));
@@ -1760,25 +1760,25 @@ static void fpu(Em *e, const Insn *ins)
         if (rg == 3)
             return emit(e, af("ST(%d) = ST(0); FPOP();", r));
         static const struct { uint8_t m; const char *c; } M[] = {
-            {0xD0, ""}, {0xE0, "ST(0) = -ST(0);"}, {0xE1, "ST(0) = F_(fabs)(ST(0));"},
-            {0xE4, "FCOM(ST(0), 0.0L);"}, {0xE5, "FXAM();"},
-            {0xE8, "FPUSH(1.0L);"}, {0xE9, "FPUSH(3.32192809488736234787031942948939018L);"},
-            {0xEA, "FPUSH(1.44269504088896340735992468100189214L);"},
-            {0xEB, "FPUSH(3.14159265358979323846264338327950288L);"},
-            {0xEC, "FPUSH(0.301029995663981195213738894724493027L);"},
-            {0xED, "FPUSH(0.693147180559945309417232121458176568L);"}, {0xEE, "FPUSH(0.0L);"},
-            {0xF0, "ST(0) = F_(exp2)(ST(0)) - 1.0L;"},
-            {0xF1, "ST(1) = ST(1) * F_(log2)(ST(0)); FPOP();"},
-            {0xF2, "ST(0) = F_(tan)(ST(0)); FPUSH(1.0L);"},
-            {0xF3, "ST(1) = F_(atan2)(ST(1), ST(0)); FPOP();"},
-            {0xF4, "{ fpreg _v = ST(0); int _e = F_(ilogb)(_v); ST(0) = (fpreg)_e; FPUSH(F_(scalbn)(_v, -_e)); }"},
-            {0xF5, "{ ST(0) = F_(remainder)(ST(0), ST(1)); cpu.fsw &= ~FSW_C2; }"},
+            {0xD0, ""}, {0xE0, "ST(0) = -ST(0);"}, {0xE1, "ST(0) = fabs(ST(0));"},
+            {0xE4, "FCOM(ST(0), 0.0);"}, {0xE5, "FXAM();"},
+            {0xE8, "FPUSH(1.0);"}, {0xE9, "FPUSH(3.32192809488736234787031942948939018);"},
+            {0xEA, "FPUSH(1.44269504088896340735992468100189214);"},
+            {0xEB, "FPUSH(3.14159265358979323846264338327950288);"},
+            {0xEC, "FPUSH(0.301029995663981195213738894724493027);"},
+            {0xED, "FPUSH(0.693147180559945309417232121458176568);"}, {0xEE, "FPUSH(0.0);"},
+            {0xF0, "ST(0) = exp2(ST(0)) - 1.0;"},
+            {0xF1, "ST(1) = ST(1) * log2(ST(0)); FPOP();"},
+            {0xF2, "ST(0) = tan(ST(0)); FPUSH(1.0);"},
+            {0xF3, "ST(1) = atan2(ST(1), ST(0)); FPOP();"},
+            {0xF4, "{ fpreg _v = ST(0); int _e = ilogb(_v); ST(0) = (fpreg)_e; FPUSH(scalbn(_v, -_e)); }"},
+            {0xF5, "{ ST(0) = remainder(ST(0), ST(1)); cpu.fsw &= ~FSW_C2; }"},
             {0xF6, "cpu.ftop = (cpu.ftop - 1) & 7;"}, {0xF7, "cpu.ftop = (cpu.ftop + 1) & 7;"},
-            {0xF8, "FPREM();"}, {0xF9, "ST(1) = ST(1) * F_(log2)(ST(0) + 1.0L); FPOP();"},
-            {0xFA, "ST(0) = F_(sqrt)(ST(0));"},
-            {0xFB, "{ fpreg _t = ST(0); ST(0) = F_(sin)(_t); FPUSH(F_(cos)(_t)); }"},
-            {0xFC, "ST(0) = FROUND(ST(0));"}, {0xFD, "ST(0) = F_(ldexp)(ST(0), (int)F_(trunc)(ST(1)));"},
-            {0xFE, "ST(0) = F_(sin)(ST(0));"}, {0xFF, "ST(0) = F_(cos)(ST(0));"},
+            {0xF8, "FPREM();"}, {0xF9, "ST(1) = ST(1) * log2(ST(0) + 1.0); FPOP();"},
+            {0xFA, "ST(0) = sqrt(ST(0));"},
+            {0xFB, "{ fpreg _t = ST(0); ST(0) = sin(_t); FPUSH(cos(_t)); }"},
+            {0xFC, "ST(0) = FROUND(ST(0));"}, {0xFD, "ST(0) = ldexp(ST(0), (int)trunc(ST(1)));"},
+            {0xFE, "ST(0) = sin(ST(0));"}, {0xFF, "ST(0) = cos(ST(0));"},
         };
         for (size_t k = 0; k < sizeof M / sizeof M[0]; k++)
             if (M[k].m == modrm)

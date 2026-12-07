@@ -15,8 +15,8 @@ MP3 decoder finding was followed up.
 | GPU | Intel Graphics (Meteor Lake, integrated), Vulkan through SDL_GPU |
 | RAM | 16 GB |
 
-The system was Linux on x86-64, where `fpreg` is `long double`
-(`runtime/cpu.h`).
+The system was Linux on x86-64, where `fpreg` was then `long double`
+(`double` on every host since the desktop measurement below).
 
 ### Method
 
@@ -114,8 +114,8 @@ message loop, so a slow run scrolls less.
 
 In the game the rest goes to GfxEngine (55 to 68 % with TinyCC, 86 %
 with gcc), S4_Main (15 to 20 %) and Miles' mixer in `mss32.dll` (10 to
-16 %). The `double` rows on Linux are an experiment: `runtime/cpu.h`
-still makes `fpreg` a `long double` there. Screenshots of the game runs
+16 %). After the `double` rows the owner chose `double` for `fpreg` on every
+host (2026-12-07). Screenshots of the game runs
 showed the map drawn right in every build.
 
 ### Findings

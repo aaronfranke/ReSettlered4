@@ -253,8 +253,8 @@ with `_controlfp(0xa031f, 0x30f031f)`: 24-bit precision, rounding toward
 zero, all exceptions masked (0x4e0990 after loading `Utility.DLL`,
 0x4eca8b after `RTComp.dll`, 0x4ec1d4, 0x58287b). The runtime applies
 the rounding mode where values become integers (`FROUND`,
-`runtime/fpu.h`); other arithmetic runs at the host's `fpreg` precision
-and rounds to nearest.
+`runtime/fpu.h`); other arithmetic runs in double precision and rounds
+to nearest.
 
 #### Language
 

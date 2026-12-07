@@ -114,7 +114,8 @@ DLLs the game and Miles load themselves: the three Miles plugins,
    replace it. x87 instructions use `runtime/fpu.h`, MMX instructions
    `runtime/mmx.h`. For TinyCC, which never inlines, the memory, stack
    and x87 load and store helpers there are macros. Instructions the generator does not support become a
-   loud `rt_unimpl` call; there are none in the current modules. Flags
+   loud `rt_unimpl` call; in the current modules these are the 738
+   3DNow! instructions of `mp3dec.asi`, on paths that never run. Flags
    are computed only where something reads them; a jump or fall-through
    into another function counts that function's flags on entry as read.
 

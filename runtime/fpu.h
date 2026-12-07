@@ -1,16 +1,8 @@
-/* x87 for translated code: fpreg is the guest's 80-bit format on x86-64 Linux and
- * macOS, double elsewhere; the precision control bits are not modelled. */
+/* x87 for translated code, in double (cpu.h); the precision control bits are not modelled. */
 #ifndef S4R_FPU_H
 #define S4R_FPU_H
 
 #include <math.h>
-
-/* the maths function for fpreg: floorl or floor */
-#ifdef FPREG_80
-#define F_(f) f##l
-#else
-#define F_(f) f
-#endif
 
 #define ST(i) cpu.st[(cpu.ftop + (i)) & 7]
 
@@ -32,9 +24,6 @@ static inline void FPOP(void) { cpu.ftop = (cpu.ftop + 1) & 7; }
 static inline fpreg FLD32(uint32_t a) { return (fpreg)*(f32u *)(MEM + a); }
 static inline fpreg FLD64(uint32_t a) { return (fpreg)*(f64u *)(MEM + a); }
 #endif
-#ifdef FPREG_80
-static inline fpreg FLD80(uint32_t a) { fpreg v = 0; memcpy(&v, MEM + a, 10); return v; }
-#else
 /* 64-bit mantissa with an explicit integer bit, then sign and 15-bit
  * exponent (bias 16383) */
 static inline fpreg FLD80(uint32_t a) {
@@ -46,7 +35,6 @@ static inline fpreg FLD80(uint32_t a) {
     else v = ldexp((double)m, (e ? e : 1) - 16383 - 63);
     return (se & 0x8000) ? -v : v;
 }
-#endif
 #ifdef __TINYC__
 #define FST32(a, v) ((void)(*(f32u *)(MEM + (uint32_t)(a)) = (float)(v)))
 #define FST64(a, v) ((void)(*(f64u *)(MEM + (uint32_t)(a)) = (double)(v)))
@@ -54,9 +42,6 @@ static inline fpreg FLD80(uint32_t a) {
 static inline void FST32(uint32_t a, fpreg v) { *(f32u *)(MEM + a) = (float)v; }
 static inline void FST64(uint32_t a, fpreg v) { *(f64u *)(MEM + a) = (double)v; }
 #endif
-#ifdef FPREG_80
-static inline void FST80(uint32_t a, fpreg v) { memcpy(MEM + a, &v, 10); }
-#else
 static inline void FST80(uint32_t a, fpreg v) {
     uint64_t m = 0;
     uint16_t se = signbit(v) ? 0x8000 : 0;
@@ -70,28 +55,27 @@ static inline void FST80(uint32_t a, fpreg v) {
     }
     memcpy(MEM + a, &m, 8); memcpy(MEM + a + 8, &se, 2);
 }
-#endif
 
 static inline fpreg FROUND(fpreg v) {
     switch ((cpu.fcw >> 10) & 3) {
-    case 0: return F_(nearbyint)(v);
-    case 1: return F_(floor)(v);
-    case 2: return F_(ceil)(v);
-    default: return F_(trunc)(v);
+    case 0: return nearbyint(v);
+    case 1: return floor(v);
+    case 2: return ceil(v);
+    default: return trunc(v);
     }
 }
 static inline int16_t FIST16(fpreg v) {
     v = FROUND(v);
-    return (v >= -32768.0L && v <= 32767.0L) ? (int16_t)v : (int16_t)0x8000;
+    return (v >= -32768.0 && v <= 32767.0) ? (int16_t)v : (int16_t)0x8000;
 }
 static inline int32_t FIST32(fpreg v) {
     v = FROUND(v);
-    return (v >= -2147483648.0L && v <= 2147483647.0L) ? (int32_t)v : (int32_t)0x80000000u;
+    return (v >= -2147483648.0 && v <= 2147483647.0) ? (int32_t)v : (int32_t)0x80000000u;
 }
 static inline int64_t FIST64(fpreg v) {
     v = FROUND(v);
-    return (v >= -9223372036854775808.0L && v < 9223372036854775808.0L) ? (int64_t)v
-                                                                        : (int64_t)0x8000000000000000ull;
+    return (v >= -9223372036854775808.0 && v < 9223372036854775808.0) ? (int64_t)v
+                                                                      : (int64_t)0x8000000000000000ull;
 }
 
 static inline void FCOM(fpreg a, fpreg b) {
@@ -121,10 +105,10 @@ static inline void FXAM(void) {
 
 static inline void FPREM(void) {
     fpreg a = ST(0), b = ST(1);
-    fpreg q = F_(trunc)(a / b);
+    fpreg q = trunc(a / b);
     ST(0) = a - q * b;
     cpu.fsw &= ~(FSW_C0 | FSW_C1 | FSW_C2 | FSW_C3);
-    long long iq = (long long)F_(fabs)(q);
+    long long iq = (long long)fabs(q);
     if (iq & 1) cpu.fsw |= FSW_C1;
     if (iq & 2) cpu.fsw |= FSW_C3;
     if (iq & 4) cpu.fsw |= FSW_C0;

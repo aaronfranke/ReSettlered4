@@ -88,8 +88,9 @@ measured TinyCC at about half of clang `-O2`'s speed on an Apple M4. Two
 of its findings apply here: TinyCC does not inline `static inline`
 functions, so every `RD`/`WD` was a call (macros under `__TINYC__` since
 2026-12-07, below), and TinyCC's ARM64 assembler has no `.incbin`. On
-ARM there is no 80-bit `long double`, so `fpreg` is `double` there
-(`runtime/cpu.h`), as in ReSettlered II.
+ARM there is no 80-bit `long double`; `fpreg` is `double` on every host
+(`runtime/cpu.h`, owner, 2026-12-07), where ReSettlered II keeps
+`long double` on x86-64 Linux.
 
 Measured further (`--profile`, `--fps`, same map, same machine): in the
 gcc build 83% of the game's time goes to `GfxEngine.dll`'s software
@@ -129,8 +130,8 @@ Linux, so the laptop's 50 % is not reproduced; `MusicEnabled = 0` only
 mutes the music stream (`docs/game-notes.md`). The memory, stack and x87
 helpers are macros for TinyCC now: a free game at 1280x1024 runs at 44
 instead of 25 fps on Windows and 30 instead of 23 on Linux (gcc: 125).
-On Linux, `fpreg` as `double` instead of `long double` gave 37 fps
-together with the macros; that change is the owner's to decide.
+On Linux, `fpreg` as `double` instead of `long double` gives 37 fps
+together with the macros; the owner chose `double` for every host.
 
 Owner's decision (2026-12-07), replacing the background build: no
 compiler runs while the game is played. At the first start and after an

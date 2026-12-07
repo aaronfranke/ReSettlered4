@@ -163,8 +163,13 @@ Nothing derived from the game is distributed, as with the repository.
      with dark ink text and wooden bars as buttons. When the pictures
      cannot be read, the pages keep the drawn look described above and
      the windows the drawn scroll.
-3. **Packages and CI**: Windows installer and zip done (2026-12-07), CI
-   next. `make dist` runs `tools/package.sh`, which packs only the
+3. **Packages and CI**: Windows installer and zip done (2026-12-07), and
+   the CI (`.github/workflows/build.yml`, after ReSettlered II's; owner,
+   2026-12-07: with the nightly): every push to main builds the Windows
+   installer and zip and the Linux tar.gz and replaces the pre-release
+   "nightly" with them; a tag `v*` makes a release
+   (`packaging/release-notes.md`). macOS and Android are left out until
+   ReSettlered IV runs there. `make dist` runs `tools/package.sh`, which packs only the
    program for players (no game code in it): on Windows
    `dist/ReSettlered4/` with `ReSettlered4.exe`, `SDL3.dll` and what it
    imports from MSYS2 (`libiconv-2.dll`), the `tcc/` folder the program

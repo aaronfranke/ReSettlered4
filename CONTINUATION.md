@@ -311,10 +311,10 @@ why the menus came up English; `game_language` patch, code pages 1250 and
 cut to the facts too (2026-12-07; objdump of every object the same but
 for the `__LINE__` the patch macros pass). The Windows package, zip and installer
 exist (`make dist`, `packaging/windows/installer.iss`; GPL 3 or later,
-owner 2026-12-07; docs/launcher.md step 3). Open, in the owner's order:
-the CI (GitHub Actions like ReSettlered II's `.github/workflows/build.yml`:
-Windows package and installer, Linux tar.gz, nightly and tagged
-releases), then the optimising compiler in the background (the laptop
+owner 2026-12-07; docs/launcher.md step 3). The CI builds them on every push
+(`.github/workflows/build.yml`: Windows installer and zip, Linux tar.gz,
+the pre-release "nightly", releases for tags v*). Open, in the owner's
+order: the optimising compiler in the background (the laptop
 measurement in docs/tests/performance.md: half of TinyCC's time in
 `mp3dec.asi`), updates; maybe an in-game language choice as a patch.
 

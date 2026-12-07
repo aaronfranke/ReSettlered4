@@ -1,0 +1,186 @@
+# Builds the program for players on Windows and Linux and packs it with
+# tools/package.sh: a Windows installer with a zip next to it, and a Linux
+# tar.gz. Every push to main replaces the pre-release "nightly" with the
+# packages; a tag v* (v0.1.0) makes a GitHub release. No game files are
+# involved: the program translates the player's copy on their machine.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # SDL3 built from source on Linux, so the package runs on older systems
+  # than the runner's own
+  SDL_VERSION: 3.4.22
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        run: |
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then
+            echo "version=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=nightly-$(date -u +%Y%m%d)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+  linux:
+    needs: version
+    # the oldest runner: the program needs a glibc at least as old as the one
+    # it was built with
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build patchelf \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev libx11-dev libxext-dev \
+            libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+            libxkbcommon-dev libwayland-dev libdecor-0-dev libegl1-mesa-dev \
+            libgles2-mesa-dev libgl1-mesa-dev libdrm-dev libgbm-dev libdbus-1-dev \
+            libibus-1.0-dev libudev-dev
+      - id: sdl-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/sdl
+          key: sdl-${{ env.SDL_VERSION }}-ubuntu-22.04
+      - name: SDL3
+        if: steps.sdl-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o sdl.tar.gz \
+            "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz"
+          tar xf sdl.tar.gz
+          cmake -S "SDL3-$SDL_VERSION" -B sdl-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$HOME/sdl" -DCMAKE_INSTALL_LIBDIR=lib \
+            -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_STATIC=OFF
+          cmake --build sdl-build
+          cmake --install sdl-build
+      - name: Build
+        run: PKG_CONFIG_PATH="$HOME/sdl/lib/pkgconfig" make -j"$(nproc)" tcc
+      - name: Package
+        run: |
+          LD_LIBRARY_PATH="$HOME/sdl/lib" PKG_CONFIG_PATH="$HOME/sdl/lib/pkgconfig" \
+            tools/package.sh "${{ needs.version.outputs.version }}" dist
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-linux-x86_64.tar.gz
+          archive: false
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      # with the runner's CRLF checkout MSYS2's git sees every file as changed,
+      # and a revision with "+" translates the game again at every start
+      - name: Line endings
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git make zip
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-sdl3
+      - name: Build
+        run: |
+          # the checkout belongs to another user than MSYS2's git expects
+          git config --global --add safe.directory "$(pwd)"
+          make -j"$(nproc)" tcc
+      - name: Package
+        run: tools/package.sh "${{ needs.version.outputs.version }}" dist
+      - name: Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "/DVersion=${{ needs.version.outputs.version }}" "/DSource=$pwd\dist\ReSettlered4" `
+            "/DOutput=$pwd\dist" packaging\windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-windows-x86_64-setup.exe
+          archive: false
+          if-no-files-found: error
+      # packed like any artifact: one uploaded unpacked is a zip itself, and
+      # download-artifact would unpack the program folder out of it
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ReSettlered4-${{ needs.version.outputs.version }}-windows-x86_64.zip
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-windows-x86_64.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # a tag with a hyphen (v0.2.0-rc1) is a pre-release
+          pre=()
+          [[ $VERSION == *-* ]] && pre=(--prerelease)
+          # which commit, made when: for the launcher's updates later
+          { cat packaging/release-notes.md; echo
+            echo "<!-- resettlered-build sha=${GITHUB_SHA::7} time=$(git log -1 --format=%ct) version=$VERSION -->"
+          } > notes.md
+          gh release create "$VERSION" dist/*.{tar.gz,exe,zip} --title "ReSettlered IV $VERSION" \
+            --notes-file notes.md --generate-notes "${pre[@]}"
+
+  # one pre-release, replaced by every push to main; never marked the latest
+  nightly:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [version, linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          { echo "The newest build of main, $VERSION, made by the CI for every push."
+            echo "It may break things that worked; the releases are the tested versions."
+            echo
+            echo "<!-- resettlered-build sha=${GITHUB_SHA::7} time=$(git log -1 --format=%ct) version=$VERSION -->"
+          } > notes.md
+          gh release delete nightly --yes --cleanup-tag || true
+          gh release create nightly dist/*.{tar.gz,exe,zip} --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "ReSettlered IV nightly" --notes-file notes.md

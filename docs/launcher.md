@@ -142,7 +142,8 @@ Nothing derived from the game is distributed, as with the repository.
      patch hands to the game; the main page's logo follows it (picture
      130 for German, 131 otherwise). A click fires only one button, so a
      window it opens does not take the same click. Patches: the comfort group of `runtime/patchlist.h` with a
-     tick and a line on each (`drag_scroll`, `drag_board`, `skip_intro`).
+     tick and a line on each (`drag_scroll`, `drag_board`, `skip_intro`,
+     `no_render_mix`).
      Skip intro is off by default and skips all three startup videos
      (the Ubisoft and Blue Byte logos and `S4.bik`). Tools:
      another game folder, translating again, opening the saved games,

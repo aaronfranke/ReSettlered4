@@ -102,6 +102,22 @@ is the current one. Tick a box in the commit that finishes it.
       8 s and the first Roman mission starts; off, all three play;
       TinyCC build on, main menu without a video. The Patches page
       offscreen in English and German.
+- [x] `no_render_mix`, on by default: objects on the card whenever the
+      landscape is. Tested headless on the laptop (gcc build, fresh data
+      folder, a free game): on, `ObjectHardware = 1` saved and 360 to 384
+      fps; off, the game's own mix and 5 fps; both drawn alike
+- [ ] The mix itself faster: GfxEngine locks its 3D surface every frame
+      (0x18c04924) and the runtime reads it back from the card (owner,
+      2026-12-07: later)
+- [ ] The in-game graphics options (the computer icon in the side panel)
+      redesigned, together with modern resolutions (owner, 2026-12-07):
+      the game's own panel rebuilt (our own window over the game if that
+      fails); the monitor's modes plus 800x600 to 1280x1024; fullscreen,
+      borderless window and window; one renderer switch (card or
+      software) with texture quality and filtering. A probe showed that
+      GfxEngine and the game's GUI take 1920x1080 (`docs/game-notes.md`,
+      Graphics options); open: the black strip below the side panel,
+      the modes from the monitor, the panel itself, window modes
 - [ ] The Patches page inside the game
 - [ ] Scrolling with the keyboard and the middle button
 - [ ] Modern resolutions and window modes (a patch to the mode lists;

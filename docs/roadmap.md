@@ -238,6 +238,9 @@ switched, and comfort patches on top of the original, each off-able:
   the middle button are not;
 - `skip_intro` skips all three startup videos (both logos and the
   opening cinematic). Enable it on the launcher's Patches page;
+- `no_render_mix` (on): objects on the card whenever the landscape is;
+  the game's own default for a fresh install is the mix, which reads
+  every frame back from the card (5 against about 370 fps on the laptop);
 - modern resolutions and window modes: the game offers only its five
   16-bit modes up to 1280x1024 (GfxEngine's mode callback at 0x18c100a0
   looks for exactly these), so 1920x1080 and more need a patch to the

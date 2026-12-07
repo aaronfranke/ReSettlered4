@@ -80,6 +80,20 @@ message loop, so a slow run scrolls less.
 - The full software renderer (both flags 0).
 - Windows on this hardware.
 
+### The mix and `no_render_mix` (2026-12-07)
+
+The same laptop, the gcc build (`make`, with the hot list), headless,
+a fresh `--user-dir` per run, `--set skip_intro=1`, a free game on the
+first map (Single Player at 10 s, the map picture at 15 s, start at 21,
+28 and 35 s), `--fps` up to 80 s, 800x600.
+
+| Settings | fps in the game |
+|---|---|
+| `no_render_mix` off: the game's default, landscape on the card, objects in software | 5.1 |
+| `no_render_mix` on: both on the card | 360 to 384 |
+
+The screenshots at 80 s show the same picture.
+
 ## Desktop: the MP3 decoder and TinyCC's helpers
 
 ### Setup

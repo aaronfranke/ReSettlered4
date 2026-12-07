@@ -10,6 +10,7 @@ typedef enum {
     P_DRAG_SCROLL,
     P_DRAG_BOARD,
     P_SKIP_INTRO,
+    P_NO_RENDER_MIX,
     P_COUNT
 } PatchId;
 
@@ -39,6 +40,9 @@ static const PatchDef patch_defs[P_COUNT] = {
     /* none of the startup videos (both logos and S4.bik), straight to the
      * main menu (patches/s4/intro.c) */
     [P_SKIP_INTRO] = {"skip_intro", 0, PATCH_COMFORT},
+    /* objects on the card whenever the landscape is: the game's own default mix reads
+     * every frame back from the card (patches/s4/objects.c) */
+    [P_NO_RENDER_MIX] = {"no_render_mix", 1, PATCH_COMFORT},
 };
 
 /* the game's text language, an index of Txt/S4_Texts.dat<n>; unset or -1 is

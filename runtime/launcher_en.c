@@ -54,6 +54,9 @@ const char *const launcher_en[T_COUNT] = {
     [T_PATCH_SKIP_INTRO] = "Skip intro",
     [T_PATCH_SKIP_INTRO_HINT] = "No Ubisoft or Blue Byte logo and no opening cinematic: "
         "the game starts in the main menu.",
+    [T_PATCH_NO_RENDER_MIX] = "Objects in hardware with the landscape",
+    [T_PATCH_NO_RENDER_MIX_HINT] = "When the landscape runs in hardware, the objects do too. "
+        "Mixed, the game stutters badly because every frame is read back from the card.",
     [T_TOOLS_TEXT] = "The game folder, the translation and ReSettlered IV's folders.",
     [T_CHANGE_FOLDER] = "Choose another game folder…",
     [T_RETRANSLATE] = "Translate again",

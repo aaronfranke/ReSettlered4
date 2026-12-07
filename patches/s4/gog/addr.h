@@ -31,4 +31,10 @@
 #define HOOK_QUEUE_VIDEOS 004eb2d4
 #define QUEUE_MAIN_MENU 0x4eb381u
 
+/* f_004ec270 builds GfxEngine's render flags in EAX (bit 0 landscape, bit 1 objects on the
+ * card); here the objects bit is set, and the game later writes the flags back into its
+ * settings. 0x7b8e70: GfxEngine refused hardware objects (InitEngine error 0x1b). */
+#define HOOK_RENDER_FLAGS 004ec3ec
+#define HW_OBJECTS_REFUSED 0x7b8e70u
+
 #endif

@@ -54,6 +54,9 @@ const char *const launcher_de[T_COUNT] = {
     [T_PATCH_SKIP_INTRO] = "Intro überspringen",
     [T_PATCH_SKIP_INTRO_HINT] = "Keine Logos von Ubisoft und Blue Byte, kein Vorspann: "
         "Das Spiel startet im Hauptmenü.",
+    [T_PATCH_NO_RENDER_MIX] = "Objekte mit der Landschaft auf Hardware",
+    [T_PATCH_NO_RENDER_MIX_HINT] = "Läuft die Landschaft auf Hardware, dann auch die Objekte. "
+        "Gemischt ruckelt das Spiel stark, weil jedes Bild von der Grafikkarte zurückgelesen wird.",
     [T_TOOLS_TEXT] = "Spielordner, Übersetzung und die Ordner von ReSettlered IV.",
     [T_CHANGE_FOLDER] = "Anderen Spielordner wählen…",
     [T_RETRANSLATE] = "Neu übersetzen",

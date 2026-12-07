@@ -408,6 +408,34 @@ dword **0x7b939c** is the second stack argument:
 | 4 | `PureSoftwareMode` | 0x7b8e00, 0x7b8e08 |
 | 5 | `ForceBlit` | 0x7b8d60, 0x7b8d68 |
 
+The defaults, which count when `Config/GameSettings.cfg` has no value
+(a fresh user folder and a copy without that file), come from static
+initializers that register each setting with 0x4498c0: section
+`GAMESETTINGS` (0x651b98), the key, the default, the config object in
+ECX. `f_004e7550` registers `LandscapeHardware` (key 0x655094) with 1
+(`push 1` at 0x4e7550), `f_004e75b0` registers `ObjectHardware` (key
+0x6550a8) with 0 (`push 0` at 0x4e75b0, bytes `6a 00`). So the game
+itself starts a fresh install in the slow mix of hardware landscape and
+software objects.
+
+`f_004ec270` builds the flags in EAX from the settings: landscape at
+0x4ec3cc, objects at 0x4ec3dc (bit 1 set from 0x4ec3e6, merged at
+0x4ec3ec). When `InitEngine` or `RebuildRenderEnvironment` fails, it
+falls back to pure software (0x4ec593: bits 0, 1 and 3 cleared, bit 2
+set), never to the mix. Afterwards it writes the flags back into the
+settings (`ObjectHardware` at 0x4ec753, `LandscapeHardware` at
+0x4ec76f), so whatever GfxEngine started with is what the options show
+and `GameSettings.cfg` keeps. The `no_render_mix` patch hooks 0x4ec3ec
+and sets bit 1 when bit 0 is set, unless 0x7b8e70 says GfxEngine
+refused hardware objects.
+
+The options panel applies its state in `f_004c6ce0`: `LandscapeHardware`
+from the panel's dword +0xf8 (0x4c6d02); with the landscape on hardware
+`ObjectHardware` from +0x100 (0x4c6d28), with it in software
+`ObjectHardware` = 0 (0x4c6d55) and 0x7b8b80 = 1. The panel itself
+(`f_004c66f0`) clears `ObjectHardware` when the landscape is in
+software or 0x7b8e70 is set (0x4c67aa to 0x4c67ba).
+
 `InitEngine` always runs the hardware check `f_18c01000`,
 also in software mode, and fails as a whole if it fails; there is no
 fallback. When `InitEngine` reports error 0x1b the game sets 0x7b8e70
@@ -630,6 +658,26 @@ on that handle and the game goes on; the runtime does the same for
 `GetClientRect`, `GetWindowRect`, `ClientToScreen` and `ScreenToClient`
 (log line, `ERROR_INVALID_WINDOW_HANDLE`), and stops on unknown handles
 everywhere else.
+
+The resolution is an index, `Screenmode` in `GameSettings.cfg` (value
+0x7b8d88; the panel's `+0xe8`, set at 0x4c6ceb), copied into the render
+configuration (`+8`, 0x7b93a0). GfxEngine turns it into a size in
+`f_18c10520`: a jump table at 0x18c1066e (table 0x18c1070c) gives 0
+640x480, 1 800x600, 2 1024x768, 3 1280x1024, 4 1600x1200, stored at
+`+0x10`/`+0x14` of its copy (0x18c106c7); an index above 4 logs the
+message at 0x18c39d3c and takes 800x600. The menus always run at
+800x600; the index counts in a game. `GameSettings.cfg` also has
+`Fullscreen`, `WindowWidth` and `WindowHeight` (1024x768 in a fresh
+file), but `f_004ec270` sets `Fullscreen` (0x7b8d98) to 1 at every
+graphics start (0x4ec2ab), so the game's window mode is never used.
+
+Probe (2026-12-07, a throwaway hook at 0x18c106c7 that turned 1280x1024
+into 1920x1080, removed again): the runtime's `SetDisplayMode` took
+1920x1080, GfxEngine drew a free game over the whole width with the side
+panel on the left, at 131 to 147 fps on the laptop against 154 to 169 at
+1280x1024. Only below the side panel's last box (about y 1010 to 1080)
+the picture stays black: the game's GUI is laid out for at most 1024
+lines.
 
 The statistics screen (fourth tab under the minimap) draws its grid and
 graphs with `GDI32!LineDDA` (0x56b583, a callback at 0x56c140 per point).

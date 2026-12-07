@@ -12,6 +12,7 @@
     {"at": "0x4c8378", "targets": ["0x4c83b2"], "why": "patches/s4/scroll.c: grabbing the map, the distance from the pointer's last position"},
     {"at": "0x4c83cc", "targets": ["0x4ca47d"], "why": "patches/s4/scroll.c: grabbing the map, no centring"},
     {"at": "0x4c8762", "targets": ["0x4ca47d"], "why": "patches/s4/scroll.c: grabbing the map, the pointer stays where it was let go"},
-    {"at": "0x4eb2d4", "targets": ["0x4eb381"], "why": "patches/s4/intro.c: queue none of the startup videos (both logos and S4.bik)"}
+    {"at": "0x4eb2d4", "targets": ["0x4eb381"], "why": "patches/s4/intro.c: queue none of the startup videos (both logos and S4.bik)"},
+    {"at": "0x4ec3ec", "targets": [], "why": "patches/s4/objects.c: objects on the card whenever the landscape is"}
   ]
 }

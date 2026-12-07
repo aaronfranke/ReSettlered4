@@ -169,7 +169,9 @@ Nothing derived from the game is distributed, as with the repository.
    installer and zip and the Linux tar.gz and replaces the pre-release
    "nightly" with them; a tag `v*` makes a release
    (`packaging/release-notes.md`). macOS and Android are left out until
-   ReSettlered IV runs there. `make dist` runs `tools/package.sh`, which packs only the
+   ReSettlered IV runs there. The first run (2026-12-07) passed in about
+   2.5 minutes; the nightly's Windows zip starts on Windows 11 with a clean
+   revision. The Linux tar.gz has not been run yet. `make dist` runs `tools/package.sh`, which packs only the
    program for players (no game code in it): on Windows
    `dist/ReSettlered4/` with `ReSettlered4.exe`, `SDL3.dll` and what it
    imports from MSYS2 (`libiconv-2.dll`), the `tcc/` folder the program

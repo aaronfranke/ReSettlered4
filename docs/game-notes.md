@@ -246,6 +246,16 @@ that function flips the ID bit (bit 21) of `EFLAGS` with
 keep the ID and AC bits of `EFLAGS`, or the game sees no `cpuid` and no
 MMX.
 
+#### FPU mode
+
+After `LoadLibraryA` and similar calls the game sets its x87 mode again
+with `_controlfp(0xa031f, 0x30f031f)`: 24-bit precision, rounding toward
+zero, all exceptions masked (0x4e0990 after loading `Utility.DLL`,
+0x4eca8b after `RTComp.dll`, 0x4ec1d4, 0x58287b). The runtime applies
+the rounding mode where values become integers (`FROUND`,
+`runtime/fpu.h`); other arithmetic runs at the host's `fpreg` precision
+and rounds to nearest.
+
 #### Language
 
 The language is a number, the index of the text file
@@ -790,7 +800,15 @@ screen, measured on the game's own menus):
 
 `SoundEngine.dll` uses 47 `AIL_*` functions of `mss32.dll`, the `WINMM`
 mixer API (volume) and one `DSOUND.dll` import by ordinal (#2). Music is
-MP3 (`Snd/*.mp3`, decoded by `mp3dec.asi`); effects are in `Snd/0.snd`.
+MP3 (`Snd/*.mp3`, decoded by `mp3dec.asi`); effects are in `Snd/0.snd`
+(RIFF WAVE in IMA ADPCM, format tag 0x11, which Miles decodes itself).
+
+`MusicEnabled = 0` only mutes the music: the setting object at 0x7b8cc0
+(registered at 0x4e7cd0, value at 0x7b8cc8) is read at 0x4d4ade, which
+passes `MusicVolume` (0x7b8e48) or 0 to 0x4f37d0; that scales it to 0..127
+and calls `ISoundEngine::ChangeStreamVolume(int)` (import 0x5c1860) on
+the engine object in 0xa32a14. The music stream keeps playing, so
+`mp3dec.asi` keeps decoding.
 `VideoEngine.dll` uses 9 Bink functions and renders frames into a 16-bit
 buffer (`RenderToSurface`). Videos: `Video\BB_Logo.bik`, `Intro.bik`,
 `S4.bik`, `Cut1..3.bik`, `Extro.bik` and others.

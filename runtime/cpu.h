@@ -17,7 +17,13 @@
 /* Where the guest's 4 GiB live in the host's address space: 16 TiB up,
  * free on x86-64 and ARM64 hosts alike. */
 #define MEMBASE 0x100000000000ULL
+#ifdef __TINYC__
+/* TinyCC folds MEM plus a constant into one address, then addresses it with a 32-bit displacement */
+static uint8_t *const rt_mem_tcc = (uint8_t *)MEMBASE;
+#define MEM rt_mem_tcc
+#else
 #define MEM ((uint8_t *)MEMBASE)
+#endif
 
 typedef union {
     uint32_t d;
@@ -85,6 +91,22 @@ typedef uint64_t u64u __attribute__((aligned(1), may_alias));
 typedef float f32u __attribute__((aligned(1), may_alias));
 typedef double f64u __attribute__((aligned(1), may_alias));
 
+#ifdef __TINYC__
+/* TinyCC never inlines, and these run for nearly every guest instruction */
+#define RB(a) ((uint8_t)MEM[(uint32_t)(a)])
+#define RW(a) ((uint16_t)*(u16u *)(MEM + (uint32_t)(a)))
+#define RD(a) ((uint32_t)*(u32u *)(MEM + (uint32_t)(a)))
+#define RQ(a) ((uint64_t)*(u64u *)(MEM + (uint32_t)(a)))
+#define WB(a, v) ((void)(MEM[(uint32_t)(a)] = (uint8_t)(v)))
+#define WW(a, v) ((void)(*(u16u *)(MEM + (uint32_t)(a)) = (uint16_t)(v)))
+#define WD(a, v) ((void)(*(u32u *)(MEM + (uint32_t)(a)) = (uint32_t)(v)))
+#define WQ(a, v) ((void)(*(u64u *)(MEM + (uint32_t)(a)) = (uint64_t)(v)))
+
+#define PUSH32(v) do { uint32_t _push = (v); ESP -= 4; WD(ESP, _push); } while (0)
+#define PUSH16(v) do { uint16_t _push = (v); ESP -= 2; WW(ESP, _push); } while (0)
+#define POP32() ({ uint32_t _pop = RD(ESP); ESP += 4; _pop; })
+#define POP16() ({ uint16_t _pop = RW(ESP); ESP += 2; _pop; })
+#else
 static inline uint8_t RB(uint32_t a) { return MEM[a]; }
 static inline uint16_t RW(uint32_t a) { return *(u16u *)(MEM + a); }
 static inline uint32_t RD(uint32_t a) { return *(u32u *)(MEM + a); }
@@ -98,6 +120,7 @@ static inline void PUSH32(uint32_t v) { ESP -= 4; WD(ESP, v); }
 static inline void PUSH16(uint16_t v) { ESP -= 2; WW(ESP, v); }
 static inline uint32_t POP32(void) { uint32_t v = RD(ESP); ESP += 4; return v; }
 static inline uint16_t POP16(void) { uint16_t v = RW(ESP); ESP += 2; return v; }
+#endif
 
 #ifdef __TINYC__
 static inline uint32_t BSWAP32(uint32_t v)
@@ -161,10 +184,15 @@ extern RT_DATA uint32_t *rt_shadow;
 extern RT_DATA uint32_t rt_shadow_top;
 #define SHADOW_MAX (1u << 20)
 int rt_ret_mismatch(uint32_t expected, uint32_t site);
+#ifdef __TINYC__
+#define SHADOW_PUSH(r) do { if (__builtin_expect(rt_shadow_top >= SHADOW_MAX, 0)) rt_bad_ret((r), 0); \
+    rt_shadow[rt_shadow_top++] = (r); } while (0)
+#else
 static inline void SHADOW_PUSH(uint32_t r) {
     if (__builtin_expect(rt_shadow_top >= SHADOW_MAX, 0)) rt_bad_ret(r, 0);
     rt_shadow[rt_shadow_top++] = r;
 }
+#endif
 #define CALL(fn, ret, site) do { PUSH32(ret); SHADOW_PUSH(ret); fn(); rt_shadow_top--; \
     if (__builtin_expect(cpu.last_ret != (uint32_t)(ret), 0) && rt_ret_mismatch(ret, site)) return; } while (0)
 #define CALLI(target, ret, site) do { uint32_t _t = (target); PUSH32(ret); SHADOW_PUSH(ret); rt_call(_t); \

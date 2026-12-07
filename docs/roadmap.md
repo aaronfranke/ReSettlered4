@@ -86,8 +86,8 @@ Portability: ReSettlered II (the sister project, `../ReSettlered`,
 Android and macOS ARM64 (built by its CI for macOS arm64 and x86-64), and
 measured TinyCC at about half of clang `-O2`'s speed on an Apple M4. Two
 of its findings apply here: TinyCC does not inline `static inline`
-functions, so every `RD`/`WD` is a call (emitting them as macros is the
-first thing to try), and TinyCC's ARM64 assembler has no `.incbin`. On
+functions, so every `RD`/`WD` was a call (macros under `__TINYC__` since
+2026-12-07, below), and TinyCC's ARM64 assembler has no `.incbin`. On
 ARM there is no 80-bit `long double`, so `fpreg` is `double` there
 (`runtime/cpu.h`), as in ReSettlered II.
 
@@ -122,6 +122,15 @@ Profiled on a laptop (2026-12-07, `docs/tests/performance.md`): on the
 GPU path at 800x600 TinyCC gives 25 to 30 fps and gcc 370 to 840. Half of
 TinyCC's time goes to Miles' MP3 decoder `mp3dec.asi` (2.4 % with gcc),
 37 % to GfxEngine; `MusicEnabled = 0` does not stop the decoding.
+
+Followed up on the desktop (2026-12-07, `docs/tests/performance.md`):
+the decoder takes 4 to 11 % of TinyCC's time there, on Windows and on
+Linux, so the laptop's 50 % is not reproduced; `MusicEnabled = 0` only
+mutes the music stream (`docs/game-notes.md`). The memory, stack and x87
+helpers are macros for TinyCC now: a free game at 1280x1024 runs at 44
+instead of 25 fps on Windows and 30 instead of 23 on Linux (gcc: 125).
+On Linux, `fpreg` as `double` instead of `long double` gave 37 fps
+together with the macros; that change is the owner's to decide.
 
 Owner's decision (2026-12-07), replacing the background build: no
 compiler runs while the game is played. At the first start and after an

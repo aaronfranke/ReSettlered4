@@ -19,11 +19,19 @@
 #define FSW_C2 0x0400
 #define FSW_C3 0x4000
 
+#ifdef __TINYC__
+/* macros, as TinyCC does not inline (see RD in cpu.h) */
+#define FPUSH(v) do { fpreg _fpush = (v); cpu.ftop = (cpu.ftop - 1) & 7; cpu.st[cpu.ftop] = _fpush; } while (0)
+#define FPOP() ((void)(cpu.ftop = (cpu.ftop + 1) & 7))
+#define FLD32(a) ((fpreg)*(f32u *)(MEM + (uint32_t)(a)))
+#define FLD64(a) ((fpreg)*(f64u *)(MEM + (uint32_t)(a)))
+#else
 static inline void FPUSH(fpreg v) { cpu.ftop = (cpu.ftop - 1) & 7; cpu.st[cpu.ftop] = v; }
 static inline void FPOP(void) { cpu.ftop = (cpu.ftop + 1) & 7; }
 
 static inline fpreg FLD32(uint32_t a) { return (fpreg)*(f32u *)(MEM + a); }
 static inline fpreg FLD64(uint32_t a) { return (fpreg)*(f64u *)(MEM + a); }
+#endif
 #ifdef FPREG_80
 static inline fpreg FLD80(uint32_t a) { fpreg v = 0; memcpy(&v, MEM + a, 10); return v; }
 #else
@@ -39,8 +47,13 @@ static inline fpreg FLD80(uint32_t a) {
     return (se & 0x8000) ? -v : v;
 }
 #endif
+#ifdef __TINYC__
+#define FST32(a, v) ((void)(*(f32u *)(MEM + (uint32_t)(a)) = (float)(v)))
+#define FST64(a, v) ((void)(*(f64u *)(MEM + (uint32_t)(a)) = (double)(v)))
+#else
 static inline void FST32(uint32_t a, fpreg v) { *(f32u *)(MEM + a) = (float)v; }
 static inline void FST64(uint32_t a, fpreg v) { *(f64u *)(MEM + a) = (double)v; }
+#endif
 #ifdef FPREG_80
 static inline void FST80(uint32_t a, fpreg v) { memcpy(MEM + a, &v, 10); }
 #else

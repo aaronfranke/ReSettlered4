@@ -247,7 +247,9 @@ for the compiler decision, then threads and sound.
    TinyCC 14, hybrid (GfxEngine by gcc, rest TinyCC) 51 fps at 13 s of
    gcc. On a laptop with the GPU path (2026-12-07,
    `docs/tests/performance.md`): TinyCC 25 to 30 fps, gcc 370 to 840;
-   half of TinyCC's time is Miles' MP3 decoder, even with the music off. Proposal to the owner: compile only hot code (GfxEngine plus a
+   half of TinyCC's time is Miles' MP3 decoder, even with the music off
+   (on the desktop 4 to 11 %; with TinyCC's helpers as macros 44 fps on
+   Windows, 2026-12-07). Proposal to the owner: compile only hot code (GfxEngine plus a
    "hot list" of S4_Main functions in the config) optimised, the rest with
    TinyCC. The experiment's pieces were in the scratch folder only:
    `module_tcc.c` skipped the GfxEngine files and `tcc_add_symbol`-ed
@@ -316,10 +318,14 @@ owner 2026-12-07; docs/launcher.md step 3). The CI builds them on every push
 the pre-release "nightly", releases for tags v*). Next, the owner's go
 (2026-12-07, docs/roadmap.md milestone 5): the hot parts compiled once by
 a shipped gcc in the launcher's visible translation step, the rest with
-TinyCC, no compiler while playing. First why `mp3dec.asi` takes half of
-TinyCC's time (docs/tests/performance.md), then the profile and the hot
-list with measurements, then gcc in the packages (Windows and Linux) and
-the launcher's step. Later: updates, maybe an in-game language choice as
+TinyCC, no compiler while playing. The decoder question is answered
+(docs/tests/performance.md, Desktop): 4 to 11 % on the desktop, not half;
+`MusicEnabled = 0` only mutes the stream; TinyCC's helpers as macros made
+the TinyCC build 75 % faster on Windows (25 to 44 fps in a game). Open:
+`fpreg` as `double` on x86-64 Linux (owner's decision, measured 30 to
+37 fps there), the laptop run again with the macros. Next the profile
+and the hot list with measurements, then gcc in the packages (Windows
+and Linux) and the launcher's step. Later: updates, maybe an in-game language choice as
 a patch, experimental Android.
 
 The map that "no longer scrolled" (owner, 2026-12-06)

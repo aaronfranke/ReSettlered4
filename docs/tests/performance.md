@@ -1,10 +1,13 @@
-# Performance on a laptop (2026-12-07)
+# Performance (2026-12-07)
 
 Frame rates of the TinyCC build (`make tcc`, the program for players) and
-the gcc build (`make`) on a slower machine than the development desktop,
-with the profiler's view of where the time goes.
+the gcc build (`make`), with the profiler's view of where the time goes:
+first on a laptop, then on the development desktop, where the laptop's
+MP3 decoder finding was followed up.
 
-## Hardware
+## Laptop
+
+### Hardware
 
 | Part | |
 |---|---|
@@ -15,7 +18,7 @@ with the profiler's view of where the time goes.
 The system was Linux on x86-64, where `fpreg` is `long double`
 (`runtime/cpu.h`).
 
-## Method
+### Method
 
 - Code of 2c6eb2f. The first two runs were one pull earlier (a95835c with
   the same fix); the commits in between change the launcher, the game
@@ -33,7 +36,7 @@ The system was Linux on x86-64, where `fpreg` is `long double`
   `--exit-after 140000`. A sampler read per-thread CPU time, the core and
   the clock every 5 s.
 
-## Results
+### Results
 
 | Build | Settings | fps in the game | Profile in the game |
 |---|---|---|---|
@@ -52,19 +55,17 @@ Screenshots of every run showed the map drawn right. In the gcc run the
 view moved much further: `--drag` moves at most one step per pass of the
 message loop, so a slow run scrolls less.
 
-## Findings
+### Findings
 
 1. TinyCC's code is the limit, not the hardware. All work runs on one host
    thread at about 100 %, always on a P-core at 4.2 to 4.3 GHz, with no
    thermal throttling. gcc's build is 13 to 30 times faster on the same
    path.
 2. With TinyCC, half the time goes to `mp3dec.asi`, Miles' MP3 decoder;
-   with gcc it takes 2.4 %. Why this decoder suffers most is open. To
-   check: its share of x87 code, the `long double` maths calls that
-   `runtime/fpu.h` makes on x86-64 Linux, and TinyCC not inlining
-   `static inline` helpers.
+   with gcc it takes 2.4 %. Not reproduced on the desktop (below).
 3. `MusicEnabled = 0` does not stop the decoding: the same frame rate, the
-   same 50 % in `mp3dec.asi`.
+   same 50 % in `mp3dec.asi`. The game only mutes the music stream
+   (`docs/game-notes.md`, Sound and video path).
 4. Hardware landscape with software objects costs most: GfxEngine reads
    the 3D surface back from the card every frame, and its `Lock` loop at
    0x18c04910 takes 62.7 % (`docs/game-notes.md`, The hardware path in
@@ -73,8 +74,73 @@ message loop, so a slow run scrolls less.
    `LandscapeHardware = 1` and `ObjectHardware = 0`. Seen with a copy whose
    `Config` holds only `MiscData1.cfg`.
 
-## Not measured
+### Not measured
 
 - A window: presenting and scaling to the display's resolution.
 - The full software renderer (both flags 0).
 - Windows on this hardware.
+
+## Desktop: the MP3 decoder and TinyCC's helpers
+
+### Setup
+
+| Part | |
+|---|---|
+| CPU | AMD Ryzen 7 5800X3D: 8 cores, 16 threads |
+| Windows | Windows 11 |
+| Linux | Ubuntu 26.04 in WSL 2 on the same machine, SDL3 3.4.22 built without X11 and Wayland, the program built from source there with `make tcc` |
+
+- Headless, a fresh `--user-dir` for every run, the game folder's own
+  `Config/GameSettings.cfg` (`LandscapeHardware = 1`,
+  `ObjectHardware = 1`, `MusicEnabled = 1`). The TinyCC builds compile
+  the same `gen/` (`--gen`).
+- Main menu: `--profile` from 40 to 60 s. The menu is held at 32 fps, so
+  most of its samples are waiting; the decoder's share is real work, about
+  the same amount every second.
+- Free game: the laptop's chain at 1280x1024, `--profile` from 90 to
+  130 s, no scrolling.
+
+### Results
+
+| System | Build | fps in the game | `mp3dec.asi` in the menu | `mp3dec.asi` in the game | TinyCC compiling `gen/` at start |
+|---|---|---|---|---|---|
+| Windows | TinyCC, helpers as functions | 25 | 7.3 % | 6.2 % | 4.8 s |
+| Windows | TinyCC, helpers as macros | 44 | 5.3 % | 4.0 % | 4.9 s |
+| Windows | gcc `-O1` | 125 | | 0.5 % | |
+| Linux | TinyCC, helpers as functions | 23 | 10.5 % | 11.0 % | 2.9 s |
+| Linux | TinyCC, `fpreg` as `double` | 26 | 7.4 % | 7.6 % | 2.9 s |
+| Linux | TinyCC, helpers as macros | 30 | 8.7 % | 9.5 % | 4.4 s |
+| Linux | TinyCC, macros and `double` | 37 | 6.6 % | 6.1 % | 4.4 s |
+
+In the game the rest goes to GfxEngine (55 to 68 % with TinyCC, 86 %
+with gcc), S4_Main (15 to 20 %) and Miles' mixer in `mss32.dll` (10 to
+16 %). The `double` rows on Linux are an experiment: `runtime/cpu.h`
+still makes `fpreg` a `long double` there. Screenshots of the game runs
+showed the map drawn right in every build.
+
+### Findings
+
+1. The laptop's 50 % is not reproduced: on this machine the decoder takes
+   4 to 11 % of TinyCC's time, on Windows and on Linux. On Linux,
+   `long double` makes it about 1.4 times slower than `double`. Whether
+   TinyCC's x87 code costs more on the laptop's Intel CPU is open; the
+   laptop run is to be repeated with the macros.
+2. TinyCC does not inline `static inline` functions, so `RD`, `WD`,
+   `PUSH32`, `POP32`, `SHADOW_PUSH` and the x87 loads and stores were
+   calls in nearly every translated instruction. As macros under
+   `__TINYC__` (`runtime/cpu.h`, `runtime/fpu.h`) the free game runs 75 %
+   faster on Windows and 30 % faster on Linux; gcc's code does not
+   change.
+3. TinyCC folds `MEM` plus a constant address into one 64-bit constant
+   and addresses memory with it as a 32-bit displacement (`gen_modrm_impl`
+   in `x86_64-gen.c` takes the constant as an `int`), so `RD(0x78031038)`
+   as a macro read the wrong place. For TinyCC, `MEM` is a `static const`
+   pointer, which it does not fold.
+4. With the macros, TinyCC on Linux takes 4.4 s instead of 2.9 s to
+   compile `gen/` at start; on Windows it stays at 4.9 s. Why the two
+   differ was not checked.
+
+### Not measured
+
+- The laptop with the macros.
+- A window.

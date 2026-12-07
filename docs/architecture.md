@@ -123,9 +123,11 @@ Output in `gen/`: `funcs.h`, `code_NNN.c` (150 functions per file),
 `hot/code_NNN.c` (the hot functions, 8 per file, see Start),
 `functable.c` (address to function, sorted), `modules.c` (name, file,
 sha256, base, size, entry of each module), `analysis.log` (rejected
-candidates with the reason, and every gap of 16 bytes or more in the code
-that the analysis did not reach). The recompiler prints the coverage per
-module (collected in `coverage.md`).
+candidates with the reason, how the code bytes split into reached,
+padding, data and not reached, every stretch of 16 bytes or more of code
+the analysis did not reach, and those a pointer in the data names). The
+recompiler prints the coverage per module, the share of the code with
+padding and data left out (collected in `coverage.md`).
 
 ## The runtime (`runtime/`)
 

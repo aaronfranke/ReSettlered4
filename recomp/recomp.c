@@ -135,6 +135,166 @@ static char *c_string(const char *s)
     return b.s;
 }
 
+enum { B_MISSED, B_REACHED, B_DATA, B_PADDING };
+
+typedef struct {
+    uint64_t reached, padding, data, missed, pointed;
+} Coverage;
+
+/* the no-op instructions VC6 puts between a function's last jump and its switch table */
+static size_t filler_len(const uint8_t *p, size_t n)
+{
+    static const struct {
+        uint8_t len, b[7];
+    } fill[] = {
+        {7, {0x8d, 0xa4, 0x24, 0, 0, 0, 0}}, {6, {0x8d, 0x9b, 0, 0, 0, 0}}, {4, {0x8d, 0x64, 0x24, 0}},
+        {3, {0x8d, 0x49, 0}}, {2, {0x8b, 0xff}}, {2, {0x8b, 0xc0}}, {1, {0x90}},
+    };
+    for (size_t i = 0; i < sizeof fill / sizeof *fill; i++)
+        if (fill[i].len <= n && !memcmp(p, fill[i].b, fill[i].len))
+            return fill[i].len;
+    return 0;
+}
+
+static bool all_fillers(const uint8_t *p, size_t n)
+{
+    size_t k;
+    while (n && (k = filler_len(p, n)) != 0) {
+        p += k;
+        n -= k;
+    }
+    return !n;
+}
+
+static void mark_tables(const Map *tables, uint32_t lo, uint32_t size, uint8_t *cls)
+{
+    for (size_t i = 0; i < tables->cap; i++) {
+        if (tables->state[i] != 1)
+            continue;
+        const Table *t = tables->vals[i];
+        uint64_t start = (uint64_t)tables->keys[i] + 4 * t->first - 4 * (uint64_t)t->below;
+        for (uint64_t a = start; a < start + 4 * t->n; a++)
+            if (a >= lo && a - lo < size && cls[a - lo] == B_MISSED)
+                cls[a - lo] = B_DATA;
+    }
+}
+
+/* Sorts every byte of the module's code sections into reached instructions,
+ * padding, data (switch tables and their byte index tables, also those of code
+ * nothing reaches) and code the analysis missed, and logs every missed
+ * stretch of 16 bytes or more. Padding and data are no code: the coverage the
+ * recompiler prints is reached / (reached + missed). */
+static Coverage code_coverage(Module *m, Buf *log)
+{
+    Coverage c = {0};
+    Map starts = {0};           /* missed stretch -> its length */
+    for (int s = 0; s < m->pe.nsec; s++) {
+        const PESection *sec = &m->pe.sec[s];
+        if (!(sec->flags & (PE_SCN_CODE | PE_SCN_EXEC)) || !sec->vsize)
+            continue;
+        uint32_t lo = m->base + sec->rva, size = sec->vsize;
+        const uint8_t *p = m->mem + sec->rva;
+        uint8_t *cls = xcalloc(size, 1);
+        for (size_t k = 0; k < m->an.insns.cap; k++) {
+            if (m->an.insns.state[k] != 1)
+                continue;
+            const Insn *in = m->an.insns.vals[k];
+            for (uint32_t a = in->addr; a < INSN_END(in); a++)
+                if (a >= lo && a - lo < size)
+                    cls[a - lo] = B_REACHED;
+        }
+        mark_tables(&m->an.tables, lo, size, cls);
+        mark_tables(&m->an.call_tables, lo, size, cls);
+        for (size_t k = 0; k < m->an.img.table_bytes.cap; k++) {
+            uint32_t a = m->an.img.table_bytes.keys[k];
+            if (m->an.img.table_bytes.state[k] == 1 && a >= lo && a - lo < size && cls[a - lo] == B_MISSED)
+                cls[a - lo] = B_DATA;
+        }
+        /* two or more dwords in a row pointing into code: a table of code nothing reaches */
+        for (uint32_t i = 0; i + 8 <= size; i++) {
+            uint32_t n = 0, v;
+            while (i + 4 * n + 4 <= size && !memchr(cls + i + 4 * n, B_REACHED, 4) &&
+                   img_u32(&m->an.img, lo + i + 4 * n, &v) && img_is_code(&m->an.img, v))
+                n++;
+            if (n >= 2) {
+                memset(cls + i, B_DATA, 4 * n);
+                i += 4 * n - 1;
+            }
+        }
+        /* a byte index table follows its dword table and holds slot numbers;
+         * fillers before a table align it */
+        for (uint32_t i = 0; i < size;) {
+            if (cls[i] != B_DATA) {
+                i++;
+                continue;
+            }
+            uint32_t j = i;
+            while (j < size && cls[j] == B_DATA)
+                j++;
+            uint32_t b = i;
+            while (b > 0 && cls[b - 1] == B_MISSED)
+                b--;
+            if (i - b <= 7 && all_fillers(p + b, i - b))
+                memset(cls + b, B_PADDING, i - b);
+            uint32_t slots = (j - i) / 4;
+            while (j < size && cls[j] == B_MISSED && p[j] <= slots)
+                cls[j++] = B_DATA;
+            i = j;
+        }
+        /* int3 and nop runs at either end of a missed stretch align functions;
+         * zeros run to the section's end */
+        for (uint32_t i = 0; i < size;) {
+            if (cls[i] != B_MISSED) {
+                i++;
+                continue;
+            }
+            uint32_t j = i;
+            while (j < size && cls[j] == B_MISSED)
+                j++;
+            uint32_t a = i, b = j;
+            while (a < b && (p[a] == 0xcc || p[a] == 0x90))
+                cls[a++] = B_PADDING;
+            while (b > a && (p[b - 1] == 0xcc || p[b - 1] == 0x90 || (j == size && p[b - 1] == 0)))
+                cls[--b] = B_PADDING;
+            if (b > a) {
+                map_put(&starts, lo + a, (void *)(uintptr_t)(b - a));
+                if (b - a >= 16)
+                    buf_addf(log, "gap 0x%08x+0x%x: %02x %02x %02x %02x %02x %02x %02x %02x\n", lo + a, b - a, p[a],
+                             p[a + 1], p[a + 2], p[a + 3], p[a + 4], p[a + 5], p[a + 6], p[a + 7]);
+            }
+            i = j;
+        }
+        for (uint32_t i = 0; i < size; i++) {
+            switch (cls[i]) {
+            case B_REACHED: c.reached++; break;
+            case B_DATA: c.data++; break;
+            case B_PADDING: c.padding++; break;
+            default: c.missed++; break;
+            }
+        }
+        free(cls);
+    }
+    /* missed code a pointer in the data sections names: a function the analysis lost */
+    for (int s = 0; s < m->pe.nsec; s++) {
+        const PESection *sec = &m->pe.sec[s];
+        if (sec->flags & (PE_SCN_CODE | PE_SCN_EXEC))
+            continue;
+        for (uint32_t i = 0; i + 4 <= sec->vsize; i++) {
+            uint32_t v;
+            if (img_u32(&m->an.img, m->base + sec->rva + i, &v) && map_has(&starts, v)) {
+                buf_addf(log, "missed 0x%08x, named at 0x%08x\n", v, m->base + sec->rva + i);
+                c.pointed += (uintptr_t)map_get(&starts, v);
+                map_del(&starts, v);
+            }
+        }
+    }
+    map_free(&starts);
+    buf_addf(log, "code bytes: %llu reached, %llu not reached (%llu of them named in data), %llu padding, %llu data\n",
+             (unsigned long long)c.reached, (unsigned long long)c.missed, (unsigned long long)c.pointed,
+             (unsigned long long)c.padding, (unsigned long long)c.data);
+    return c;
+}
+
 void recomp_run(const char *game_dir, const char *out_dir, const char *config_dir)
 {
     char *list_path = path_join(config_dir, "modules.json");
@@ -183,6 +343,7 @@ void recomp_run(const char *game_dir, const char *out_dir, const char *config_di
     Map all_funcs = {0};        /* guest address -> 1, over all modules */
     U32Vec all_hooks = {0};     /* patch hook sites, over all modules */
     int total_unimpl = 0;
+    uint64_t all_reached = 0, all_missed = 0;
     for (size_t i = 0; i < nmods; i++) {
         Module *m = &mods[i];
         U32Vec extra = {0}, noret = {0};
@@ -214,47 +375,13 @@ void recomp_run(const char *game_dir, const char *out_dir, const char *config_di
             vec_push(&all_hooks, cfg_u32(at));
         }
         prog_solve(&m->prog, true);
-        uint64_t covered = 0, code = 0;
-        for (size_t k = 0; k < m->an.insns.cap; k++)
-            if (m->an.insns.state[k] == 1)
-                covered += (uint64_t)((const Insn *)m->an.insns.vals[k])->size;
-        for (int s = 0; s < m->pe.nsec; s++)
-            if (m->pe.sec[s].flags & (PE_SCN_CODE | PE_SCN_EXEC))
-                code += m->pe.sec[s].vsize;
-        /* Unreached stretches of code, for finding what the analysis misses:
-         * a VC6 prologue (55 8b ec) at the start of one is a lost function. */
-        size_t ni;
-        uint32_t *ia = map_sorted_keys(&m->an.insns, &ni);
-        for (int s = 0; s < m->pe.nsec; s++) {
-            const PESection *sec = &m->pe.sec[s];
-            if (!(sec->flags & (PE_SCN_CODE | PE_SCN_EXEC)))
-                continue;
-            uint32_t cur = m->base + sec->rva, end = cur + sec->vsize;
-            for (size_t k = 0; k <= ni; k++) {
-                uint32_t next = k < ni ? ia[k] : end;
-                if (next < cur || next > end)
-                    continue;
-                if (next - cur >= 16) {
-                    const uint8_t *p = m->mem + (cur - m->base);
-                    size_t skip = 0;
-                    while (skip < next - cur && (p[skip] == 0xcc || p[skip] == 0x90))
-                        skip++;
-                    if (next - cur - skip >= 16)
-                        buf_addf(&log, "gap 0x%08x+0x%x: %02x %02x %02x %02x %02x %02x %02x %02x\n", cur + (uint32_t)skip,
-                                 next - cur - (uint32_t)skip, p[skip], p[skip + 1], p[skip + 2], p[skip + 3],
-                                 p[skip + 4], p[skip + 5], p[skip + 6], p[skip + 7]);
-                }
-                if (k < ni) {
-                    const Insn *in = map_get(&m->an.insns, ia[k]);
-                    if (INSN_END(in) > cur)
-                        cur = INSN_END(in);
-                }
-            }
-        }
-        free(ia);
-        printf("%-20s %zu functions, %zu instructions (%.1f%% of the code bytes), %zu jump tables\n", m->name,
-               m->prog.nentries, m->an.insns.n, code ? 100.0 * (double)covered / (double)code : 0.0,
-               m->an.tables.n);
+        Coverage cov = code_coverage(m, &log);
+        all_reached += cov.reached;
+        all_missed += cov.missed;
+        printf("%-20s %zu functions, %zu instructions, %.1f%% of the code (%.1f KiB not reached), %zu jump tables\n",
+               m->name, m->prog.nentries, m->an.insns.n,
+               cov.reached + cov.missed ? 100.0 * (double)cov.reached / (double)(cov.reached + cov.missed) : 0.0,
+               (double)cov.missed / 1024.0, m->an.tables.n);
         for (size_t k = 0; k < m->prog.nentries; k++) {
             if (map_has(&all_funcs, m->prog.sorted_entries[k]))
                 rc_fatal("function 0x%08x is in two modules", m->prog.sorted_entries[k]);
@@ -465,7 +592,8 @@ void recomp_run(const char *game_dir, const char *out_dir, const char *config_di
     write_text(out_dir, "analysis.log", &log);
 
     printf("%zu functions in %zu files, %zu of them hot (%zu by jumps) in %zu files, %d untranslated instructions "
-           "(rt_unimpl)\n",
-           nfuncs, nfiles + nhotfiles, hot_count, hot_by_jump, nhotfiles, total_unimpl);
+           "(rt_unimpl), %.1f%% of the code\n",
+           nfuncs, nfiles + nhotfiles, hot_count, hot_by_jump, nhotfiles, total_unimpl,
+           all_reached + all_missed ? 100.0 * (double)all_reached / (double)(all_reached + all_missed) : 0.0);
     free(funcs);
 }

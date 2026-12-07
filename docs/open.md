@@ -262,9 +262,12 @@ is the current one. Tick a box in the commit that finishes it.
 
 ## Known gaps
 
-- [ ] Coverage: 9.7 % of `S4_Main.exe`'s code bytes unreached,
-      `MapAccess.dll` about half, `SaveGameAccess.dll` 49 %,
-      `S4_BBGCClient.dll` 79 %, `EconomyAI.dll` 84 % (`docs/coverage.md`)
+- [x] Coverage counts code only: padding and data in the code sections
+      are left out (`S4_Main.exe` 96.9 % instead of 90.3 %)
+- [ ] Coverage: 52 KiB of `S4_Main.exe`'s code not reached, 82 bytes of
+      it named by a pointer in the data; `MapAccess.dll` and
+      `SaveGameAccess.dll` about half, 8.4 KiB of functions in each that
+      nothing calls (`docs/coverage.md`)
 - [ ] Code page 1252 is treated as Latin-1 outside GDI text
 - [ ] Typed text (`WM_CHAR`) is 1252 only; Polish, Czech and Hungarian
       need 1250

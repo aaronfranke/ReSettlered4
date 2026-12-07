@@ -142,5 +142,25 @@
 #define IMP_GUI_SELECT 0x5c12b8u
 #define IMP_GUI_RESET_RADIOS 0x5c1290u
 #define IMP_GUI_ENABLE 0x5c1298u
+#define IMP_GUI_VISIBILITY 0x5c124cu
+
+/* The main menu (menu.c): IGuiEngine::Init (this, IGfxEngine *, CGfxManager *, set, int,
+ * callback, language), stdcall, the one place a set reaches GuiEngine; the menus' set is
+ * Menu\GUISetStartscreens.dat, whose dialog 0 is the main menu. f_0053f1d0 builds it:
+ * the state, the column's labels and which rows show, the copyright line (0x540257:
+ * "(c) " and text 0x466) and the version (0x53ff5e). */
+#define FN_GUI_INIT 188075d0
+#define FN_MAIN_MENU 0053f1d0
+#define MENU_COPYRIGHT 0x9f3u
+#define MENU_VERSION 0x9ebu
+/* which extras the copy has (0 to 15); a row's byte "shown" at + 0xc0 * row + 12 * state */
+#define MENU_STATE 0xa161a8u
+#define MENU_ROW_SHOWN 0xa158b0u
+/* the main menu dialog's callback, cdecl (kind, control | flags << 16, tooltip): kind 3 a click */
+#define FN_MENU_EVENT 00540420
+#define MENU_EVENT_CLICK 3u
+/* cdecl (n): the menus' sound n, 2 the click every button of the column makes */
+#define FN_MENU_SOUND 0x5723d0u
+#define MENU_SOUND_CLICK 2u
 
 #endif

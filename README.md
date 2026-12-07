@@ -33,6 +33,11 @@ from there on your machine and lets the bundled GCC compile the parts
 that run most (see [The launcher build](#the-launcher-build)). The game
 stays where it is installed and is only read. The packages are not
 signed: Windows SmartScreen wants "More info", then "Run anyway".
+Once installed, the launcher looks for a newer version at every start, on
+the channel the package came from (releases or nightly), and offers it on
+its main page; under Settings it can follow the other channel instead, or
+not look at all. The installer and the Linux tar.gz update themselves;
+the zip shows the release's page.
 
 ## Status
 
@@ -48,8 +53,11 @@ signed: Windows SmartScreen wants "More info", then "Run anyway".
 | Resolutions of the monitor, fullscreen, borderless, window | built: the rebuilt graphics panel changes the size in a running game; the display modes not yet seen on a real screen |
 | The side panel above 1024 lines | its last box, with the small view, grows to the screen's bottom |
 | Game language (all languages of the copy the runtime can show) | works; chosen in the launcher |
+| ReSettlered IV's line (system, revision) on the game's main menu, above its copyright | works |
+| Patches from the game's main menu (a button above Exit) | built, the owner tests |
 | Patches page in the launcher | works |
 | Launcher window (`make tcc`): game folder, translation, GCC step, Play, Settings, Patches, Tools | works on Windows; offscreen on Linux |
+| Launcher updates from GitHub (releases or nightly) | built; tried on Windows against a stand-in, not yet with a real release or on Linux |
 | Packages: Windows installer and zip, Linux tar.gz, built by GitHub Actions | built for every push to `main` and every tag `v*`; the installer with GCC not tried yet |
 | Multiplayer (LAN) | not yet |
 | Map editor | not supported |
@@ -166,8 +174,9 @@ The first start asks for the folder Die Siedler IV is installed in and
 translates the game, with a bar for each step. Afterwards the window is
 the game's own main menu, built from the pictures of your copy: Play,
 Settings (language, game language, graphics card or software, how much
-the log records), Patches (below) and Tools (another game folder,
-translating again, opening the saved games, the data folder and the log).
+the log records, the update channel), Patches (below) and Tools (another
+game folder, translating again, opening the saved games, the data folder
+and the log, looking for updates).
 Back is the gem at the bottom right, as on the game's own pages. The
 window hides while the game runs and comes back when it ends; an error
 opens a window with the game's message.
@@ -203,23 +212,25 @@ Metal, with shaders compiled ahead of time in `runtime/gpu_shaders.h`).
 Without a usable card, or with `software_render` on (launcher, Settings),
 the game's own software renderer draws instead. The game's own default
 for a fresh install, landscape on the card and objects in software, reads
-every frame back from the card and is slow; `no_render_mix` (on) keeps
-the objects on the card whenever the landscape is.
+every frame back from the card and is slow, so the runtime always keeps
+the objects on the card whenever the landscape is (`no_render_mix`).
 
 ### Modern resolutions
 
-The game's graphics panel offers 800x600, 1024x768 and 1280x1024. With
-"Resolution and graphics settings" (`modern_display`, on) the panel
-behind the computer icon in the side panel is rebuilt: every size the monitor reports plus the game's
+The game's graphics panel offers 800x600, 1024x768 and 1280x1024. The
+runtime always rebuilds the panel behind the computer icon in the side
+panel (`modern_display`): every size the monitor reports plus the game's
 800x600, 1024x768 and 1280x1024, three at a time with arrows to page
 through them; fullscreen, borderless or a window; one switch for graphics
 card or software, with texture quality and filtering as before. Apply
 changes the size at once, through the game's own resolution change, also
 in a running game. The game's GUI is laid out for at most 1024 lines;
 above that the side panel's last box, the one with the small view of the
-map, grows to the screen's bottom and its view shows as much more.
-Switched off, the panel, the sizes and the window are as the game shipped
-them. How it works: [docs/graphics.md](docs/graphics.md).
+map, grows to the screen's bottom and its view shows as much more. This
+is no patch and has no switch: the game needs it on a modern screen. The
+game draws its menus at 800x600; with a size chosen they are scaled into
+it, so the screen and the window keep that size from the menu to the map.
+How it works: [docs/graphics.md](docs/graphics.md).
 
 ### Game language
 
@@ -234,7 +245,10 @@ rebuilt graphics panel speaks every one of these languages too.
 ### Patches
 
 The launcher's Patches page lists every change to the game that a player
-switches, four to a page. What is not ticked plays as in the original.
+switches, written on the game's parchment and turned with its gems. The
+game's main menu has the same page behind its Patches button, above Exit;
+there a change applies at once, and one that needs a restart offers it.
+What is not ticked plays as in the original.
 The list is in `runtime/patchlist.h`; `--set KEY=0` or `1` overrides it
 for one start.
 
@@ -243,8 +257,6 @@ for one start.
 | Dragging with the right button / Ziehen mit der rechten Maustaste | `drag_scroll` | on | the right button drags the map also when scrolling at the screen border is on |
 | Grab the map / Karte greifen | `drag_board` | on | the right button grabs the map as in ReSettlered II: the map follows the pointer, which stays free |
 | Skip intro / Intro überspringen | `skip_intro` | off | no Ubisoft or Blue Byte logo and no opening cinematic: the game starts in the main menu |
-| Objects in hardware with the landscape / Objekte mit der Landschaft auf Hardware | `no_render_mix` | on | when the landscape runs on the graphics card, the objects do too |
-| Resolution and graphics settings / Auflösung und Grafikeinstellungen | `modern_display` | on | the rebuilt graphics panel, the monitor's sizes, the display modes (above) |
 
 `software_render` (off) is under Settings, as "graphics card or software".
 

@@ -89,7 +89,9 @@ Nothing derived from the game is distributed, as with the repository.
    malware). SDL's background flag would hide them too, but its processes
    then always report exit code 0. The owner translated again on Windows
    (2026-12-07): no console window, and the module was built. A build from uncommitted changes (`+` in its revision)
-   translates at every start. The configs come along in `tcc/config/`.
+   translates once after each build: the program file's time is part of
+   the stamp in `gen/source.txt` (until 2026-12-07 such a build
+   translated at every start, gcc included). The configs come along in `tcc/config/`.
    Measured: translating 6.2 s, compiling 3.6 s, so about 10 s from
    start to the game's first window. The log goes to `resettlered4.log`
    in the user folder (the run before in `resettlered4-previous.log`),
@@ -143,9 +145,12 @@ Nothing derived from the game is distributed, as with the repository.
      patch hands to the game; the main page's logo follows it (picture
      130 for German, 131 otherwise). A click fires only one button, so a
      window it opens does not take the same click. Patches: the comfort group of `runtime/patchlist.h` with a
-     tick and a line on each (`drag_scroll`, `drag_board`, `skip_intro`,
-     `no_render_mix`, `modern_display` as "Resolution and graphics
-     settings"), four to a page. The page is turned with the gems of the
+     tick and a line on each (`drag_scroll`, `drag_board`, `skip_intro`;
+     `no_render_mix` and `modern_display` were on it until the owner made
+     them always on, 2026-12-07). With the game's pictures they are written in
+     ink on the game's parchment (roll 214, sheet 216, rod 215), as many as
+     the sheet holds above the gems (owner, 2026-12-07: on the moss the small
+     lines were hard to read); without them, four to a page. The page is turned with the gems of the
      bar at the bottom right, as on the game's own pages (owner,
      2026-12-07): pictures 65 and 67 of `Gfx/0.gfx` (66 and 68 pressed),
      43 by 65, at 512,516 and 679,516 as measured on the game's map
@@ -224,9 +229,62 @@ Nothing derived from the game is distributed, as with the repository.
    nothing behind but the data folder. Not looked at yet: the wizard's
    pages on screen.
 5. **The optimising compiler in the background** (roadmap 5).
-6. **Updates** from the GitHub releases, as in ReSettlered II.
+6. **Updates** (built 2026-12-07; tested on Windows against a stand-in,
+   not yet against GitHub or on Linux): `runtime/update.c`, after
+   ReSettlered II's. A look at every start of the launcher, a line and
+   buttons on the main page, a page with the download's progress, and
+   the launcher quits once the new version takes over. Settings has
+   "Updates: stable / nightly / off", Tools "Check for updates".
+   - The channel (owner, 2026-12-07): unless the player chose one, a
+     package follows where it came from. `tools/package.sh` writes its
+     version into `version.txt` beside the program: `v0.1.0` follows the
+     releases, `nightly-...` (and a tag with a hyphen) the nightly. A
+     program without `version.txt`, built from the source, never looks
+     (Tools says git updates it).
+   - The launcher reads the channel's release through the GitHub API
+     (`releases/latest` or `releases/tags/nightly`) and the line the CI
+     writes into its notes, `<!-- resettlered-build sha=... time=...
+     version=... -->`: a commit other than its own and made later
+     (`rt_revision_time`) is newer. The system's `curl` fetches, as a
+     background process, which opens no console window and gives no exit
+     code, so curl writes its result and its error into files in
+     `<data folder>/update/`.
+   - Windows: the installer runs with `/SILENT /RELAUNCH=1` over the
+     installed program and starts it again (`installer.iss`, the
+     `Relaunch` check). Only a program the installer put there updates
+     itself (`unins000.exe` beside it).
+   - Linux (owner, 2026-12-07: both): the main page always offers the
+     release's page; where the package's folder and the one above it can
+     be written, Update also downloads the tar.gz, unpacks it into
+     `.<folder>.update` beside the program's folder, swaps the folders
+     (`<folder>.old` keeps the old version) and starts the new program.
+     The next start removes both leftovers (`update_tidy`).
+   - A zip on Windows, or a Linux folder this user cannot write, gets the
+     release's page only.
+   - A build older than the one that ran last says so once ("Older
+     version", with both dates; `last_build` in `settings.ini`), as in
+     ReSettlered II.
+   - Tests: `S4R_UPDATE_URL` points the launcher at a stand-in, a folder
+     with `releases/latest` and `releases/tags/nightly` and `file://`
+     URLs in them; test scripts look only with it. Tested so on Windows
+     (offscreen): the line and both buttons on the main page, Update
+     downloading and starting the stand-in installer with the arguments
+     above, the launcher quitting.
 7. **The game's pictures** behind the pages, and the Patches page inside
-   the game.
+   the game (built 2026-12-07; owner: only Patches, no settings page in
+   the game). A Patches button above Exit in the game's main menu
+   (`patches/s4/menu.c`) calls `video_patches_page`, which hands the
+   game's window and renderer to `launcher_patches_page`: `ui_attach`
+   draws on them without the logical presentation, the page runs its
+   own loop and lets the game's other threads run between frames, and
+   the game's last frame comes back when the page is left with the gem
+   or Escape. Both builds link the launcher's code for it. In the game a
+   change applies at once; a patch read only at the start (`skip_intro`,
+   `at_start` in `runtime/patchlist.h`) brings "takes effect when the
+   game starts again" and Restart now on its sheet: the game ends with
+   code 75 (`RT_EXIT_RESTART`) and the launcher starts it again, or
+   without the launcher the program starts itself with its command
+   line.
 8. **The GOG installer as a source** (owner's wish, 2026-12-06, optional
    and later): besides an installed game folder, the launcher takes the
    offline installer from GOG (`setup_settlers_4_gold_*.exe` in the

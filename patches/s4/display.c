@@ -1,6 +1,5 @@
-/* modern_display: the rebuilt graphics panel and the size the player chose from the monitor's
- * modes. The game keeps Screenmode 3, so with the patch off it runs at 1280x1024 as it
- * shipped and shows its own panel. */
+/* modern_display, always on: the rebuilt graphics panel and the size the player chose from the
+ * monitor's modes, which GfxEngine's mode 3 becomes (without a choice it stays 1280x1024). */
 #include <stdio.h>
 #include <string.h>
 
@@ -11,8 +10,7 @@ MOD_HOOK(HOOK_GFX_MODE_SIZE)
 {
     int w = settings_get(SET_DISPLAY_WIDTH, 0), h = settings_get(SET_DISPLAY_HEIGHT, 0);
     /* the runtime's DirectDraw takes modes up to 4096 lines and columns */
-    if (!patch_on(P_MODERN_DISPLAY) || RD(ESI + RENDER_CONFIG_MODE) != MODE_FOR_CHOSEN_SIZE || w < 640 || h < 480 ||
-        w > 4096 || h > 4096)
+    if (RD(ESI + RENDER_CONFIG_MODE) != MODE_FOR_CHOSEN_SIZE || w < 640 || h < 480 || w > 4096 || h > 4096)
         return 0;
     EBP = (uint32_t)w;
     EBX = (uint32_t)h;
@@ -279,8 +277,7 @@ static uint32_t rebuild_set(uint32_t set)
 
 MOD_HOOK(HOOK_GUI_SET_LOADED)
 {
-    if (patch_on(P_MODERN_DISPLAY))
-        EDX = rebuild_set(EDX);
+    EDX = rebuild_set(EDX);
     return 0;
 }
 
@@ -432,7 +429,7 @@ static void restore(Kept k)
 MOD_REPLACE(FN_PANEL_LABELS)
 {
     MOD_ORIGINAL(FN_PANEL_LABELS);
-    if (!patch_on(P_MODERN_DISPLAY) || !new_first)
+    if (!new_first)
         return;
     Kept k = keep();
     if (!texts)
@@ -455,7 +452,7 @@ MOD_REPLACE(FN_PANEL_LABELS)
 MOD_REPLACE(FN_GFX_CREATE_GUI_SURFACE)
 {
     uint32_t gfx = ARG(0), id = ARG(1);
-    if (!patch_on(P_MODERN_DISPLAY) || !filler || id != filler_type || RD(GUI_SET) != filler_set) {
+    if (!filler || id != filler_type || RD(GUI_SET) != filler_set) {
         MOD_ORIGINAL(FN_GFX_CREATE_GUI_SURFACE);
         return;
     }
@@ -480,7 +477,7 @@ MOD_REPLACE(FN_GUI_OPEN_DIALOG)
         guest_free(old_copy);
         old_copy = 0;
     }
-    if (!patch_on(P_MODERN_DISPLAY) || !filler || RD(GUI_SET) != filler_set || index != column_end_index)
+    if (!filler || RD(GUI_SET) != filler_set || index != column_end_index)
         return;
     Kept k = keep();
     int w, h;
@@ -636,7 +633,7 @@ MOD_REPLACE(FN_GUI_RENDER)
 {
     uint32_t type = ARG(0);
     MOD_ORIGINAL(FN_GUI_RENDER);
-    if (!patch_on(P_MODERN_DISPLAY) || !filler || composing || RD(GUI_SET) != filler_set ||
+    if (!filler || composing || RD(GUI_SET) != filler_set ||
         (type != end_type && type != filler_type))
         return;
     Kept k = keep();
@@ -658,7 +655,7 @@ MOD_REPLACE(FN_GUI_RENDER)
 MOD_REPLACE(FN_GFX_CAMERA_WINDOW)
 {
     uint32_t x = ARG(2), y = ARG(3), w = ARG(4), h = ARG(5);
-    if (!patch_on(P_MODERN_DISPLAY) || !filler || RD(GUI_SET) != filler_set || x < RW(end_box + DIALOG_X) ||
+    if (!filler || RD(GUI_SET) != filler_set || x < RW(end_box + DIALOG_X) ||
         y < RW(end_box + DIALOG_Y) || x + w > RW(end_box + DIALOG_X) + RW(end_box + DIALOG_W) ||
         y + h > RW(end_box + DIALOG_Y) + RW(end_box + DIALOG_H)) {
         MOD_ORIGINAL(FN_GFX_CAMERA_WINDOW);
@@ -691,7 +688,7 @@ MOD_REPLACE(FN_GFX_CAMERA_WINDOW)
 MOD_REPLACE(FN_PANEL_REFRESH)
 {
     MOD_ORIGINAL(FN_PANEL_REFRESH);
-    if (!patch_on(P_MODERN_DISPLAY) || !new_first || !texts)
+    if (!new_first || !texts)
         return;
     Kept k = keep();
     show_choice();
@@ -703,7 +700,7 @@ MOD_REPLACE(FN_PANEL_REFRESH)
  * quality and filtering are the game's own. */
 MOD_HOOK(HOOK_PANEL_CLICK)
 {
-    if (!patch_on(P_MODERN_DISPLAY) || !new_first || !texts)
+    if (!new_first || !texts)
         return 0;
     uint32_t id = EDX & 0xffff, target = PANEL_CLICK_DONE;
     bool ours = (id >= GFX_RADIO_ROW1 && id < GFX_RADIO_ROW1 + ROWS) || (id >= new_first && id < new_first + NEW_COUNT) ||

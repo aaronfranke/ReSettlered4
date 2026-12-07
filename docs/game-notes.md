@@ -425,7 +425,7 @@ falls back to pure software (0x4ec593: bits 0, 1 and 3 cleared, bit 2
 set), never to the mix. Afterwards it writes the flags back into the
 settings (`ObjectHardware` at 0x4ec753, `LandscapeHardware` at
 0x4ec76f), so whatever GfxEngine started with is what the options show
-and `GameSettings.cfg` keeps. The `no_render_mix` patch hooks 0x4ec3ec
+and `GameSettings.cfg` keeps. `no_render_mix` (always on) hooks 0x4ec3ec
 and sets bit 1 when bit 0 is set, unless 0x7b8e70 says GfxEngine
 refused hardware objects.
 
@@ -790,6 +790,47 @@ panel on the left, at 131 to 147 fps on the laptop against 154 to 169 at
 1280x1024. Only below the side panel's last box (about y 1010 to 1080)
 the picture stays black: the game's GUI is laid out for at most 1024
 lines (`modern_display` fills it, below).
+
+#### The main menu's lines
+
+The menus' GUI set is `Menu\GUISetStartscreens.dat`, read into the
+buffer at 0x7b875c where it is still empty (0x4bdde9, 0x4c0a19, 0x4c2179,
+0x4c3ba9); its dialog 0 is the main menu. `IGuiEngine::Init`
+(0x188075d0, stdcall this, IGfxEngine *, CGfxManager *, set, int,
+callback, language) is where every set reaches GuiEngine (stored at
+0x188077c5). `f_0053f1d0` builds the main menu: the buttons' texts
+(0x9e3 to 0x9f7), the version "V2.50.1516" into control 0x9eb (wsprintfA
+with 0x661554, 0x53ff5e) and the copyright line into control 0x9f3
+(0x540257): "©" and a space, then text 0x466 ("1993-2001 Blue Byte
+Software. All rights reserved." in English, "2002 Ubi Soft Entertainment.
+Alle Rechte vorbehalten." in German). Both controls are text controls of
+dialog 0 at the bottom of the 800x600 menu.
+
+The column of buttons (found for the Patches button, 2026-12-07): twelve
+controls of type 13, 161 by 30 at x 550, top to bottom 0x9e7 (y 135),
+0x9f4, 0x9e3, 0x9e4, 0x9e6, 0x9e8, 0x9e9, 0x9ea, 0x9e5, 0x9f5, 0x9f6, 0x9f7
+(y 520), 35 lines apart, each with its picture and the pressed one
+(194 to 209, 0x9f4 and 0x9f5 319/320). `f_0053f1d0` writes the menu state
+to 0xa161a8 (0 to 15, which extras the copy has; the GOG copy is 3) and
+sets each row from tables of 12 bytes a state, 0xc0 bytes a row from
+0xa158b0 in the order above: the label's text number at -4 and a byte
+"shown" (`IGuiEngine::SetControlVisibility`, import 0x5c124c). Exit is
+always on the last row shown; in state 3 rows 0 to 9 show (Tutorial, Add
+On, Mission CD, Single Player, Multiplayer, Manual, Tips, Load Game,
+Credits, Exit), in state 15 all twelve. Other controls of dialog 0: the
+logo 0x9ec, decorations 0x9ed to 0x9f2.
+
+The main menu dialog's callback is 0x540420 (cdecl kind, control |
+flags << 16, tooltip): kind 0 builds the menu (`f_0053f1d0`), 3 is a
+click (jump table at 0x540a18; it first calls `f_005723d0(2)`, the
+click sound: n 0 to 5 from the table at 0x661980 through the sound
+object at 0xa32a20), 4 the tooltip. `OpenDialog` calls the callback
+with kind 0 and draws the dialog afterwards, but a button's picture is
+drawn only in that whole pass and when hovered: a hidden control is
+drawn as the background, in control order, over anything at its place.
+`patches/s4/menu.c` moves Exit one row down, so it swaps Exit with the
+hidden button there; moved onto a hidden one, Exit showed its label
+without its wood until hovered.
 
 #### GUI sets, dialogs and GUI surfaces
 

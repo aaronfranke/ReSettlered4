@@ -15,6 +15,7 @@
 #include "patchlist.h"
 #include "rt.h"
 #include "ui.h"
+#include "update.h"
 
 typedef enum {
     PAGE_WELCOME,               /* first start: no game folder yet */
@@ -23,15 +24,8 @@ typedef enum {
     PAGE_SETTINGS,
     PAGE_PATCHES,
     PAGE_TOOLS,
+    PAGE_UPDATE,
 } Page;
-
-#if defined(__x86_64__)
-#define ARCH "x86_64"
-#elif defined(__aarch64__)
-#define ARCH "arm64"
-#else
-#define ARCH "x86"
-#endif
 
 static Page page;
 static bool first_start;
@@ -40,12 +34,14 @@ static int saved_argc;
 static char **saved_argv;
 static char status[512];          /* what the last action did, under the buttons */
 
-/* the window above the page when something went wrong */
+/* the window above the page when something went wrong, or a notice */
 static struct {
-    bool open;
+    bool open, notice;
     char text[2400];
     char detail[1500];
 } modal;
+
+static bool update_asked;         /* Check for updates was pressed: say what came of it */
 
 static bool language_open, game_language_open, reload_pictures;
 
@@ -124,6 +120,9 @@ static void load_pictures(void);
 #define SET_LANGUAGE "launcher_language"   /* 1 German, 0 English, unset: the system's */
 #define SET_LOG "log"                      /* 0 normal, 1 detailed, 2 everything: -v once or twice */
 #define SET_GAME_DIR "game_dir"
+#define SET_UPDATES "update_channel"       /* update.h: 0 off, 1 stable, 2 nightly; unset: the package's */
+/* the commit time, in minutes, of the build that started last; 0 for a build outside git */
+#define SET_LAST_BUILD "last_build"
 
 static const char *const *texts = launcher_en;
 
@@ -158,9 +157,50 @@ static void say(const char *fmt, ...)
 static void show_error(const char *text, const char *detail)
 {
     modal.open = true;
+    modal.notice = false;
     snprintf(modal.text, sizeof modal.text, "%s", text);
     snprintf(modal.detail, sizeof modal.detail, "%s", detail ? detail : "");
     rt_log("launcher: %s %s", text, detail ? detail : "");
+}
+
+/* the update channel the player chose, or the package's own */
+static int update_channel(void)
+{
+    int ch = settings_get(SET_UPDATES, update_default_channel());
+    return ch < UPDATE_OFF || ch > UPDATE_NIGHTLY ? update_default_channel() : ch;
+}
+
+static void build_date(long long minutes, char *out, size_t n)
+{
+    SDL_DateTime d;
+    if (!SDL_TimeToDateTime((SDL_Time)minutes * 60 * SDL_NS_PER_SECOND, &d, true)) {
+        snprintf(out, n, "?");
+        return;
+    }
+    if (texts == launcher_de)
+        snprintf(out, n, "%02d.%02d.%04d %02d:%02d", d.day, d.month, d.year, d.hour, d.minute);
+    else
+        snprintf(out, n, "%04d-%02d-%02d %02d:%02d", d.year, d.month, d.day, d.hour, d.minute);
+}
+
+/* A build older than the one that ran last (an update channel switched back, an older
+ * release installed) says so once: the data folder still holds what the newer left */
+static void check_downgrade(void)
+{
+    long long now = rt_revision_time / 60, last = settings_get(SET_LAST_BUILD, 0);
+    if (now <= 0 || now == last)
+        return;
+    settings_set(SET_LAST_BUILD, (int)now);
+    if (now >= last)
+        return;
+    char was[32], is[32];
+    build_date(last, was, sizeof was);
+    build_date(now, is, sizeof is);
+    rt_log("launcher: this build (%s) is older than the one that ran last (%s)", is, was);
+    modal.open = true;
+    modal.notice = true;
+    snprintf(modal.text, sizeof modal.text, tr(T_DOWNGRADE_TEXT), was, is);
+    modal.detail[0] = 0;
 }
 
 static void open_path(const char *path)
@@ -470,6 +510,10 @@ static void poll_game(void)
     child.proc = NULL;
     child.out = NULL;
     rt_log("launcher: the game ended with code %d", code);
+    if (code == RT_EXIT_RESTART && !child.fatal_msg[0]) {
+        start_game();
+        return;
+    }
     SDL_ShowWindow(ui_window());
     SDL_RaiseWindow(ui_window());
     if (child.fatal_msg[0]) {
@@ -791,6 +835,75 @@ static void page_translate(void)
     ui_progress(SCROLL_X, y + 10, SCROLL_W, 24, compiling ? (float)done / (float)total : -1);
 }
 
+/* ---- updates (update.c) ---- */
+
+static void poll_update(bool *quit)
+{
+    static UpdateState last = UPD_IDLE;
+    UpdateState s = update_state();
+    if (s == last)
+        return;
+    last = s;
+    if (s == UPD_RESTART) {
+        /* the installer or the new program takes over */
+        *quit = true;
+    } else if (s == UPD_FAILED && page == PAGE_UPDATE) {
+        page = PAGE_MAIN;
+        show_error(tr(T_UPDATE_FAILED), update_error());
+    } else if (update_asked && (s == UPD_CURRENT || s == UPD_FAILED || s == UPD_AVAILABLE)) {
+        update_asked = false;
+        if (s == UPD_CURRENT)
+            say("%s", tr(T_UPDATE_NONE));
+        else if (s == UPD_FAILED)
+            say("%s", tr(T_UPDATE_CHECK_FAILED));
+        else
+            say(tr(T_UPDATE_AVAILABLE), update_version());
+    }
+}
+
+static void page_update(void)
+{
+    if (pics.ok)
+        ui_image(pics.main, 0, 0, UI_W, UI_H);
+    ui_dim();
+    char text[400];
+    snprintf(text, sizeof text, tr(T_UPDATE_TEXT), update_version());
+    float h = SCROLL_ROOM + ui_line_height(FONT_PAGE) + 16 + ui_paragraph_height(FONT_BODY, SCROLL_W, text) + 50;
+    ui_ink(true);
+    float y = scroll_title(scroll(h), tr(T_UPDATE_TITLE));
+    y += 6 + ui_paragraph(FONT_BODY, SCROLL_X, y, SCROLL_W, UI_INK, text);
+    ui_ink(false);
+    ui_progress(SCROLL_X, y + 10, SCROLL_W, 24, update_progress());
+}
+
+/* On the main page under the buttons: the newer version, Update where this package can
+ * replace itself, and its release's page in any case (owner, 2026-12-07) */
+static void update_offer(float x, float y, float w, float bottom, bool game_look)
+{
+    if (update_state() != UPD_AVAILABLE)
+        return;
+    char line[200];
+    snprintf(line, sizeof line, tr(T_UPDATE_AVAILABLE), update_version());
+    y += 4 + ui_paragraph(FONT_SMALL, x, y, w, game_look ? UI_GAME_YELLOW : UI_GOLD, line);
+    bool b = busy();
+    for (int i = update_possible() ? 0 : 1; i < 2 && y + 30 <= bottom; i++) {
+        const char *label = tr(i ? T_UPDATE_PAGE : T_UPDATE_BUTTON);
+        bool hit = game_look ? ui_picture_button(x + 2, y, 161, 30, pics.button[1][0], pics.button[1][1], label)
+                             : ui_button(x, y, w, 28, label, BUTTON_BRONZE);
+        y += 35;
+        if (!hit || b)
+            continue;
+        status[0] = 0;
+        if (i == 1) {
+            if (!SDL_OpenURL(update_page()))
+                show_error(tr(T_ERROR), SDL_GetError());
+        } else {
+            update_start();
+            page = PAGE_UPDATE;
+        }
+    }
+}
+
 /* the drawn main page, for when the game's pictures cannot be read */
 #define COL_X 552.f
 #define COL_Y 150.f
@@ -819,10 +932,14 @@ static void page_main_game(bool *quit)
         else
             page = i == 1 ? PAGE_SETTINGS : i == 2 ? PAGE_PATCHES : PAGE_TOOLS;
     }
-    show_status(548, 135 + 35 * 4 + 12, 168);
+    float sy = 135 + 35 * 4 + 12;
+    show_status(548, sy, 168);
+    if (status[0])
+        sy += ui_paragraph_height(FONT_BODY, 168, status) + 8;
+    update_offer(548, sy, 168, 135 + 35 * 9 - 5, true);
     /* where and as the game writes its copyright line */
     char v[256];
-    snprintf(v, sizeof v, "ReSettlered IV - %s %s - %s - %s", SDL_GetPlatform(), ARCH, rt_revision, tr(T_SUBTITLE));
+    snprintf(v, sizeof v, "%s - %s", rt_build_line(), tr(T_SUBTITLE));
     ui_text(FONT_TINY, 176, 584, UI_GAME_YELLOW, v);
 }
 
@@ -858,7 +975,11 @@ static void page_main(bool *quit)
     char line[1400];
     snprintf(line, sizeof line, tr(T_GAME_AT), game_path);
     ui_paragraph(FONT_SMALL, 56, 460, 440, UI_MUTED, line);
-    show_status(COL_X - 20, COL_Y + 4 * COL_STEP + 10, COL_W + 40);
+    float sy = COL_Y + 4 * COL_STEP + 10;
+    show_status(COL_X - 20, sy, COL_W + 40);
+    if (status[0])
+        sy += ui_paragraph_height(FONT_BODY, COL_W + 40, status) + 8;
+    update_offer(COL_X, sy, COL_W, COL_Y + 8 * COL_STEP - 6, false);
     version_line(28, UI_H - 26);
 }
 
@@ -936,13 +1057,25 @@ static void page_settings(void)
     snprintf(label, sizeof label, tr(T_SET_LOG), tr(logs[log]));
     if (sub_button(label))
         settings_set(SET_LOG, (log + 1) % 3);
+    static const Text channels[] = {T_OFF, T_UPD_STABLE, T_UPD_NIGHTLY};
+    int ch = update_channel();
+    snprintf(label, sizeof label, tr(T_SET_UPDATES), tr(channels[ch]));
+    if (sub_button(label)) {
+        ch = ch == UPDATE_STABLE ? UPDATE_NIGHTLY : ch == UPDATE_NIGHTLY ? UPDATE_OFF : UPDATE_STABLE;
+        settings_set(SET_UPDATES, ch);
+        if (update_packaged())
+            update_check(ch, data_dir);
+    }
     back_button();
 }
 
-/* the technical patches are under Settings */
-/* the patches four to a page, turned with the gems of the bar as on the game's own pages */
+/* the technical patches are under Settings; the patches in pages, turned with the gems of
+ * the bar as on the game's own pages; four to a page without the game's pictures */
 #define PATCHES_PER_PAGE 4
 static int patches_page;
+/* the Patches page inside the game: what the patches read only at the start were then */
+static bool in_game;
+static int at_start_values[P_COUNT];
 
 static void leave_patches(void)
 {
@@ -951,33 +1084,104 @@ static void leave_patches(void)
     page = PAGE_MAIN;
 }
 
+static const struct {
+    PatchId id;
+    Text name, hint;
+} patch_list[] = {
+    {P_DRAG_SCROLL, T_PATCH_DRAG_SCROLL, T_PATCH_DRAG_SCROLL_HINT},
+    {P_DRAG_BOARD, T_PATCH_DRAG_BOARD, T_PATCH_DRAG_BOARD_HINT},
+    {P_SKIP_INTRO, T_PATCH_SKIP_INTRO, T_PATCH_SKIP_INTRO_HINT},
+};
+#define NPATCHES ((int)(sizeof patch_list / sizeof patch_list[0]))
+
+/* With the game's pictures the patches are written in ink on its parchment, as many as it
+ * holds: on the moss the small lines were hard to read (owner, 2026-12-07). */
+#define PARCH_TOP 92.f          /* the roll, under the page's title plate */
+#define PARCH_X 152.f
+#define PARCH_W 474.f
+#define PARCH_END 512.f         /* the rod's foot, above the gems */
+#define PATCH_ROW 26.f          /* a patch's tick and name */
+#define PATCH_GAP 8.f
+#define RESTART_ROW 40.f
+/* the sheet between roll and rod around the writing (scroll_at) */
+#define PARCH_FRAME 54.f
+#define PARCH_ROOM (SDL_min(PARCH_END - 98.f - PARCH_TOP, 350.f) - PARCH_FRAME)
+
+static bool restart_due(void)
+{
+    bool due = false;
+    for (int i = 0; i < P_COUNT && in_game; i++)
+        due |= patch_defs[i].at_start && patch_get((PatchId)i) != at_start_values[i];
+    return due;
+}
+
+static float patch_height(int i)
+{
+    return PATCH_ROW + ui_paragraph_height(FONT_SMALL, PARCH_W - 30, tr(patch_list[i].hint)) + PATCH_GAP;
+}
+
+/* in the game, a sheet with a patch read only at the start keeps a line for the restart */
+static bool needs_restart_row(int i)
+{
+    return in_game && patch_defs[patch_list[i].id].at_start;
+}
+
+/* the first patch of each sheet, and how many sheets; at least one patch a sheet */
+static int parchment_pages(const char *intro, int *first)
+{
+    float room = PARCH_ROOM - ui_paragraph_height(FONT_BODY, PARCH_W, intro) - PATCH_GAP;
+    int pages = 0;
+    for (int i = 0; i < NPATCHES;) {
+        first[pages++] = i;
+        bool row = needs_restart_row(i);
+        float used = patch_height(i++);
+        while (i < NPATCHES &&
+               used + patch_height(i) + ((row || needs_restart_row(i)) ? RESTART_ROW : 0) <= room) {
+            row = row || needs_restart_row(i);
+            used += patch_height(i++);
+        }
+    }
+    first[pages] = NPATCHES;
+    return pages;
+}
+
+static void patch_line(int i, float x, float *y, float w, UiColor hint)
+{
+    bool on = patch_on(patch_list[i].id);
+    if (ui_checkbox(x, *y, w, tr(patch_list[i].name), &on) && !busy())
+        settings_set(patch_defs[patch_list[i].id].key, on);
+    *y += PATCH_ROW;
+    *y += PATCH_GAP + ui_paragraph(FONT_SMALL, x + 30, *y, w - 30, hint, tr(patch_list[i].hint));
+}
+
 static void page_patches(void)
 {
-    sub_page(T_PATCHES, tr(T_PATCHES_TEXT));
-    float x = pics.ok ? 100 : SUB_X + 50, w = pics.ok ? UI_W - 200 : SUB_W - 100, y = sub_y;
-    ui_gold(FONT_PAGE, x, y, tr(T_GROUP_COMFORT));
-    y += ui_line_height(FONT_PAGE) + 10;
-    static const struct {
-        PatchId id;
-        Text name, hint;
-    } list[] = {
-        {P_DRAG_SCROLL, T_PATCH_DRAG_SCROLL, T_PATCH_DRAG_SCROLL_HINT},
-        {P_DRAG_BOARD, T_PATCH_DRAG_BOARD, T_PATCH_DRAG_BOARD_HINT},
-        {P_SKIP_INTRO, T_PATCH_SKIP_INTRO, T_PATCH_SKIP_INTRO_HINT},
-        {P_NO_RENDER_MIX, T_PATCH_NO_RENDER_MIX, T_PATCH_NO_RENDER_MIX_HINT},
-        {P_MODERN_DISPLAY, T_PATCH_MODERN_DISPLAY, T_PATCH_MODERN_DISPLAY_HINT},
-    };
-    int n = (int)(sizeof list / sizeof list[0]), pages = (n + PATCHES_PER_PAGE - 1) / PATCHES_PER_PAGE;
-    for (int i = patches_page * PATCHES_PER_PAGE; i < n && i < (patches_page + 1) * PATCHES_PER_PAGE; i++) {
-        bool on = patch_on(list[i].id);
-        if (ui_checkbox(x, y, w, tr(list[i].name), &on) && !busy())
-            settings_set(patch_defs[list[i].id].key, on);
-        y += 26;
-        y += 12 + ui_paragraph(FONT_SMALL, x + 30, y, w - 30, UI_MUTED, tr(list[i].hint));
-    }
-    bool back, on = false;
+    const char *intro = tr(in_game ? T_PATCHES_TEXT_GAME : T_PATCHES_TEXT);
+    bool restart = restart_due(), back, on = false;
     if (pics.ok) {
-        show_status(90, 440, UI_W - 180);
+        int first[NPATCHES + 1], pages = parchment_pages(intro, first);
+        patches_page = SDL_min(patches_page, pages - 1);
+        float h = ui_paragraph_height(FONT_BODY, PARCH_W, intro) + PATCH_GAP;
+        bool row = false;
+        for (int i = first[patches_page]; i < first[patches_page + 1]; i++) {
+            h += patch_height(i);
+            row = row || needs_restart_row(i);
+        }
+        h += row ? RESTART_ROW : 0;
+        ui_image(pics.sub, 0, 0, UI_W, UI_H);
+        const char *t = tr(T_PATCHES);
+        ui_text(FONT_PAGE, (UI_W - ui_text_width(FONT_PAGE, t)) / 2, 45, UI_TEXT, t);
+        float y = scroll_at(PARCH_TOP, h + PARCH_FRAME);
+        ui_ink(true);
+        y += PATCH_GAP + ui_paragraph(FONT_BODY, PARCH_X, y, PARCH_W, UI_INK, intro);
+        for (int i = first[patches_page]; i < first[patches_page + 1]; i++)
+            patch_line(i, PARCH_X, &y, PARCH_W, UI_INK);
+        if (restart && row) {
+            ui_paragraph(FONT_BODY, PARCH_X, y + 5, PARCH_W - 210, UI_INK_RED, tr(T_RESTART_HINT));
+            if (ui_picture_button(PARCH_X + PARCH_W - 200, y, 200, 30, pics.bar[0], pics.bar[1], tr(T_RESTART_NOW)))
+                rt_restart();
+        }
+        ui_ink(false);
         back = gem(0);
         if (patches_page + 1 < pages)
             on = gem(1);
@@ -985,6 +1189,18 @@ static void page_patches(void)
         snprintf(count, sizeof count, "%d / %d", patches_page + 1, pages);
         ui_text(FONT_SMALL, 617 - ui_text_width(FONT_SMALL, count) / 2, 540, UI_TEXT, count);
     } else {
+        sub_page(T_PATCHES, intro);
+        float x = SUB_X + 50, w = SUB_W - 100, y = sub_y;
+        ui_gold(FONT_PAGE, x, y, tr(T_GROUP_COMFORT));
+        y += ui_line_height(FONT_PAGE) + 10;
+        int pages = (NPATCHES + PATCHES_PER_PAGE - 1) / PATCHES_PER_PAGE;
+        for (int i = patches_page * PATCHES_PER_PAGE; i < NPATCHES && i < (patches_page + 1) * PATCHES_PER_PAGE; i++)
+            patch_line(i, x, &y, w, UI_MUTED);
+        if (in_game)
+            snprintf(status, sizeof status, "%s", restart ? tr(T_RESTART_HINT) : "");
+        if (restart && ui_button(SUB_X + (SUB_W - 220) / 2, SUB_Y + SUB_H - 30 - 78, 220, 32, tr(T_RESTART_NOW),
+                                 BUTTON_BRONZE))
+            rt_restart();
         show_status(SUB_X + 40, SUB_Y + SUB_H - 110, SUB_W - 80);
         float by = SUB_Y + SUB_H - 30 - 32;
         back = ui_button(SUB_X + SUB_W / 2 - 230, by, 220, 32, tr(T_BACK), BUTTON_RED) && !busy();
@@ -1020,6 +1236,16 @@ static void page_tools(void)
         snprintf(path, sizeof path, "%s/resettlered4.log", data_dir);
         open_path(path);
     }
+    if (sub_button(tr(T_CHECK_UPDATES))) {
+        if (update_packaged()) {
+            int ch = update_channel();
+            update_check(ch == UPDATE_OFF ? update_default_channel() : ch, data_dir);
+            update_asked = true;
+            status[0] = 0;
+        } else {
+            say("%s", tr(T_UPDATE_SELF_BUILT));
+        }
+    }
     back_button();
 }
 
@@ -1030,13 +1256,14 @@ static void draw_modal(void)
     float th = ui_paragraph_height(FONT_BODY, SCROLL_W, modal.text);
     float dh = modal.detail[0] ? ui_paragraph_height(FONT_SMALL, SCROLL_W, modal.detail) + 8 : 0;
     ui_ink(true);
-    float y = scroll_title(scroll(ui_line_height(FONT_PAGE) + th + dh + 130), tr(T_ERROR));
-    y += 6 + ui_paragraph(FONT_BODY, SCROLL_X, y, SCROLL_W, UI_INK_RED, modal.text);
+    float y = scroll_title(scroll(ui_line_height(FONT_PAGE) + th + dh + 130),
+                           tr(modal.notice ? T_DOWNGRADE_TITLE : T_ERROR));
+    y += 6 + ui_paragraph(FONT_BODY, SCROLL_X, y, SCROLL_W, modal.notice ? UI_INK : UI_INK_RED, modal.text);
     if (modal.detail[0])
         ui_paragraph(FONT_SMALL, SCROLL_X, y + 2, SCROLL_W, UI_INK, modal.detail);
     ui_ink(false);
     float by = scroll_bottom - 46;
-    if (ui_picture_button(SCROLL_X, by, 200, 30, pics.bar[0], pics.bar[1], tr(T_OPEN_LOG_SHORT))) {
+    if (!modal.notice && ui_picture_button(SCROLL_X, by, 200, 30, pics.bar[0], pics.bar[1], tr(T_OPEN_LOG_SHORT))) {
         char path[1200];
         snprintf(path, sizeof path, "%s/resettlered4.log", data_dir);
         open_path(path);
@@ -1068,10 +1295,17 @@ int launcher_run(int argc, char **argv)
     rt_log("launcher: data folder %s, %s", data_dir, first_start ? "no game folder yet" : game_path);
     if (opt.script)
         load_script(opt.script);
+    update_tidy();
+    check_downgrade();
+    /* test scripts look only at a stand-in (S4R_UPDATE_URL) */
+    if (update_packaged() && (!opt.script || SDL_getenv("S4R_UPDATE_URL")))
+        update_check(update_channel(), data_dir);
 
     bool quit = false, again = false;
     while (!quit) {
-        bool moving = work.thread || page == PAGE_TRANSLATE || opt.script;
+        UpdateState us = update_state();
+        bool moving = work.thread || page == PAGE_TRANSLATE || opt.script || us == UPD_CHECKING ||
+                      us == UPD_DOWNLOADING || us == UPD_INSTALLING;
         SDL_Event e;
         if (SDL_WaitEventTimeout(&e, child.proc ? 100 : again ? 0 : moving ? 16 : 500)) {
             do {
@@ -1085,6 +1319,7 @@ int launcher_run(int argc, char **argv)
         poll_dialog();
         poll_work();
         poll_game();
+        poll_update(&quit);
         if (child.proc)
             continue;           /* hidden while the game runs */
         ui_begin();
@@ -1100,6 +1335,7 @@ int launcher_run(int argc, char **argv)
         case PAGE_SETTINGS: page_settings(); break;
         case PAGE_PATCHES: page_patches(); break;
         case PAGE_TOOLS: page_tools(); break;
+        case PAGE_UPDATE: page_update(); break;
         }
         if (language_open && !modal.open)
             language_window();
@@ -1117,4 +1353,47 @@ int launcher_run(int argc, char **argv)
     free_pictures();
     ui_close();
     return 0;
+}
+
+/* The Patches page in the game's window (from the main menu, patches/s4/menu.c), drawn and
+ * clicked until it is left; wait lets the game's other threads run between frames. */
+void launcher_patches_page(SDL_Window *w, SDL_Renderer *r, void (*wait)(void))
+{
+    if (!in_game) {
+        in_game = true;
+        for (int i = 0; i < P_COUNT; i++)
+            at_start_values[i] = patch_get((PatchId)i);
+    }
+    snprintf(data_dir, sizeof data_dir, "%s", opt.user_dir ? opt.user_dir : "");
+    snprintf(game_path, sizeof game_path, "%s", opt.game_dir);
+    choose_language();
+    if (!ui_attach(w, r)) {
+        rt_log("the Patches page: no fonts on the game's renderer");
+        ui_detach();
+        return;
+    }
+    load_pictures();
+    page = PAGE_PATCHES;
+    patches_page = 0;
+    status[0] = 0;
+    while (page == PAGE_PATCHES) {
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) {
+            if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+                /* the game decides what closing means once the page is gone */
+                SDL_PushEvent(&e);
+                leave_patches();
+                break;
+            }
+            ui_event(&e);
+        }
+        if (page != PAGE_PATCHES)
+            break;
+        ui_begin();
+        page_patches();
+        ui_end();
+        wait();
+    }
+    free_pictures();
+    ui_detach();
 }

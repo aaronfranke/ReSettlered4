@@ -78,8 +78,16 @@ Name: "{autodesktop}\ReSettlered IV"; Filename: "{app}\ReSettlered4.exe"; Tasks:
 
 [Run]
 Filename: "{app}\ReSettlered4.exe"; Description: "{cm:LaunchProgram,ReSettlered IV}"; Flags: nowait postinstall skipifsilent
+; the launcher's update runs this installer with /SILENT /RELAUNCH=1 and quits; the
+; new version starts once it is in place (runtime/update.c)
+Filename: "{app}\ReSettlered4.exe"; Flags: nowait skipifnotsilent; Check: Relaunch
 
 [Code]
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
 // The data folder is SDL's preferences folder (video_pref_path); a silent
 // uninstall keeps it, since nobody was asked.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

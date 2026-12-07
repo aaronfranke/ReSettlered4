@@ -45,7 +45,12 @@ const char *const launcher_de[T_COUNT] = {
     [T_LOG_EVERYTHING] = "alles",
     [T_PATCHES_TEXT] = "Kleine Änderungen am Spiel, jede einzeln abschaltbar. Abgeschaltet "
         "verhält sich das Spiel wie das Original. Sie gelten ab dem nächsten Spielstart.",
+    [T_PATCHES_TEXT_GAME] = "Kleine Änderungen am Spiel, jede einzeln abschaltbar. Abgeschaltet "
+        "verhält sich das Spiel wie das Original. Eine Änderung gilt sofort, außer die Seite bittet "
+        "um einen Neustart.",
     [T_GROUP_COMFORT] = "Komfort",
+    [T_RESTART_HINT] = "Gilt ab dem nächsten Start des Spiels.",
+    [T_RESTART_NOW] = "Jetzt neu starten",
     [T_PATCH_DRAG_SCROLL] = "Ziehen mit der rechten Maustaste",
     [T_PATCH_DRAG_SCROLL_HINT] = "Auch wenn das Scrollen am Bildrand eingeschaltet ist. "
         "Das Original schaltet das Ziehen dann im Vollbild ab.",
@@ -55,12 +60,6 @@ const char *const launcher_de[T_COUNT] = {
     [T_PATCH_SKIP_INTRO] = "Intro überspringen",
     [T_PATCH_SKIP_INTRO_HINT] = "Keine Logos von Ubisoft und Blue Byte, kein Vorspann: "
         "Das Spiel startet im Hauptmenü.",
-    [T_PATCH_NO_RENDER_MIX] = "Objekte mit der Landschaft auf Hardware",
-    [T_PATCH_NO_RENDER_MIX_HINT] = "Läuft die Landschaft auf Hardware, dann auch die Objekte. "
-        "Gemischt ruckelt das Spiel stark, weil jedes Bild von der Grafikkarte zurückgelesen wird.",
-    [T_PATCH_MODERN_DISPLAY] = "Auflösung und Grafikeinstellungen",
-    [T_PATCH_MODERN_DISPLAY_HINT] = "Das Grafikfenster im Spiel bietet alle Auflösungen des Monitors, "
-        "Vollbild, randlos oder Fenster und Grafikkarte oder Software. Aus: wie das Original.",
     [T_TOOLS_TEXT] = "Spielordner, Übersetzung und die Ordner von ReSettlered IV.",
     [T_CHANGE_FOLDER] = "Anderen Spielordner wählen…",
     [T_RETRANSLATE] = "Neu übersetzen",
@@ -72,4 +71,24 @@ const char *const launcher_de[T_COUNT] = {
     [T_SET_GAME_LANGUAGE] = "Spielsprache: %s",
     [T_GAME_LANGUAGE_TITLE] = "Spielsprache",
     [T_AS_INSTALLED] = "Wie installiert: %s",
+    [T_UPDATE_AVAILABLE] = "ReSettlered IV %s ist verfügbar.",
+    [T_UPDATE_BUTTON] = "Aktualisieren",
+    [T_UPDATE_PAGE] = "Release-Seite",
+    [T_UPDATE_TITLE] = "ReSettlered IV wird aktualisiert",
+    [T_UPDATE_TEXT] = "Version %s wird heruntergeladen und installiert. Danach startet ReSettlered IV neu.",
+    [T_UPDATE_FAILED] = "Das Update ist fehlgeschlagen.",
+    [T_SET_UPDATES] = "Updates: %s",
+    [T_UPD_STABLE] = "stabil",
+    [T_UPD_NIGHTLY] = "Nightly",
+    [T_OFF] = "aus",
+    [T_CHECK_UPDATES] = "Nach Updates suchen",
+    [T_UPDATE_NONE] = "ReSettlered IV ist auf dem neuesten Stand.",
+    [T_UPDATE_CHECK_FAILED] = "GitHub war nicht erreichbar, die Suche nach Updates ist fehlgeschlagen. "
+        "Einzelheiten stehen im Log.",
+    [T_UPDATE_SELF_BUILT] = "Diese Kopie ist selbst gebaut und aktualisiert sich nicht. Die neue Version "
+        "holen Sie mit git pull und make tcc.",
+    [T_DOWNGRADE_TITLE] = "Ältere Version",
+    [T_DOWNGRADE_TEXT] = "Diese Version ist älter als die zuletzt gestartete (Stand %s, diese hier %s). "
+        "Das ist kein Problem: Spielstände, Einstellungen und das Spiel bleiben, wie sie sind. Patches, "
+        "die es in dieser Version noch nicht gibt, fehlen hier.",
 };

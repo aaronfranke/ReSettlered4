@@ -32,18 +32,28 @@ passed the headless and offscreen launcher tests. The updated CI jobs,
 the Windows installer with GCC, Linux with a graphics driver, and the
 laptop with the current build still need testing.
 
-Graphics settings (`docs/graphics.md`): `no_render_mix` keeps a fresh
-data folder out of the slow mix of hardware landscape and software
-objects (5 against about 370 fps on the laptop). `modern_display`
-("Resolution and graphics settings") rebuilds the in-game graphics
-panel: the monitor's sizes, fullscreen, borderless or window, one
+Graphics settings (`docs/graphics.md`), both always on and off the
+Patches page since the owner's decision of 2026-12-07: `no_render_mix`
+keeps a fresh data folder out of the slow mix of hardware landscape and
+software objects (5 against about 370 fps on the laptop).
+`modern_display` rebuilds the in-game graphics panel: the monitor's sizes, fullscreen, borderless or window, one
 renderer switch. Apply changes the size at once in a running game, the
 game's own way; that needed the 16-bit pixel format in the runtime's
 `EnumDisplayModes`. Above 1024 lines the side panel's last box, the
 small view's, grows to the screen's bottom with the view; the panel's
 words are translated into all the game's languages. All tested headless on
-Windows. Open there: the display modes, the size change and the strip on
+Windows. The launcher updates itself from the GitHub releases as
+ReSettlered II's does (tested on Windows against a stand-in; the owner
+tests the real thing). Open there: the display modes, the size change and the strip on
 a real screen, the low/high labels' width in Polish and Hungarian.
+
+The game's main menu has a Patches button above Exit (`patches/s4/menu.c`)
+that opens the launcher's Patches page in the game's window; a patch read
+only at the start offers a restart. The Patches page is written on the
+game's parchment. The 800x600 menus are scaled into the chosen size. A
+build from uncommitted changes translates once per build, no longer at
+every start. Built and seen headless and offscreen; the owner tests on a
+real screen.
 
 ## Git
 
@@ -250,7 +260,8 @@ The runtime stops loudly at the first thing it cannot do
 | `runtime/profile.c` | `--profile` |
 | `runtime/win32/` | KERNEL32, USER32 (`window.c`, `user32.c`), GDI32, DirectDraw, Direct3D, DirectSound, the registry, SEH, COM |
 | `runtime/launcher.c`, `ui.c`, `drawn.c`, `s4pics.c` | the launcher window, its drawing, the game's menu pictures |
-| `runtime/mod.c`, `patches/s4/` | patches (`drag_scroll`, `drag_board`, `skip_intro`, `no_render_mix`, `modern_display`, `software_render`, `game_language`), addresses in `patches/s4/gog/addr.h` |
+| `runtime/mod.c`, `patches/s4/` | patches (`drag_scroll`, `drag_board`, `skip_intro`, `software_render`, `game_language`; always on: `no_render_mix`, `modern_display` and `menu`, the line and the Patches button on the main menu), addresses in `patches/s4/gog/addr.h` |
+| `runtime/update.c` | the launcher's updates from GitHub, as in ReSettlered II |
 | `tools/` | `package.sh`, `gcc-bundle.sh`, `hot-module.sh`, `hotlist.py`, `pescan.py`, `logo.py`, `shaders.py` |
 | `packaging/`, `.github/workflows/build.yml` | installer, README and licences for players; CI |
 
@@ -300,12 +311,17 @@ The runtime stops loudly at the first thing it cannot do
 - **x87 registers** (owner, 2026-12-07): `double` on every host.
 - **Licence:** GPL 3 or later (owner, 2026-12-07).
 - **Logs:** levels as in ReSettlered II (2026-12-07).
-- **Graphics settings** (owner, 2026-12-07): everything of the rebuilt
-  graphics panel, sizes and display modes is one patch, "Resolution and
-  graphics settings" (`modern_display`); off is the original
-  (`docs/graphics.md`).
+- **Graphics settings** (owner, 2026-12-07): the rebuilt graphics panel,
+  sizes and display modes (`modern_display`) and `no_render_mix` are
+  always on and no patches; switched off the game broke on a modern
+  screen (`docs/graphics.md`). First they were patches on the Patches
+  page.
 - **Size change** (owner, 2026-12-07): a new size takes effect at once
   in a running game; the next map only if that had failed.
+- **Updates** (owner, 2026-12-07): as in ReSettlered II
+  (`runtime/update.c`, docs/launcher.md step 6); a package follows the
+  channel it came from (`version.txt`), Linux both swaps its tar.gz
+  folder and offers the release's page.
 - **Strip below the side panel** (owner, 2026-12-07): the last box, the
   small view's, grows to the screen's bottom and the view with it; the
   tiled texture tried first looked bad.

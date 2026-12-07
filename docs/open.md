@@ -108,7 +108,7 @@ is the current one. Tick a box in the commit that finishes it.
       8 s and the first Roman mission starts; off, all three play;
       TinyCC build on, main menu without a video. The Patches page
       offscreen in English and German.
-- [x] `no_render_mix`, on by default: objects on the card whenever the
+- [x] `no_render_mix`, always on (first a patch, on by default): objects on the card whenever the
       landscape is. Tested headless on the laptop (gcc build, fresh data
       folder, a free game): on, `ObjectHardware = 1` saved and 360 to 384
       fps; off, the game's own mix and 5 fps; both drawn alike
@@ -200,7 +200,36 @@ is the current one. Tick a box in the commit that finishes it.
       (German): on, back, back to the main page. Settings and Tools go
       back with the left gem too, tested offscreen. Not tested: the drawn
       look without the game's pictures (Back and Next buttons there)
-- [ ] The Patches page inside the game
+- [x] ReSettlered IV's line on the game's main menu, one line above the
+      game's copyright and in its style, as in the launcher and as
+      ReSettlered II's `name.c` (owner, 2026-12-07): now `patches/s4/menu.c`
+      adds a copy of the copyright control to dialog 0 of the menus' set at
+      `IGuiEngine::Init` and fills it after `f_0053f1d0`. Seen in the
+      German main menu, headless
+- [x] `no_render_mix` and `modern_display` always on, off the Patches
+      page and without keys in `settings.ini` (owner, 2026-12-07: off, the
+      game broke on a modern screen). Built; the owner tests
+- [x] The Patches page inside the game (owner, 2026-12-07: only Patches,
+      no settings page in the game): a Patches button above Exit in the
+      game's main menu opens the launcher's Patches page in the game's
+      window (`patches/s4/menu.c`, `video_patches_page`). A patch read only
+      at the start (`skip_intro`) shows "takes effect when the game starts
+      again" and Restart now (owner's choice): the game ends with code 75
+      and the launcher starts it again; without the launcher it starts
+      itself. Tested headless and offscreen: the button above Exit, Exit
+      with its wood, a click opens the page. Open: the owner's test on a
+      real screen, the restart
+- [ ] With all twelve rows of the column in use (menu state 15) there is
+      no row for Patches and the button stays hidden
+- [x] The Patches page on the game's parchment, in ink (owner, 2026-12-07:
+      the small lines were hard to read on the moss): as many patches a
+      sheet as fit, the gems turn the sheets. Seen offscreen in English
+- [x] The menus at the chosen size: the 800x600 menus are scaled into
+      the chosen size, so fullscreen does not switch modes and the window
+      keeps its size between menu and map; scaled with SDL's pixel art
+      mode (owner, 2026-12-07). Built; the owner tests on a real screen
+- [x] A build from uncommitted changes translates once after each build,
+      no longer at every start (the program file's time in the stamp)
 - [ ] Scrolling with the keyboard and the middle button
 - [ ] Modern resolutions and window modes (a patch to the mode lists;
       GfxEngine's mode callback at 0x18c100a0)
@@ -215,7 +244,13 @@ is the current one. Tick a box in the commit that finishes it.
       nightly pre-release and releases for `v*` tags
 - [ ] The installer's wizard pages looked at on screen
 - [ ] The Ubuntu 22.04 CI tar.gz run with a real Linux graphics driver
-- [ ] Updates from the GitHub releases, as in ReSettlered II
+- [x] Updates from the GitHub releases, as in ReSettlered II
+      (`runtime/update.c`, docs/launcher.md step 6): the channel the
+      package came from, Windows through the installer, Linux by swapping
+      the tar.gz's folder, the release's page otherwise. Tested on Windows
+      against a stand-in
+- [ ] Updates against the real GitHub releases, on Windows (installer)
+      and on Linux (tar.gz), by the owner
 - [ ] The GOG offline installer as a source, unpacked with innoextract
 - [ ] macOS
 - [ ] Android, experimental (as in ReSettlered II: TinyCC only)

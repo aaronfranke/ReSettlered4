@@ -45,7 +45,12 @@ const char *const launcher_en[T_COUNT] = {
     [T_PATCHES_TEXT] = "Small changes to the game, each of which can be switched off. "
         "Switched off, the game behaves as the original. They apply from the next start "
         "of the game.",
+    [T_PATCHES_TEXT_GAME] = "Small changes to the game, each of which can be switched off. "
+        "Switched off, the game behaves as the original. A change applies at once, unless the page "
+        "asks for a restart.",
     [T_GROUP_COMFORT] = "Comfort",
+    [T_RESTART_HINT] = "Takes effect when the game starts again.",
+    [T_RESTART_NOW] = "Restart now",
     [T_PATCH_DRAG_SCROLL] = "Dragging with the right button",
     [T_PATCH_DRAG_SCROLL_HINT] = "Also with scrolling at the screen border on. The "
         "original turns dragging off in fullscreen then.",
@@ -55,12 +60,6 @@ const char *const launcher_en[T_COUNT] = {
     [T_PATCH_SKIP_INTRO] = "Skip intro",
     [T_PATCH_SKIP_INTRO_HINT] = "No Ubisoft or Blue Byte logo and no opening cinematic: "
         "the game starts in the main menu.",
-    [T_PATCH_NO_RENDER_MIX] = "Objects in hardware with the landscape",
-    [T_PATCH_NO_RENDER_MIX_HINT] = "When the landscape runs in hardware, the objects do too. "
-        "Mixed, the game stutters badly because every frame is read back from the card.",
-    [T_PATCH_MODERN_DISPLAY] = "Resolution and graphics settings",
-    [T_PATCH_MODERN_DISPLAY_HINT] = "The in-game graphics panel offers every resolution of the monitor, "
-        "fullscreen, borderless or window, and graphics card or software. Off: as the original.",
     [T_TOOLS_TEXT] = "The game folder, the translation and ReSettlered IV's folders.",
     [T_CHANGE_FOLDER] = "Choose another game folder…",
     [T_RETRANSLATE] = "Translate again",
@@ -72,4 +71,23 @@ const char *const launcher_en[T_COUNT] = {
     [T_SET_GAME_LANGUAGE] = "Game language: %s",
     [T_GAME_LANGUAGE_TITLE] = "Game language",
     [T_AS_INSTALLED] = "As installed: %s",
+    [T_UPDATE_AVAILABLE] = "ReSettlered IV %s is available.",
+    [T_UPDATE_BUTTON] = "Update",
+    [T_UPDATE_PAGE] = "Release page",
+    [T_UPDATE_TITLE] = "Updating ReSettlered IV",
+    [T_UPDATE_TEXT] = "Downloading and installing version %s. ReSettlered IV restarts when it is done.",
+    [T_UPDATE_FAILED] = "The update failed.",
+    [T_SET_UPDATES] = "Updates: %s",
+    [T_UPD_STABLE] = "stable",
+    [T_UPD_NIGHTLY] = "nightly",
+    [T_OFF] = "off",
+    [T_CHECK_UPDATES] = "Check for updates",
+    [T_UPDATE_NONE] = "ReSettlered IV is up to date.",
+    [T_UPDATE_CHECK_FAILED] = "Could not reach GitHub to check for updates. Details are in the log.",
+    [T_UPDATE_SELF_BUILT] = "This copy was built from source and does not update itself. Use git pull "
+        "and make tcc to get the new version.",
+    [T_DOWNGRADE_TITLE] = "Older version",
+    [T_DOWNGRADE_TEXT] = "This version is older than the one that ran last (built %s, this one %s). That "
+        "is fine: saved games, settings and the game stay as they are. Patches this version does not "
+        "have yet are missing here.",
 };

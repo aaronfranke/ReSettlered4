@@ -47,12 +47,19 @@ typedef struct {
     const char *script;         /* the launcher window's test script */
     bool launched;              /* started by the launcher window: it shows the errors */
     int verbose;                /* -v: 1 debug lines too, 2 trace lines too (the launcher's Log setting) */
+    char **argv;                /* the command line, for a restart */
 } Options;
 extern Options opt;
+/* The game's exit code that has the launcher start it again (the Patches page in the
+ * game); without the launcher, rt_restart starts the program itself. */
+#define RT_EXIT_RESTART 75
+void rt_restart(void);
 /* version.c: the git revision ("+" for changes not committed) and the
  * commit's time in seconds */
 extern const char rt_revision[];
 extern const long long rt_revision_time;
+/* "ReSettlered IV - Windows x86_64 - <revision>", as the launcher and the game's main menu show it */
+const char *rt_build_line(void);
 _Noreturn void fatal(const char *fmt, ...) RT_PRINTF(1, 2);
 void rt_log(const char *fmt, ...) RT_PRINTF(1, 2);
 /* as in ReSettlered II: the game's own debug output (DEBUG) and every native call (TRACE)
@@ -283,6 +290,8 @@ void video_gpu_freed(GpuTex *t);
 /* window events into USER32's queue; called while the game reads it */
 void video_pump(void);
 void video_show_cursor(bool show);
+/* the launcher's Patches page in the game's window until it is left (patches/s4/menu.c) */
+void video_patches_page(void);
 /* SetCursorPos: the host pointer to a display mode pixel */
 void video_warp_mouse(int x, int y);
 /* --screenshot: the last frame as a BMP file (at exit and on a stop) */

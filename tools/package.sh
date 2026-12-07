@@ -36,6 +36,8 @@ done
 resources() {
     cp -R "$build/tcc" "$1/"
     rm -f "$1/tcc/.stamp"
+    # the launcher looks for updates only as a package, on the channel this version came from
+    echo "$version" > "$1/version.txt"
 }
 
 # ours and those of everything built in or shipped beside the program

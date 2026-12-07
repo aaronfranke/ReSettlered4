@@ -82,10 +82,9 @@ LIBS := $(SDL_LIBS) -lm -lpthread
 endif
 # module_static.c links gen/ in; module_tcc.c compiles it with TinyCC at
 # start (make tcc)
-# the launcher window belongs to the program for players only (make tcc)
-LAUNCHER_SRCS := runtime/launcher.c runtime/launcher_de.c runtime/launcher_en.c runtime/ui.c runtime/s4pics.c \
-	runtime/drawn.c
-RT_SRCS := $(filter-out runtime/module_tcc.c $(LAUNCHER_SRCS),$(RT_SRCS))
+# the launcher window belongs to the program for players (make tcc); both builds show
+# its Patches page from the game's main menu
+RT_SRCS := $(filter-out runtime/module_tcc.c,$(RT_SRCS))
 
 # Patches on top of the game (switchable, runtime/patchlist.h), with the
 # address table of the supported version on the include path
@@ -186,7 +185,8 @@ $(RC_OBJ): packaging/windows/resettlered4.rc assets/icon.ico
 	windres $< -O coff -o $@
 endif
 
-$(BIN): $(RT_OBJS) $(GEN_OBJS) $(FONT_OBJ) $(ICON_OBJ) $(RC_OBJ)
+# the launcher's code uses the recompiler's file search and JSON reader
+$(BIN): $(RT_OBJS) $(GEN_OBJS) $(FONT_OBJ) $(ICON_OBJ) $(RC_OBJ) $(BUILD)/rc/recomp/util.o $(BUILD)/rc/recomp/json.o
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)
 
@@ -215,7 +215,7 @@ TCC_BIN := $(BUILD)/resettlered4-tcc$(EXE)
 # The recompiler is linked in, so the program translates the player's copy
 # itself (--translate); common/ comes with the runtime's objects.
 RC_LIB_OBJS := $(filter-out $(BUILD)/rc/recomp/main.o $(BUILD)/rc/common/%,$(RC_OBJS))
-TCC_OBJS := $(filter-out $(BUILD)/rt/runtime/module_static.o $(PATCH_SRCS:%.c=$(BUILD)/rt/%.o),$(RT_OBJS))     $(BUILD)/rt/runtime/module_tcc.o $(BUILD)/third_party/libtcc.o $(RC_LIB_OBJS) $(CS_OBJS) $(LAUNCHER_SRCS:%.c=$(BUILD)/rt/%.o)
+TCC_OBJS := $(filter-out $(BUILD)/rt/runtime/module_static.o $(PATCH_SRCS:%.c=$(BUILD)/rt/%.o),$(RT_OBJS))     $(BUILD)/rt/runtime/module_tcc.o $(BUILD)/third_party/libtcc.o $(RC_LIB_OBJS) $(CS_OBJS)
 TCC_DIR := $(BUILD)/tcc
 TCC_STAMP := $(TCC_DIR)/.stamp
 TCC_FILES := $(wildcard third_party/tinycc/include/*.h runtime/tcclibc/*.h runtime/*.h third_party/tinycc/lib/*.c     third_party/tinycc/lib/*.S patches/s4/*.c patches/s4/*/*.h config/*.json)

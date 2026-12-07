@@ -41,7 +41,7 @@ static const struct {
     /* runtime, for the patches */
     S(mod_note_replace) S(mod_register) S(rt_log) S(host_time_us) S(settings_get) S(fatal)
     S(render_on_gpu) S(vfs_lookup) S(vfs_lookup_game) S(vfs_write_path) S(vfs_delete)
-    S(settings_set) S(guest_alloc) S(guest_free) S(guest_call) S(video_display_modes) S(video_mode_size) S(video_show_as_chosen)
+    S(settings_set) S(guest_alloc) S(guest_free) S(guest_call) S(rt_build_line) S(video_patches_page) S(video_display_modes) S(video_mode_size) S(video_show_as_chosen)
     /* C library, as declared in runtime/tcclibc */
     S(memcpy) S(memmove) S(memset) S(memcmp) S(strlen) S(strcmp) S(strstr) S(strchr) S(atoi) S(snprintf)
     S(fopen) S(fread) S(fwrite) S(fclose)
@@ -124,7 +124,14 @@ static void source_stamp(const char *game, char *out, size_t n)
     }
     free(exe);
     free(exe_dir);
-    snprintf(out, n, "ReSettlered IV %s\nS4_Main.exe %s\n", rt_revision, digest);
+    /* a build from uncommitted changes shares its revision with the next one: the
+     * program file's time tells them apart, so each translates once, not at every start */
+    char build[48] = "";
+    SDL_PathInfo info;
+    if (strchr(rt_revision, '+'))
+        snprintf(build, sizeof build, " built %lld",
+                 self && SDL_GetPathInfo(self, &info) ? (long long)info.modify_time : -1LL);
+    snprintf(out, n, "ReSettlered IV %s%s\nS4_Main.exe %s\n", rt_revision, build, digest);
 }
 
 bool module_translated(const char *game, const char *gen_dir)
@@ -136,7 +143,7 @@ bool module_translated(const char *game, const char *gen_dir)
     size_t n;
     bool fresh = false;
     if (read_file(path, &old, &n)) {
-        fresh = n == strlen(stamp) && !memcmp(old, stamp, n) && !strchr(rt_revision, '+');
+        fresh = n == strlen(stamp) && !memcmp(old, stamp, n) && !strstr(stamp, " built -1");
         free(old);
     }
     return fresh;

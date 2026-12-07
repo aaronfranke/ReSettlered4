@@ -1,0 +1,188 @@
+/* The game's main menu, as ReSettlered II's patches/s2/name.c and options.c do it (owner,
+ * 2026-12-07): "ReSettlered IV - Windows x86_64 - <revision> - for The Settlers IV Gold Edition"
+ * one line above the copyright line, as the launcher shows it, and a Patches button above Exit
+ * that opens the launcher's Patches page in the game's window. Both are controls added to
+ * dialog 0 of a copy of the menus' GUI set, so they get the game's font, pictures and click
+ * sound. Always on. */
+#include <stdio.h>
+#include <string.h>
+
+#include "addr.h"
+#include "patchlist.h"
+
+/* the GUI set's format (docs/game-notes.md, GUI sets, and The main menu) */
+#define SET_DIALOGS 4u
+#define SET_SIZE 12u
+#define SET_OFFSETS 16u
+#define DIALOG_CONTROLS 12u
+#define DIALOG_HEAD 14u
+#define CONTROL 36u
+#define C_X 2u
+#define C_Y 4u
+#define C_W 6u
+#define C_H 8u
+#define C_ID 12u
+#define C_TIP 22u
+#define C_TIP_EXT 24u
+#define ADDED 2u                        /* the line and the button */
+#define LINE_RIGHT 730u                 /* where the Blue Byte logo begins */
+
+/* The column's buttons top to bottom, 35 lines apart. The menu state (which extras the
+ * copy has) shows some of them and puts Exit on the last one shown. */
+#define ROWS 12
+static const uint16_t row_ids[ROWS] = {0x9e7, 0x9f4, 0x9e3, 0x9e4, 0x9e6, 0x9e8,
+                                       0x9e9, 0x9ea, 0x9e5, 0x9f5, 0x9f6, 0x9f7};
+#define ROW_STRIDE 0xc0u
+#define STATE_STRIDE 12u
+#define STATES 16u
+
+static uint32_t from_set, to_set, line_id, patches_id, line_text, patches_text;
+static uint16_t row_y[ROWS];
+
+static uint32_t control_of(uint32_t dialog, uint32_t id)
+{
+    for (uint32_t k = 0; k < RW(dialog + DIALOG_CONTROLS); k++)
+        if (RW(dialog + DIALOG_HEAD + k * CONTROL + C_ID) == id)
+            return dialog + DIALOG_HEAD + k * CONTROL;
+    return 0;
+}
+
+/* The menus' set with two controls more in the main menu (dialog 0): a copy of the copyright
+ * line one line higher, and a copy of the column's last button for Patches; 0 for any other set */
+static uint32_t with_additions(uint32_t set)
+{
+    uint32_t count = RD(set + SET_DIALOGS), size = RD(set + SET_SIZE), menu = set + RD(set + SET_OFFSETS);
+    uint32_t copyright = control_of(menu, MENU_COPYRIGHT), button = control_of(menu, row_ids[ROWS - 1]);
+    if (!count || !copyright || !button || !control_of(menu, MENU_VERSION))
+        return 0;
+    for (int r = 0; r < ROWS; r++) {
+        uint32_t c = control_of(menu, row_ids[r]);
+        if (!c)
+            return 0;
+        row_y[r] = RW(c + C_Y);
+    }
+    uint32_t last = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        uint32_t d = set + RD(set + SET_OFFSETS + 4 * i);
+        for (uint32_t k = 0; k < RW(d + DIALOG_CONTROLS); k++)
+            last = RW(d + DIALOG_HEAD + k * CONTROL + C_ID) > last ? RW(d + DIALOG_HEAD + k * CONTROL + C_ID) : last;
+    }
+    if (last + ADDED >= 0xffff)
+        return 0;
+    uint32_t n = RW(menu + DIALOG_CONTROLS), end = menu + DIALOG_HEAD + n * CONTROL - set;
+    uint32_t copy = guest_alloc(size + ADDED * CONTROL);
+    memcpy(MEM + copy, MEM + set, end);
+    memcpy(MEM + copy + end + ADDED * CONTROL, MEM + set + end, size - end);
+    WD(copy + SET_SIZE, size + ADDED * CONTROL);
+    for (uint32_t i = 0; i < count; i++)
+        if (RD(copy + SET_OFFSETS + 4 * i) >= end)
+            WD(copy + SET_OFFSETS + 4 * i, RD(copy + SET_OFFSETS + 4 * i) + ADDED * CONTROL);
+    uint32_t c = copy + end;
+    memcpy(MEM + c, MEM + copyright, CONTROL);
+    line_id = last + 1;
+    WW(c + C_ID, line_id);
+    WW(c + C_Y, RW(copyright + C_Y) - RW(copyright + C_H));
+    /* the copyright's own width cuts the English line */
+    WW(c + C_W, LINE_RIGHT - RW(copyright + C_X));
+    memcpy(MEM + c + CONTROL, MEM + button, CONTROL);
+    patches_id = last + 2;
+    WW(c + CONTROL + C_ID, patches_id);
+    for (uint32_t k = 0; k < ADDED; k++) {
+        WW(c + k * CONTROL + C_TIP, 0xffff);
+        WW(c + k * CONTROL + C_TIP_EXT, 0xffff);
+    }
+    WW(copy + RD(copy + SET_OFFSETS) + DIALOG_CONTROLS, n + ADDED);
+    return copy;
+}
+
+MOD_REPLACE(FN_GUI_INIT)
+{
+    uint32_t set = ARG(3);
+    if (set && set != from_set) {
+        uint32_t copy = with_additions(set);
+        if (copy) {
+            /* GuiEngine reads the set it gets and keeps nothing of the one before */
+            guest_free(to_set);
+            from_set = set;
+            to_set = copy;
+        }
+    }
+    if (set && set == from_set)
+        WD(ESP + 4 + 3 * 4, to_set);
+    MOD_ORIGINAL(FN_GUI_INIT);
+}
+
+/* IGuiEngine's (this, dialog 0, control, value), stdcall */
+static void gui(uint32_t import, uint32_t id, uint32_t value)
+{
+    PUSH32(value);
+    PUSH32(id);
+    PUSH32(0);
+    PUSH32(RD(GUI_OBJECT));
+    guest_call(RD(import));
+}
+
+static uint32_t guest_text(uint32_t *buffer, size_t room, const char *s)
+{
+    if (!*buffer)
+        *buffer = guest_alloc((uint32_t)room);
+    snprintf((char *)(MEM + *buffer), room, "%s", s);
+    return *buffer;
+}
+
+/* Patches takes Exit's row and Exit moves one row down, so Exit stays last; with all twelve
+ * rows in use there is no room and the button stays hidden. */
+static void place_patches(uint32_t menu)
+{
+    uint32_t state = RD(MENU_STATE);
+    int last = -1;
+    for (int r = 0; r < ROWS; r++) {
+        WW(control_of(menu, row_ids[r]) + C_Y, row_y[r]);
+        if (state < STATES && RB(MENU_ROW_SHOWN + r * ROW_STRIDE + state * STATE_STRIDE))
+            last = r;
+    }
+    bool room = last >= 0 && last + 1 < ROWS;
+    gui(IMP_GUI_SET_TEXT, patches_id, guest_text(&patches_text, 16, "Patches"));
+    gui(IMP_GUI_VISIBILITY, patches_id, room);
+    if (!room)
+        return;
+    /* Exit and the hidden button below it change places: a hidden button is drawn as the
+     * background, which would cover Exit's picture */
+    WW(control_of(menu, patches_id) + C_Y, row_y[last]);
+    WW(control_of(menu, row_ids[last]) + C_Y, row_y[last + 1]);
+    WW(control_of(menu, row_ids[last + 1]) + C_Y, row_y[last]);
+}
+
+/* the game's main menu first, then the line and the button */
+MOD_REPLACE(FN_MAIN_MENU)
+{
+    MOD_ORIGINAL(FN_MAIN_MENU);
+    if (!to_set || RD(GUI_SET) != to_set)
+        return;
+    uint32_t eax = EAX, ecx = ECX, edx = EDX, last_ret = cpu.last_ret;
+    char s[160];
+    snprintf(s, sizeof s, "%s - %s", rt_build_line(),
+             RD(GAME_LANGUAGE) == 1 ? "f\xfc" "r Die Siedler IV Gold" : "for The Settlers IV Gold Edition");
+    gui(IMP_GUI_SET_TEXT, line_id, guest_text(&line_text, sizeof s, s));
+    place_patches(to_set + RD(to_set + SET_OFFSETS));
+    EAX = eax;
+    ECX = ecx;
+    EDX = edx;
+    cpu.last_ret = last_ret;
+}
+
+/* a click on Patches: the game's click, then the page until it is left */
+MOD_REPLACE(FN_MENU_EVENT)
+{
+    if (!patches_id || RD(GUI_SET) != to_set || ARG(0) != MENU_EVENT_CLICK || (ARG(1) & 0xffff) != patches_id) {
+        MOD_ORIGINAL(FN_MENU_EVENT);
+        return;
+    }
+    PUSH32(MENU_SOUND_CLICK);
+    guest_call(FN_MENU_SOUND);
+    ESP += 4;
+    video_patches_page();
+    MOD_RETURN(0, 1);
+}
+
+MOD("menu", 0);

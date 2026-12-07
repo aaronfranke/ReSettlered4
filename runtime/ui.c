@@ -312,6 +312,34 @@ static void rescale(void)
         fatal("cannot prepare the launcher's fonts");
 }
 
+/* what drawing needs on the renderer; a fresh input state for the first frame */
+static void setup(void)
+{
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    for (int q = 0; q < MAXQUADS; q++) {
+        static const int corner[6] = {0, 1, 2, 1, 3, 2};
+        for (int i = 0; i < 6; i++)
+            indices[q * 6 + i] = q * 4 + corner[i];
+    }
+    make_textures();
+    const IconImage *im = &icon_images[0];
+    logo = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, im->w, im->h);
+    if (logo) {
+        SDL_UpdateTexture(logo, NULL, im->rgba, im->w * 4);
+        SDL_SetTextureBlendMode(logo, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(logo, SDL_SCALEMODE_LINEAR);
+    }
+    hand_cursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
+    arrow_cursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_DEFAULT);
+    hand_shown = false;
+    mouse_x = mouse_y = -1;
+    held = released = consumed = show_focus = false;
+    nkeys = 0;
+    focus = activated = -1;
+    last_nbuttons = 0;
+    rescale();
+}
+
 bool ui_open(const char *title)
 {
     SDL_SetHint(SDL_HINT_APP_NAME, "ReSettlered IV");
@@ -344,26 +372,33 @@ bool ui_open(const char *title)
         return false;
     }
     SDL_SetRenderVSync(renderer, 1);
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    for (int q = 0; q < MAXQUADS; q++) {
-        static const int corner[6] = {0, 1, 2, 1, 3, 2};
-        for (int i = 0; i < 6; i++)
-            indices[q * 6 + i] = q * 4 + corner[i];
-    }
-    make_textures();
-    const IconImage *im = &icon_images[0];
-    logo = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, im->w, im->h);
-    if (logo) {
-        SDL_UpdateTexture(logo, NULL, im->rgba, im->w * 4);
-        SDL_SetTextureBlendMode(logo, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureScaleMode(logo, SDL_SCALEMODE_LINEAR);
-    }
+    setup();
     video_window_icon(window);
-    hand_cursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
-    arrow_cursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_DEFAULT);
-    rescale();
     SDL_ShowWindow(window);
     return true;
+}
+
+bool ui_attach(SDL_Window *w, SDL_Renderer *r)
+{
+    window = w;
+    renderer = r;
+    setup();
+    return atlas != NULL;
+}
+
+void ui_detach(void)
+{
+    SDL_SetCursor(SDL_GetDefaultCursor());
+    SDL_Texture *all[] = {atlas, logo, tex_rock, tex_moss, tex_bronze, tex_red, tex_gold};
+    for (size_t i = 0; i < sizeof all / sizeof *all; i++)
+        if (all[i])
+            SDL_DestroyTexture(all[i]);
+    SDL_DestroyCursor(hand_cursor);
+    SDL_DestroyCursor(arrow_cursor);
+    atlas = logo = tex_rock = tex_moss = tex_bronze = tex_red = tex_gold = NULL;
+    hand_cursor = arrow_cursor = NULL;
+    renderer = NULL;
+    window = NULL;
 }
 
 void ui_close(void)
@@ -1024,7 +1059,7 @@ bool ui_checkbox(float x, float y, float w, const char *label, bool *on)
         fill(mark, UI_MUTED);
     else if (hover)
         fill(mark, (UiColor){0xff, 0xd2, 0x5a, 0x50});
-    ui_text(FONT_BODY, x + box + 10, y + (h - lh) / 2, disabled ? UI_MUTED : UI_TEXT, label);
+    ui_text(FONT_BODY, x + box + 10, y + (h - lh) / 2, ink ? UI_INK : disabled ? UI_MUTED : UI_TEXT, label);
     if (show_focus && focus == id)
         focus_ring(r);
     return hit;

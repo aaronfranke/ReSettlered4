@@ -5,7 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "host.h"
 #include "icon.h"
+#include "launcher.h"
 #include "mod.h"
 #include "patchlist.h"
 #include "rt.h"
@@ -25,6 +27,14 @@ static bool cursor_shown = true;  /* applied when the window opens */
 static GpuTex *last_gpu;
 static SDL_Texture *gpu_view;           /* last_gpu wrapped for the renderer */
 static GpuTex *gpu_view_of;
+
+/* Pixel art scaled by a fraction (an 800x600 menu on a 1080-line screen): whole pixels, with
+ * only their edges blended, so no rows come out doubled */
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+#define PIXEL_SCALING SDL_SCALEMODE_PIXELART
+#else
+#define PIXEL_SCALING SDL_SCALEMODE_NEAREST
+#endif
 
 /* The largest whole multiple of the mode that fits 80% of the desktop:
  * an 800x600 menu would be tiny on a modern screen at 1:1. */
@@ -76,12 +86,16 @@ void video_window_icon(SDL_Window *w)
     SDL_DestroySurface(icon);
 }
 
-/* modern_display's display_mode; unset, the window keeps the size it opened with, as before */
+/* The chosen display_mode; unset, the window keeps the size it opened with. A chosen size
+ * holds for the 800x600 menus too, scaled into it, so the screen and the window stay put. */
 static void show_as_chosen(int w, int h)
 {
     int how = settings_get(SET_DISPLAY_MODE, -1);
-    if (!patch_on(P_MODERN_DISPLAY) || how < 0)
+    if (how < 0)
         return;
+    int cw = settings_get(SET_DISPLAY_WIDTH, 0), ch = settings_get(SET_DISPLAY_HEIGHT, 0);
+    if (cw >= 640 && ch >= 480 && cw <= 4096 && ch <= 4096)
+        w = cw, h = ch;
     SDL_DisplayID display = SDL_GetDisplayForWindow(window);
     if (how == DISPLAY_WINDOW) {
         SDL_SetWindowFullscreen(window, false);
@@ -218,7 +232,7 @@ void video_present_gpu(GpuTex *t, int w, int h)
             SDL_DestroyProperties(props);
             if (!gpu_view)
                 fatal("showing a GPU frame: %s", SDL_GetError());
-            SDL_SetTextureScaleMode(gpu_view, SDL_SCALEMODE_NEAREST);
+            SDL_SetTextureScaleMode(gpu_view, PIXEL_SCALING);
             gpu_view_of = t;
         }
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -276,8 +290,7 @@ void video_present_rgb565(uint32_t pixels, int pitch, int w, int h)
         texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, w, h);
         if (!texture)
             fatal("SDL texture: %s", SDL_GetError());
-        /* pixel art: no smoothing when scaled */
-        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureScaleMode(texture, PIXEL_SCALING);
         tex_w = w;
         tex_h = h;
     }
@@ -509,6 +522,49 @@ static int clamp_i(int v, int n) { return v < 0 ? 0 : v >= n ? n - 1 : v; }
 
 /* The game draws its own pointer and hides the system one; the host
  * pointer follows ShowCursor and SetCursor the same way. */
+/* the last frame again, after something else was drawn over the window */
+static void show_last_frame(void)
+{
+    SDL_Texture *t = last_gpu ? gpu_view : texture;
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    if (t)
+        SDL_RenderTexture(renderer, t, NULL, NULL);
+    SDL_RenderPresent(renderer);
+}
+
+/* the game pumps its queue every frame, so a test run ends there (or on the Patches page) */
+static void end_test_run(void)
+{
+    if (opt.exit_after_ms && SDL_GetTicks() >= opt.exit_after_ms) {
+        rt_log("--exit-after %u reached", opt.exit_after_ms);
+        exit(0);
+    }
+}
+
+/* a frame's time for the game's other threads (sound) while the page has the window */
+static void page_wait(void)
+{
+    end_test_run();
+    thread_wait(host_time_us() + 16000, NULL, NULL);
+}
+
+void video_patches_page(void)
+{
+    if (!window) {
+        rt_log("the Patches page needs a window");
+        return;
+    }
+    rt_log("the Patches page opens");
+    SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+    SDL_ShowCursor();
+    launcher_patches_page(window, renderer, page_wait);
+    video_show_cursor(cursor_shown);
+    SDL_SetRenderLogicalPresentation(renderer, mode_w, mode_h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    show_last_frame();
+    rt_log("the Patches page closed");
+}
+
 void video_show_cursor(bool show)
 {
     cursor_shown = show;
@@ -533,11 +589,7 @@ void video_warp_mouse(int x, int y)
 
 void video_pump(void)
 {
-    /* the game pumps its queue every frame, so a test run ends here */
-    if (opt.exit_after_ms && SDL_GetTicks() >= opt.exit_after_ms) {
-        rt_log("--exit-after %u reached", opt.exit_after_ms);
-        exit(0);
-    }
+    end_test_run();
     run_clicks();
     run_typings();
     if (!window)

@@ -4,3 +4,4 @@
 - [one-line commits](feedback-commits.md): commit only when asked, single-line messages
 - [shell eats backslashes](feedback-shell-backslashes.md): use Edit/Write, not Bash heredocs, for text with backslashes
 - [window tests](feedback-window-tests.md): second monitor, no focus, no SendInput while the owner plays
+- [test briefly](feedback-testing.md): build and check once, the owner tests the rest and reports

@@ -1,8 +1,7 @@
 # Graphics settings and resolutions
 
-The state of the graphics work as of 2026-12-07: the patches
-`no_render_mix` and `modern_display` ("Resolution and graphics settings"
-on the launcher's Patches page), the rebuilt in-game graphics panel, the
+The state of the graphics work as of 2026-12-07: `no_render_mix` and
+`modern_display` (both always on, no patches), the rebuilt in-game graphics panel, the
 size change in a running game, the strip below the side panel, the
 runtime's display modes, and the launcher's paged Patches page. Addresses
 and formats are in `docs/game-notes.md` (Graphics start, Graphics
@@ -11,11 +10,11 @@ it and what is open. The checklist is `docs/open.md`, Milestone 9.
 
 Two things matter most to the owner (2026-12-07):
 
-- **The whole graphics work is one patch.** "Resolution and graphics
-  settings" (`modern_display`) on the Patches page switches all of it
-  off at once: the game's own panel, its own sizes, the window as before.
-  Off is the original. Anything added later to the panel belongs in this
-  patch, so the switch keeps covering it.
+- **The graphics work is always on.** `modern_display` (the panel, the
+  sizes, the display modes) and `no_render_mix` are no patches and have no
+  switch (owner, 2026-12-07, replacing the one switch "Resolution and
+  graphics settings"): switched off, the game broke on a modern screen.
+  They are what lets the game run on one.
 - **Back is the gem, as in the game.** The launcher's pages have no Back
   button: the lilac gems of the bar at the bottom right lead back (and on
   the Patches page turn its pages), the way the game's own pages do.
@@ -24,7 +23,7 @@ Two things matter most to the owner (2026-12-07):
 
 | Part | State |
 |---|---|
-| `no_render_mix` (on) | Done. Objects on the card whenever the landscape is. On the laptop 5 fps without it, 360 to 384 with it |
+| `no_render_mix` (always on) | Done. Objects on the card whenever the landscape is. On the laptop 5 fps without it, 360 to 384 with it |
 | Size from the settings | Done. GfxEngine's mode 3 becomes `display_width` x `display_height` when a map starts |
 | Display modes in the runtime | Built, run through SDL's offscreen driver; not yet seen on a real screen |
 | The panel's layout | Done. Dialog 0x24 rewritten in a copy of the GUI set, six controls added |
@@ -33,7 +32,7 @@ Two things matter most to the owner (2026-12-07):
 | The strip below the side panel | Done. The small view's box grows to the screen's bottom, the view with it; tested from 1080 to 2160 lines, after size changes in a game, in software |
 | The panel's texts | Done in all the game's languages the runtime shows; seen in French, Spanish, Polish, Hungarian, Czech |
 | The copy of the GUI set | Freed when the next map's copy took its place |
-| Launcher Patches page | Done. Four patches a page, turned with the game's gems |
+| Launcher Patches page | Done. Four patches a page, turned with the game's gems; the two graphics switches left it |
 | TinyCC build | The panel works there too |
 | Windows | The panel and the size change headless (gcc and TinyCC builds); nothing on a real screen yet |
 
@@ -58,8 +57,9 @@ All from 2026-12-07.
   page through the modes, then the display mode, then the renderer.
   Resolution and display mode take effect with an Apply button, the rest
   at once as in the original.
-- The patch is "Resolution and graphics settings" on the Patches page;
-  switched off, everything is as the original.
+- First a patch, "Resolution and graphics settings" on the Patches page.
+  Later the same day: always on, off the Patches page, as is
+  `no_render_mix`.
 - The launcher's Patches page turns its pages with the gems of the bar at
   the bottom right, as the game's own pages do, instead of a Back button.
 - A new size takes effect at once in a running game; if that had not
@@ -95,8 +95,8 @@ GfxEngine turns it into a size in `f_18c10520` with a table: 0 640x480,
 hooks 0x18c106c7, after the table, and turns mode 3 into the size in
 `settings.ini`. Apply writes `Screenmode = 3` through the game's own
 settings (0x7b8d88, then `f_004bf870`, which writes
-`Config/GameSettings.cfg`). With the patch off the game runs mode 3 at
-1280x1024, as it shipped.
+`Config/GameSettings.cfg`). Without a chosen size the game runs mode 3
+at 1280x1024, as it shipped.
 
 The game changes the resolution in a running game itself: a click on
 one of its resolution radios sends event 0x1f to the map handler, which
@@ -121,8 +121,16 @@ other resolutions greyed out during a game for the same reason.
 `SetDisplayMode`) and at once from Apply (`video_show_as_chosen`):
 `display_mode` 0 is exclusive fullscreen in the closest mode SDL has,
 1 borderless over the desktop, 2 a window the size of the mode (scaled
-as the window was before). Unset, or with the patch off, the window
+as the window was before). Unset, the window
 behaves as before: it keeps the size it opened with.
+With a chosen size (`display_width`, `display_height`) that size counts
+for every mode, also the menus' 800x600 (owner, 2026-12-07: the menus
+scaled into the chosen size): fullscreen keeps its mode and the window its
+size from the menu to the map, and the 800x600 frame is scaled in with
+bars at the sides. Frames are scaled with `SDL_SCALEMODE_PIXELART` (SDL
+3.4; nearest before): whole pixels with blended edges, so a fraction such
+as 1.8 doubles no rows. The menu pictures are 800x600, so a larger menu
+would not be sharper, only smaller at 1:1.
 `video_display_modes` gives the panel its sizes: the game's three and
 the monitor's own from 800x600 on, smallest first. Headless, SDL's video
 is not running, so only the game's three are there.
@@ -132,7 +140,7 @@ is not running, so only the game's three are there.
 The panel is dialog 0x24 of the people's GUI set
 (`Menu\GUISetRomans.DAT` and the Vikings', Mayas', Trojans', in
 `game.lib`). The format and every control are in `docs/game-notes.md`,
-Graphics options. The patch has four parts:
+Graphics options. `modern_display` has four parts:
 
 - The layout, at 0x4c6333, where the loaded set goes to `f_004c6f10` in
   EDX: a copy of the set in guest memory with the controls of dialog
@@ -212,7 +220,6 @@ next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
 
 | Where | Key | Meaning |
 |---|---|---|
-| `settings.ini` | `no_render_mix`, `modern_display` | the patches, 1 on |
 | `settings.ini` | `display_width`, `display_height` | the size for mode 3; unset, mode 3 stays 1280x1024 |
 | `settings.ini` | `display_mode` | 0 fullscreen, 1 borderless, 2 window; unset, the window as before |
 | `Config/GameSettings.cfg` | `Screenmode` | 3 after Apply |

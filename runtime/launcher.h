@@ -46,17 +46,16 @@ typedef enum {
     T_LOG_DETAILED,
     T_LOG_EVERYTHING,
     T_PATCHES_TEXT,
+    T_PATCHES_TEXT_GAME,    /* the same page in the game */
     T_GROUP_COMFORT,
+    T_RESTART_HINT,         /* the Patches page in the game, after a patch read only at the start */
+    T_RESTART_NOW,
     T_PATCH_DRAG_SCROLL,
     T_PATCH_DRAG_SCROLL_HINT,
     T_PATCH_DRAG_BOARD,
     T_PATCH_DRAG_BOARD_HINT,
     T_PATCH_SKIP_INTRO,
     T_PATCH_SKIP_INTRO_HINT,
-    T_PATCH_NO_RENDER_MIX,
-    T_PATCH_NO_RENDER_MIX_HINT,
-    T_PATCH_MODERN_DISPLAY,
-    T_PATCH_MODERN_DISPLAY_HINT,
     T_TOOLS_TEXT,
     T_CHANGE_FOLDER,
     T_RETRANSLATE,
@@ -68,6 +67,22 @@ typedef enum {
     T_SET_GAME_LANGUAGE,    /* %s: the language's own name */
     T_GAME_LANGUAGE_TITLE,
     T_AS_INSTALLED,         /* %s: the copy's own language */
+    T_UPDATE_AVAILABLE,     /* %s: the version */
+    T_UPDATE_BUTTON,
+    T_UPDATE_PAGE,
+    T_UPDATE_TITLE,
+    T_UPDATE_TEXT,          /* %s: the version */
+    T_UPDATE_FAILED,
+    T_SET_UPDATES,          /* %s: T_UPD_STABLE, T_UPD_NIGHTLY or T_OFF */
+    T_UPD_STABLE,
+    T_UPD_NIGHTLY,
+    T_OFF,
+    T_CHECK_UPDATES,
+    T_UPDATE_NONE,
+    T_UPDATE_CHECK_FAILED,
+    T_UPDATE_SELF_BUILT,
+    T_DOWNGRADE_TITLE,
+    T_DOWNGRADE_TEXT,       /* %s, %s: when the last build and this one were made */
     T_COUNT
 } Text;
 
@@ -96,5 +111,9 @@ bool drawn_bar(Picture *p, bool pressed);
 
 /* The window: returns the program's exit code once the player quits. */
 int launcher_run(int argc, char **argv);
+/* the Patches page in the game's own window (video_patches_page) */
+struct SDL_Window;
+struct SDL_Renderer;
+void launcher_patches_page(struct SDL_Window *w, struct SDL_Renderer *r, void (*wait)(void));
 
 #endif

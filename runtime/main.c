@@ -124,8 +124,24 @@ static void open_log(const char *path)
         fatal("cannot write the log %s", path);
 }
 
+void rt_restart(void)
+{
+    rt_log("restarting");
+    if (!opt.launched) {
+        SDL_Process *p = SDL_CreateProcess((const char *const *)opt.argv, false);
+        if (!p) {
+            rt_log("cannot start again: %s", SDL_GetError());
+            return;
+        }
+        /* the new one runs on without this one */
+        SDL_DestroyProcess(p);
+    }
+    exit(opt.launched ? RT_EXIT_RESTART : 0);
+}
+
 int main(int argc, char **argv)
 {
+    opt.argv = argv;
     module_init(argc, argv);
     const char *log_path = NULL;
     for (int i = 1; i < argc; i++) {

@@ -32,6 +32,25 @@ int module_launcher(int argc, char **argv)
     return -1;
 }
 
+bool module_hot_wanted(const char *gen_dir)
+{
+    (void)gen_dir;
+    return false;
+}
+
+bool module_build_hot(const char *gen_dir, char *err, size_t errsz)
+{
+    (void)gen_dir;
+    snprintf(err, errsz, "this build has the game code linked in");
+    return false;
+}
+
+int module_hot_progress(int *total)
+{
+    *total = 0;
+    return 0;
+}
+
 bool module_translate(const char *game, const char *gen_dir, char *err, size_t errsz)
 {
     (void)game;

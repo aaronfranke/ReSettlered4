@@ -41,6 +41,10 @@ typedef enum {
 
 bool ui_open(const char *title);
 void ui_close(void);
+/* Draws into a window and renderer made elsewhere (the game's, for the Patches page in
+ * the game) without a logical presentation; ui_detach frees only what ui_attach made. */
+bool ui_attach(SDL_Window *w, SDL_Renderer *r);
+void ui_detach(void);
 SDL_Window *ui_window(void);
 
 /* every event goes here before the frame that reacts to it */

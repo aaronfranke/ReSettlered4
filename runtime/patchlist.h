@@ -10,8 +10,6 @@ typedef enum {
     P_DRAG_SCROLL,
     P_DRAG_BOARD,
     P_SKIP_INTRO,
-    P_NO_RENDER_MIX,
-    P_MODERN_DISPLAY,
     P_COUNT
 } PatchId;
 
@@ -26,6 +24,7 @@ typedef struct {
     const char *key;
     int fallback;               /* the value when settings.ini has none */
     PatchGroup group;
+    bool at_start;              /* read only as the game starts: switched in the game, it needs a restart */
 } PatchDef;
 
 static const PatchDef patch_defs[P_COUNT] = {
@@ -40,16 +39,11 @@ static const PatchDef patch_defs[P_COUNT] = {
     [P_DRAG_BOARD] = {"drag_board", 1, PATCH_COMFORT},
     /* none of the startup videos (both logos and S4.bik), straight to the
      * main menu (patches/s4/intro.c) */
-    [P_SKIP_INTRO] = {"skip_intro", 0, PATCH_COMFORT},
-    /* objects on the card whenever the landscape is: the game's own default mix reads
-     * every frame back from the card (patches/s4/objects.c) */
-    [P_NO_RENDER_MIX] = {"no_render_mix", 1, PATCH_COMFORT},
-    /* "Resolution and graphics settings": the rebuilt graphics panel with the
-     * monitor's modes and display modes (patches/s4/display.c) */
-    [P_MODERN_DISPLAY] = {"modern_display", 1, PATCH_COMFORT},
+    [P_SKIP_INTRO] = {"skip_intro", 0, PATCH_COMFORT, true},
 };
 
-/* modern_display's choice: the size (0, the game's own mode) and how it is shown */
+/* The chosen size (0, the game's own mode) and how it is shown (patches/s4/display.c,
+ * always on like patches/s4/objects.c: no switches, the game needs them on a modern screen) */
 #define SET_DISPLAY_WIDTH "display_width"
 #define SET_DISPLAY_HEIGHT "display_height"
 #define SET_DISPLAY_MODE "display_mode"

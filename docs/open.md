@@ -1,0 +1,139 @@
+# Open work
+
+The roadmap as a checklist: `[x]` done, `[ ]` open. `docs/roadmap.md`
+has the reasons and the measurements, `CONTINUATION.md` the state and
+how to pick the work up. The owner decides the order; the first section
+is the current one. Tick a box in the commit that finishes it.
+
+## Now: the compiler (milestone 5, owner's order of 2026-12-07)
+
+- [x] Why `mp3dec.asi` took half of TinyCC's time on the laptop: not
+      reproduced on the desktop (4 to 11 %); `MusicEnabled = 0` only mutes
+      the music stream (`docs/tests/performance.md`, Desktop)
+- [x] TinyCC's memory, stack and x87 helpers as macros: 25 to 44 fps in a
+      game on Windows
+- [x] x87 registers as `double` on every host (owner): Linux 30 to 37 fps
+- [x] The hot list: measured with `--profile`, `"hot"` in the configs,
+      jump targets taken in by the recompiler, `gen/hot/`
+- [x] The hot module: gcc builds it, the TinyCC program loads it; GPU
+      path as fast as gcc (`docs/tests/performance.md`, The hot list)
+- [x] The program builds the module with the gcc beside it
+      (`module_build_hot`, three quarters of the cores), the launcher's
+      translation step shows it with a bar; `tools/gcc-bundle.sh`
+- [x] Log levels as in ReSettlered II (launcher Settings, `-v`)
+- [ ] `tools/package.sh`: `gcc/` from `tools/gcc-bundle.sh` into the
+      Windows folder, zip and installer (owner: gcc in the package)
+- [ ] The licences of what `gcc/` holds (gcc, binutils, GMP, MPFR, MPC,
+      isl, zlib, zstd, libiconv, libintl, winpthreads) in `licenses/`, with
+      where their sources are (GPL)
+- [ ] CI: the Windows job bundles MSYS2's gcc, the Linux job the runner's
+      gcc with its libraries (never run yet) into the tar.gz
+- [ ] Installer test with `gcc/`: install, the first start builds
+      `%APPDATA%\ReSettlered4\gen\hot\hot.dll`, play, uninstall clean
+- [ ] Antivirus programs (Windows Defender first) on the freshly built
+      module in the data folder
+- [ ] The laptop again with the current build (Intel, Linux)
+- [ ] Software renderer: the mix stays about 15 % behind gcc; cause open
+      (a guess: the module reaches `cpu` through a register)
+- [ ] The hot list from more situations: a long game, campaigns, many
+      settlers, fights, the other menus (`--profile` on the TinyCC build
+      without the module, then `tools/hotlist.py 0.99 REPORTS...`)
+- [ ] Whether TinyCC's compile of the rest (about 5 s at every start) can
+      be cached once, as the owner asked
+- [ ] Linux with a real graphics driver: package, launcher, module as
+      `hot.so`; WSL's software Vulkan (lavapipe) crashes at about 55 fps on
+      the GPU path, with gcc's build as well
+
+## Milestone 4: playable single player
+
+- [x] Mouse and keyboard reach the game's window; right-button scrolling
+- [x] Patch infrastructure; free games start and play
+- [x] Saving and loading; the first missions of the campaigns, the Add On
+      and the Mission CD start
+- [x] The game language: the copy's `Config/MiscData1.cfg` decides it, the
+      launcher's setting switches it (`game_language`)
+- [ ] The "reinstall the game" message on a campaign: fixed by the user
+      folder, the owner's test is outstanding
+- [ ] The other menu screens (options, statistics, the end of a game)
+- [ ] A campaign mission played to its end
+- [ ] Keyboard in a game: shortcuts, typing a name
+
+## Milestone 6: sound, music and video
+
+- [x] Cooperative guest threads, DirectSound on SDL audio, Miles, music,
+      Bink videos with sound
+- [ ] The campaign videos
+- [ ] The volume sliders react late
+
+## Milestone 7: hardware renderer
+
+- [x] The game's Direct3D 7 path on the graphics card through SDL_GPU,
+      the default, software as the fallback
+- [x] Tested with Direct3D 12 and Vulkan in a window, scrolling, the
+      small view's zoom, the first Roman mission
+- [ ] Metal (needs a Mac)
+- [ ] More maps and missions on the card
+- [ ] Does the game draw settlers between simulation ticks, or does a
+      higher frame rate only smooth scrolling?
+
+## Milestone 8: a whole game
+
+- [ ] All campaigns, the Mission CD and the Add On played through
+- [ ] Long games without a stop; performance on a full map
+- [ ] The editor, if the owner wants it
+
+## Milestone 9: ReSettlered features
+
+- [x] `drag_scroll` and `drag_board` (grabbing the map with the right
+      button)
+- [x] The Patches page in the launcher
+- [ ] The Patches page inside the game
+- [ ] Scrolling with the keyboard and the middle button
+- [ ] Modern resolutions and window modes (a patch to the mode lists;
+      GfxEngine's mode callback at 0x18c100a0)
+- [ ] Maybe a language choice inside the game, as a patch
+- [ ] More as the owner decides
+
+## Milestone 10: releases and ports
+
+- [x] The program translates the player's copy; the launcher window in the
+      look of Siedler IV
+- [x] Windows package, zip and installer (`make dist`); CI with the
+      nightly pre-release and releases for `v*` tags
+- [ ] The installer's wizard pages looked at on screen
+- [ ] The Linux tar.gz run on a real Linux system
+- [ ] Updates from the GitHub releases, as in ReSettlered II
+- [ ] The GOG offline installer as a source, unpacked with innoextract
+- [ ] macOS
+- [ ] Android, experimental (as in ReSettlered II: TinyCC only)
+
+## Milestone 11: multiplayer (after Android, optional)
+
+- [ ] LAN games over the game's own Winsock code
+- [ ] A microphone for the voice chat (reports no device today)
+
+## Known gaps
+
+- [ ] Coverage: 9.7 % of `S4_Main.exe`'s code bytes unreached,
+      `MapAccess.dll` about half, `SaveGameAccess.dll` 49 %,
+      `S4_BBGCClient.dll` 79 %, `EconomyAI.dll` 84 % (`docs/coverage.md`)
+- [ ] Code page 1252 is treated as Latin-1 outside GDI text
+- [ ] Typed text (`WM_CHAR`) is 1252 only; Polish, Czech and Hungarian
+      need 1250
+- [ ] Korean, Chinese, Hebrew, Japanese and Thai need fonts and code pages
+- [ ] The FPU's precision control is not modelled (the game runs at 24
+      bits, `docs/game-notes.md`, FPU mode)
+- [ ] A fresh user folder without `Config/GameSettings.cfg` in the game
+      folder gets hardware landscape with software objects, the slow mode
+- [ ] `Gfx\0.p24` is missing in the GOG copy (the game logs it and goes on)
+
+## Open questions
+
+- [ ] Does the GOG `S4_Main.exe` still check for a CD, and where?
+- [ ] When does `SoundEngine` call `DirectSoundEnumerateA` (DSOUND #2)?
+- [ ] The formats of `gfx.lib`, `game.lib`, the `.gfx` and index files,
+      `.snd`, `.map`
+- [ ] Do loose files in `Config\`, `GameData\`, `Menu\` and `Script\`
+      override the copies in `game.lib`?
+- [ ] Readable names in the generated code (demangled exports, RTTI
+      class names, a names list per config): the owner to decide

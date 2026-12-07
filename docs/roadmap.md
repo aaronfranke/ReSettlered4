@@ -1,7 +1,8 @@
 # Roadmap
 
 Milestones in order. Each ends with the game getting further than before
-and the docs saying how far.
+and the docs saying how far. `docs/open.md` lists every point of them as
+a checklist.
 
 ## 1. Headless start: done
 
@@ -58,9 +59,10 @@ Next, in this order:
    campaigns).
 2. The other menu screens (options, statistics, the end of a game), a
    campaign mission played to its end.
-3. Language from the host locale, with a command-line override and
-   English as the fallback (owner's decision); first find out why the
-   menu is English today.
+3. Language: done differently (owner, 2026-12-07). The copy's
+   `Config/MiscData1.cfg` decides it (GOG ships English, which is why the
+   menu was English); the launcher's setting chooses another of the
+   copy's languages (`game_language`).
 4. Keyboard tested in a game (shortcuts, typing a name).
 
 Reached when: a free game and a campaign mission can be started, saved,
@@ -104,9 +106,9 @@ should come close to gcc at a similar compile time. A full `-O1` build of
 `gen/` costs about 5.5 minutes of CPU time (under a minute on 16
 threads, 1.5 to 2 minutes on 4 cores); the largest file alone 11 s.
 
-Owner's decision: the launcher starts the game at once with TinyCC, and
-an optimising compiler shipped with it (clang or gcc) builds the fast
-version in the background, once per game version, cached in the user
+Owner's first decision (replaced on 2026-12-07, below): the launcher
+starts the game at once with TinyCC, and an optimising compiler shipped
+with it (clang or gcc) builds the fast version in the background, once per game version, cached in the user
 folder; later starts use the fast version. So the runtime and the
 patches must keep compiling with both TinyCC and gcc/clang (the `make
 tcc` build checks that). The final choice waits for the hardware
@@ -163,7 +165,8 @@ data folder must be tested. Android may start experimentally (as in
 ReSettlered II, which uses TinyCC only). Order: first why `mp3dec.asi`
 takes half of TinyCC's time, then the profile and the hot list with
 measurements (TinyCC alone, the mix, all gcc), then gcc in the package and
-the launcher's step.
+the launcher's step. State on 2026-12-07: the first two and the
+launcher's step done, gcc in the packages next (`docs/open.md`).
 
 ## 6. Sound, music and video: done
 
@@ -245,14 +248,15 @@ Pulled forward by the owner (2026-12-06), before milestones 8 and 9; the
 plan, the decisions and the state are in `docs/launcher.md`. Done: the
 program translates the player's copy itself, and its launcher window in
 the look of Siedler IV (first start, main page, settings, patches,
-tools, the game as a child process). Next: the Windows installer and the
-packages.
+tools, the game as a child process), the Windows installer, zip and
+Linux tar.gz, the CI with a nightly pre-release (2026-12-07). Next: gcc
+in the packages.
 
 The launcher (choose the game folder, translate and compile on the
 player's machine, start), Linux and macOS builds and their packaging,
 following ReSettlered II's `docs/launcher.md`. Compiling as decided in
-milestone 5 (and confirmed after milestone 7): TinyCC for the first start, a bundled optimising compiler
-in the background, its result cached per game version.
+milestone 5 on 2026-12-07: the hot functions by the gcc in the package in
+the launcher's translation step, the rest by TinyCC at start.
 
 Much later: Android, as ReSettlered II does it (`../ReSettlered`,
 `android/`, `docs/android.md`: libtcc on arm64, `fpreg` as `double`).
@@ -277,5 +281,7 @@ LAN games over the game's own Winsock code, if the owner wants them.
   fix.
 - The Direct3D 7 path on the graphics card is tested headless on one
   map only (milestone 7).
-- The menu shows English labels although the game is told German; not
-  understood yet (`docs/game-notes.md`, Open questions).
+- The FPU's precision control is not modelled; the game runs at 24 bits
+  (`docs/game-notes.md`, FPU mode).
+- On the software renderer the hot module's mix stays about 15 % behind
+  gcc throughout (`docs/tests/performance.md`, The hot list).

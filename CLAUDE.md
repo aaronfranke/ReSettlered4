@@ -56,8 +56,9 @@ The files linked there are the project memory carried between machines
 - Keep `docs/`, `README.md`, this file, `CONTINUATION.md` and
   `.claude/memory/` current in the same commit as the change. Always,
   including `docs/coverage.md` (rerun the recompiler for its numbers when
-  the analysis or a config changes) and every game address found or used
-  (`docs/game-notes.md`).
+  the analysis or a config changes), every game address found or used
+  (`docs/game-notes.md`) and the checklist `docs/open.md` (tick what a
+  commit finishes, add what it leaves open).
 
 ## Commands
 

@@ -7,5 +7,6 @@
 | [coverage.md](coverage.md) | How much of each module is recompiled, and what the runtime writes natively |
 | [game-notes.md](game-notes.md) | What is known about Die Siedler IV Gold (GOG): files, addresses, start-up |
 | [roadmap.md](roadmap.md) | Milestones and known gaps |
+| [open.md](open.md) | Everything open, as a checklist |
 | [launcher.md](launcher.md) | The program for players: translating on their machine, the launcher window, packages |
 | [tests/performance.md](tests/performance.md) | Frame rates and profiles of the TinyCC and gcc builds on a laptop and the desktop |

@@ -77,8 +77,9 @@ uint32_t heap_size(uint32_t heap, uint32_t p);
 /* HEAP_REALLOC_IN_PLACE_ONLY: false when the block cannot grow */
 bool heap_resize(uint32_t p, uint32_t size);
 uint32_t process_heap(void);
-/* runtime allocations in guest memory that live as long as the process */
+/* runtime allocations in guest memory that live as long as the process, or until freed */
 uint32_t guest_alloc(uint32_t size);
+void guest_free(uint32_t p);
 uint32_t guest_strdup(const char *s);
 /* guest string helpers (bounded by the 4 GiB space) */
 const char *gstr(uint32_t p);

@@ -251,6 +251,12 @@ uint32_t guest_alloc(uint32_t size)
     return p;
 }
 
+void guest_free(uint32_t p)
+{
+    if (p && !heap_free(process_heap(), p))
+        fatal("guest_free: 0x%08x is not a guest allocation", p);
+}
+
 uint32_t guest_strdup(const char *s)
 {
     uint32_t n = (uint32_t)strlen(s) + 1, p = guest_alloc(n);

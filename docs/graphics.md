@@ -3,6 +3,7 @@
 The state of the graphics work as of 2026-12-07: the patches
 `no_render_mix` and `modern_display` ("Resolution and graphics settings"
 on the launcher's Patches page), the rebuilt in-game graphics panel, the
+size change in a running game, the strip below the side panel, the
 runtime's display modes, and the launcher's paged Patches page. Addresses
 and formats are in `docs/game-notes.md` (Graphics start, Graphics
 options, Menu pictures); this page says what is built, why, how to test
@@ -28,10 +29,13 @@ Two things matter most to the owner (2026-12-07):
 | Display modes in the runtime | Built, run through SDL's offscreen driver; not yet seen on a real screen |
 | The panel's layout | Done. Dialog 0x24 rewritten in a copy of the GUI set, six controls added |
 | The panel's logic | Done. Paging, rows, display modes, renderer switch, Apply |
-| Size at once in a running game | Not possible yet; takes effect at the next map start |
+| Size at once in a running game | Done. Apply takes the game's own resolution change; tested headless up and down |
+| The strip below the side panel | Done. Filled with the tab row's texture from 1025 to 2160 lines, at once after a size change too |
+| The panel's texts | Done in all the game's languages the runtime shows; seen in French, Spanish, Polish, Hungarian, Czech |
+| The copy of the GUI set | Freed when the next map's copy took its place |
 | Launcher Patches page | Done. Four patches a page, turned with the game's gems |
 | TinyCC build | The panel works there too |
-| Windows | Not tested |
+| Windows | The panel and the size change headless (gcc and TinyCC builds); nothing on a real screen yet |
 
 ## The owner's decisions
 
@@ -58,6 +62,13 @@ All from 2026-12-07.
   switched off, everything is as the original.
 - The launcher's Patches page turns its pages with the gems of the bar at
   the bottom right, as the game's own pages do, instead of a Back button.
+- A new size takes effect at once in a running game; if that had not
+  worked, at the next map.
+- Above 1024 lines the strip below the side panel gets the panel's own
+  texture from the game's pictures; the boxes stay where the game puts
+  them.
+- The panel's new words are translated into every language of the game
+  the runtime can show (by Claude; the game's texts have none of them).
 
 ## How it works
 
@@ -86,14 +97,22 @@ settings (0x7b8d88, then `f_004bf870`, which writes
 `Config/GameSettings.cfg`). With the patch off the game runs mode 3 at
 1280x1024, as it shipped.
 
-GfxEngine changes its display mode only in `InitEngine` (0x18c05220),
-which runs when a map starts. In a running game the game calls
-`RebuildRenderEnvironment` (0x18c05cd0): it logs the new size ("Set
-window setup") but makes no new surfaces and calls no `SetDisplayMode`.
-Sending `f_004ec270` the first argument 0 (its `InitEngine` way) from
-0x4eccea changed nothing either. That is why the original greys the
-resolutions out during a game, and why the panel says "From the next
-map" after Apply when the size changed.
+The game changes the resolution in a running game itself: a click on
+one of its resolution radios sends event 0x1f to the map handler, which
+asks `CheckRenderConfiguration` and then starts GfxEngine again through
+`RebuildRenderEnvironment` (0x18c05cd0). That deletes the engine and
+makes it again, with `SetDisplayMode` at the new size, the same way a
+map start does (`docs/game-notes.md`, Graphics options). When the chosen
+size differs from the current one, Apply sends the click on to the mode
+3 radio's event (0x5655b8, mode 3 in ESI), past the radio's test that
+mode 3 is new: every size the patch offers is mode 3, so that test
+would always stop it.
+
+Until 2026-12-07 this failed for a runtime reason: `EnumDisplayModes`
+reported its five modes without a pixel format, the game's mode
+callback (0x18c100a0) wants 16 bits, so `CheckRenderConfiguration`
+refused every mode without a message. The original panel showed the
+other resolutions greyed out during a game for the same reason.
 
 ### The display modes
 
@@ -121,8 +140,11 @@ Graphics options. The patch has four parts:
   the first six the set does not use, found at load, so another people's
   set cannot collide. The repurposed radios lose the game's tooltips.
 - The labels, `f_00565150` replaced: the game's labels first, then the
-  rows ("1920 x 1080") and the texts whose meaning changed, German when
-  the game's language (0x7b8d48) is 1, English otherwise.
+  rows ("1920 x 1080") and the texts whose meaning changed, from a table
+  by the game's language (0x7b8d48): English, German, French, Spanish,
+  Italian, Polish, Swedish, Danish, Norwegian, Hungarian, Czech, Finnish
+  and Russian, each in its font's code page (1250 for Polish, Hungarian
+  and Czech, 1251 for Russian), English for any other.
 - The refresh, `f_00564dd0` replaced: the game's states first, then
   enabling, the rows' selection, the display mode and the renderer.
   0xa30ca0 is set meanwhile, so the clicks the selection causes wait.
@@ -130,7 +152,8 @@ Graphics options. The patch has four parts:
   arrows and display modes stay in the patch until Apply; the renderer
   radios go on as the game's landscape switch (0x565737 software,
   0x5657ba hardware) and the objects follow (objects.c); texture
-  quality and filtering are the game's own.
+  quality and filtering are the game's own. Apply saves the choice and,
+  for a new size, goes on as the mode 3 radio (0x5655b8).
 
 What each repurposed control was:
 
@@ -142,6 +165,40 @@ What each repurposed control was:
 | 0x486 | "Object Engine" | "Graphics" |
 | 0x492, 0x493, labels 0x488, 0x487 | objects software, hardware | software, graphics card |
 | new | | arrows (pictures 0x20e, 0x210), window radio, Apply (thumb up 0xaa) |
+
+### The strip below the side panel
+
+The side panel is a column of dialogs that ends at line 1024, and the
+landscape starts right of it, so above 1024 lines a strip stayed black.
+`display.c` adds one dialog to its copy of the set, the filler, at the
+column's end and as wide as the column, with a dialog type (and so a GUI
+surface number) no dialog of the set has, 9 in the Romans' set. Its
+picture is the tab row's (996 in the Romans' set, 210x40), the panel's
+brown texture with the gold edge. How it is drawn follows from GuiEngine's
+rules (`docs/game-notes.md`, GUI sets, dialogs and GUI surfaces):
+
+- Up to 40 lines of strip, the filler is a plain dialog of that height
+  and GuiEngine draws the top of the picture.
+- Taller, the filler has the plain fill and one picture control at the
+  top, under which GuiEngine restores the picture. After GuiEngine drew
+  the filler whole (`f_18803c70` with its type, replaced), the patch
+  copies rows 0 to 38 down the rest of the surface; the picture's last
+  row is a darker edge that would draw a line at every repeat.
+- The filler opens right after the game opens the column's last box
+  (`OpenDialog` 0x188039f0 replaced), as high as the screen needs. Apply
+  sets its height for the new size before GfxEngine is made again;
+  GuiEngine then makes the surface again from the dialog.
+- In a game GfxEngine has the filler's surface already at a fixed size
+  (210x256 for number 9) and `CreateGuiSurface` only moves it. For the
+  filler's number in the patch's set, `CreateGuiSurface` (replaced) frees
+  that surface and makes it at the filler's size, with GfxEngine's "GUI
+  only" byte set meanwhile the way `f_18c08a40` does it.
+- The dialog's callback is 0x41cf20, a game function that only returns
+  true.
+
+GuiEngine keeps a pointer to the set and copies nothing, so the patch
+frees its copy of the last map once GuiEngine has the next one (at the
+next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
 
 ### Settings
 
@@ -177,6 +234,31 @@ Without the game's pictures there are Back and Next buttons.
   `Screenmode = 3` in its `Config/GameSettings.cfg`. A size from
   `--set display_width=... --set display_height=...` with
   `Screenmode = 3` in a prepared `GameSettings.cfg` shows in a game.
+- A fresh user folder starts a map at 1280x1024 (`Screenmode` 3), so a
+  size change at once needs another row: after the chain, `--click
+  54000:38,304 --click 56000:45,572` chooses 1024x768 and applies it;
+  `--exit-after 64000 --screenshot` must then write 1024x768, and `-v`
+  shows `SetDisplayMode(1024, 768, 16)` after the click. The TinyCC
+  chain takes `--click 66000:38,304 --click 68000:45,572`.
+- Tested headless on 2026-12-07 (Windows, gcc build): 1280x1024 to
+  1024x768; to 800x600 and back to 1280x1024; Software, then 1024x768;
+  with a throwaway 1920x1080 in `video_display_modes`, 1280x1024 to
+  1920x1080; the patch off, the game's own radio to 1024x768 (it saves
+  `Screenmode = 2`). The TinyCC build 1280x1024 to 1024x768, without and
+  with the hot module. Each time the panel, the side panel and the map were drawn
+  at the new size.
+- The strip: `--set display_width=1920 --set display_height=1080` (or
+  1680x1050, 2560x1440, 3840x2160) after the free game chain and
+  `--exit-after 50000 --screenshot`; look at the bottom left. Tested
+  headless on 2026-12-07: 1050 lines (the plain dialog), 1080, 1440 and
+  2160 lines, a change from 1280x1024 to 1920x1080 (with the throwaway
+  mode) and from 1920x1080 to 1024x768 in a game, the TinyCC build at
+  1920x1080, and two maps in one run (end the game: `--click 48000:22,60
+  --click 51000:180,228 --click 54000:55,437`, the statistics' gem
+  `--click 60000:612,548`, then the free game chain again from 64000);
+  the first map's copy of the set was freed at the second.
+- Texts in another language: `--set game_language=N` (2 French, 3
+  Spanish, 5 Polish, 11 Hungarian, 13 Czech were looked at).
 - Paging needs more than three sizes; headless has only three. For the
   test a throwaway line in `video_display_modes` added four invented
   modes.
@@ -211,25 +293,35 @@ Without the game's pictures there are Back and Next buttons.
 - The in-game GUI has no wooden text button; its buttons are icons with
   tooltips, so Apply is the thumb up of the yes and no questions with a
   label beside it.
+- `CheckRenderConfiguration` and GfxEngine's setup log most failures
+  through `f_18c0fc80`, an empty function: a refusal leaves no line in
+  the log. Throwaway hooks on its steps (`docs/game-notes.md`, Graphics
+  options) found the missing pixel format.
+- GuiEngine draws a dialog at the size in the set whatever size its GUI
+  surface has. The first filler of 416 lines went into the fixed 210x256
+  surface and overwrote the surface object behind it; the stop came later
+  as a call to address 0 from 0x18c0496e.
+- `BeginWriteToSurface` gives the pitch in bytes, not pixels.
 
 ## Open
 
 - The three display modes on a real screen (fullscreen, borderless,
   window), on Linux and Windows. Not tried here: a test window would
   have opened on the owner's only screen.
-- The size at once in a running game: GfxEngine's surfaces and display
-  mode would have to be made again. Open, the owner decides whether it
-  is worth it.
-- Whether GuiEngine keeps the copy of the GUI set or copies it: until
-  known, every map start leaves one copy (about 60 KB) behind.
-- The black strip below the side panel above 1024 lines: the side
-  panel's dialogs end at y 1024 (dialog 2 at 768 with height 256).
-- Texts in the game's other languages; German and English now, English
-  for the others. The game's own texts are used for "Resolution",
-  "Software", "Low", "High", "Texture Quality", "Filtering".
-- A look at the panel with each people played (Vikings, Mayas,
-  Trojans).
+- The size at once on a real screen, in each display mode, and with a
+  saved game loaded afterwards.
+- The strip on a real screen; at large heights the texture's repeat
+  every 39 lines shows as a pattern (the owner to look).
+- The game's own words for low and high texture quality are too wide
+  for the one line the layout gives them in Polish ("Wysoka") and
+  Hungarian ("Alacsony").
+- The translations by a native speaker; Finnish and Russian not seen
+  (the GOG copy has neither).
+- A look at the panel and the strip with each people played (Vikings,
+  Mayas, Trojans): their tab row picture and free dialog type.
+- The game itself never frees its own buffer of the GUI set (0x7b875c),
+  as in the original.
 - A faster readback for the mix (later, owner).
 - The launcher's Patches page without the game's pictures (Back and
   Next buttons) was not looked at.
-- Windows: none of this was run there.
+- Windows on a real screen: so far only headless runs there.

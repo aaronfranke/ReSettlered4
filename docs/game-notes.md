@@ -625,9 +625,9 @@ is drawn with `DrawTextA` into the DCs of GUI surfaces
 #### Graphics options
 
 The in-game options (the small screen icon at the top left, then the
-monitor) switch the landscape and object engines between software and
-hardware and the texture quality; the resolutions other than the current
-one are greyed out during a game. Each click goes through the map's
+monitor) switch the resolution, the landscape and object engines between
+software and hardware and the texture quality, all during a game (the
+resolution change below). Each click goes through the map's
 input handler: it stores the option in its object (`[ebx+0xe8]`,
 `0xf0`, `0xf8`, `0x100`, `0x108`, from 0x4c8937 on), calls 0x4c6ce0, and
 sends event 0x11 with `IEventEngine::SendAMessage` (built from 0x4c8947,
@@ -742,15 +742,45 @@ Found while rebuilding the panel (`modern_display`, 2026-12-07):
 - `f_004bf870` (no arguments) writes the section `GAMESETTINGS` to
   `Config\GameSettings.cfg`; the game calls it after each setting it
   changes.
-- In a running game GfxEngine changes no display mode:
-  `RebuildRenderEnvironment` (0x18c05cd0) takes the size from
-  `f_18c10520` (it logs "Set window setup" with the new size), copies the
-  configuration to 0x18c38fc8, sets 0x18c3906b and calls 0x18c119d0 and
-  0x18c0f5f0, but neither `SetDisplayMode` nor new surfaces follow; the
-  game goes on at the old size. `InitEngine` (0x18c05220) runs when a map
-  starts and takes the mode then. Sending `f_004ec270` the first argument
-  0 (the `InitEngine` way) from 0x4eccea in a game changed nothing
-  either. So the original greys the resolutions out during a game.
+- `f_004ec270(rebuild, track_screen)`: `rebuild` 0 calls `InitEngine`,
+  anything else `RebuildRenderEnvironment`; with `track_screen` set the
+  mode (0x7b93a0) becomes 1 in the menus (no map handler at 0xa32a04)
+  and `Screenmode` in a game. `InitEngine` runs once, at program start
+  (`f_004ec130` calls `f_004ec270(0, 1)` at 0x4ec223). Every later
+  change, a map start included, is `f_004ecc90(mode or -1)`, which calls
+  `f_004ec270(1, 1)` at 0x4eccea.
+- `RebuildRenderEnvironment` (0x18c05cd0) takes the size from
+  `f_18c10520` (log "Set window setup"), copies the configuration to
+  0x18c38fc8 and calls `f_18c0f5f0`, which deletes the engine object at
+  0x18c664f4, makes a new one (0x76c bytes, constructor 0x18c0ee50) and
+  sets DirectDraw up again: `f_18c0d140` (or `f_18c0c5c0` with the
+  DirectDraw 3 interface) calls `SetCooperativeLevel` and, fullscreen,
+  `SetDisplayMode` with the new size (0x18c0d5d1), then new surfaces and
+  the renderers.
+- A resolution radio (cases 0x56545c, 0x5654f7, 0x565596 for modes 1 to
+  3) does nothing when `+0xe8` already holds its mode; otherwise it sends
+  event 0x1f with option 4 and the mode (from 0x5655b8 for mode 3, mode
+  in ESI). The map handler (0x4c89bf) asks `f_004ecbc0`, that is
+  `IGfxEngine::CheckRenderConfiguration`; accepted, the mode goes into
+  `+0xe8`, then `f_004c6ce0` and event 0x11 (built at 0x4c8947), whose
+  case calls `f_004ecc90(-1)`. Refused, it calls `f_004c66f0` and sends
+  event 0x26b. So the game changes the resolution in a running game
+  itself.
+- `CheckRenderConfiguration` (0x18c0fe60) refuses a mode index outside 0
+  to 4, an engine the configuration's hardware or software flags do not
+  allow, a failing `IDirectDraw7::GetCaps` or blitter call, less than
+  50000 bytes of video memory left for the mode (0x18c0ffee), and,
+  fullscreen, a mode the display-mode callback did not mark. It
+  enumerates the modes again each time: `EnumDisplayModes` with the
+  callback `f_18c100a0`, which marks 640x480 to 1600x1200 in the bytes
+  +0x6f6 to +0x6fa of the engine object only when the description's
+  `dwRGBBitCount` (+0x54) is 16. Most refusals log through `f_18c0fc80`,
+  which is an empty function in this build, so they are silent.
+- The runtime reported its display modes without a pixel format until
+  2026-12-07: the callback marked none, every resolution click was
+  refused, and the panel showed the other resolutions greyed out during a
+  game. With the 16-bit format the original panel switches a running
+  game from 1280x1024 to 1024x768 (tested headless).
 
 Probe (2026-12-07, a throwaway hook at 0x18c106c7 that turned 1280x1024
 into 1920x1080, removed again): the runtime's `SetDisplayMode` took
@@ -758,7 +788,69 @@ into 1920x1080, removed again): the runtime's `SetDisplayMode` took
 panel on the left, at 131 to 147 fps on the laptop against 154 to 169 at
 1280x1024. Only below the side panel's last box (about y 1010 to 1080)
 the picture stays black: the game's GUI is laid out for at most 1024
-lines.
+lines (`modern_display` fills it, below).
+
+#### GUI sets, dialogs and GUI surfaces
+
+Found while filling the strip below the side panel (2026-12-07):
+
+- The side panel is a column of dialogs as wide as the panel (210) at
+  the left edge, in the Romans' set: 0 (0,0 281x210, minimap and icons),
+  the tab rows 3 to 8 (0,210 210x40, picture 996: brown texture with
+  the gold edge on the right, its last row darker), the middle boxes
+  (0,250 210x350 or 0,210 210x390), 1 (0,600 210x168) and 2 (0,768
+  210x256). The column ends at line 1024; the landscape starts right of
+  it, so below it nothing is drawn.
+- GuiEngine keeps a pointer to the set it gets (0x18811b08) and copies
+  nothing. The game reads the in-game set into a new buffer at every map
+  start (0x4c62e8, stored at 0x7b875c at 0x4c62f4) and never frees the
+  one before.
+- A dialog's head is 16 bytes: the seven words above, then a word of
+  flags at +0xe (where the first control's record begins if controls are
+  counted from +14 as in `patches/s4/display.c`). Bit 1: a plain fill
+  (0x188023d0) instead of the background picture; bit 0: the picture's
+  palette is copied first.
+- The background picture is drawn only when the dialog is no larger than
+  the picture (0x18803d9c to 0x18803db7), then cut to the dialog's size.
+  A larger dialog logs and ends the whole drawing pass (0x1880408b), so
+  the dialogs after it are not drawn either.
+- Under each control GuiEngine restores the dialog's background at the
+  control's place (0x188041fd, `f_18802150`, with the dialog's width as
+  the picture's), or fills it plainly when flag bit 1 is set. A picture
+  control is drawn only at its picture's exact size and inside the
+  surface (0x1880451c, 0x18804573); otherwise a log line and nothing.
+  The panels' background pictures did not draw as picture controls.
+- `IGuiEngine::OpenDialog` (0x188039f0, stdcall this, index, callback):
+  one open dialog per type, table at 0x18811ac4 (index + 1 per type, 17
+  entries); the type is also the number of its GUI surface. It calls
+  `CreateGuiSurface` with the dialog's rectangle, the callback with
+  (0, 0, 0), and draws the dialog whole with `f_18803c70(type)` (cdecl;
+  -1 draws only what changed, as `RenderGui` 0x18807850 does every frame).
+  Callbacks are cdecl (dialog, control, event) and return a bool;
+  0x41cf20 is one of many game functions that only return true.
+- In a free game the side panel's dialog 2 is opened from 0x56178a with
+  the index in a register. `f_004c0600`, `f_004cce40` and `f_004d9940`
+  open dialog 2 with other callbacks and did not run in a free game.
+- GfxEngine has GUI surfaces 0 to 13 (0x18c08106). When it is set up for
+  a game, `f_18c08a40` makes all 14 at fixed sizes from the table at
+  0x18c33488 (0x1c bytes each: the lowest resolution class that needs it,
+  then width and height for up to 800x600, up to 1024x768 and larger),
+  for example 9 and 13 at 210x256 and 10 at 250x20.
+  `CreateGuiSurface` (0x18c080b0) and `DestroyGuiSurface` (0x18c08270)
+  make and free surfaces only while 0x18c38fca (GfxEngine's "GUI only
+  mode") is set; in a game they move a surface (`SetGuiSurfacePosition`)
+  and hide it. `f_18c08a40` sets 0x18c38fca for its own calls.
+- After GfxEngine was made again (a size change), GuiEngine's event
+  procedure asks `IsGfxEngineRebuilded` (0x18804b83) and calls
+  `f_18807470`, which calls `CreateGuiSurface` for every open dialog with
+  its rectangle and draws each whole (0x18807588).
+- `IGfxEngine::BeginWriteToSurface` (0x18c082f0, this, surface, pitch *)
+  locks a GUI surface and gives its pixels and the pitch in bytes;
+  `EndWriteToSurface` (0x18c083f0) unlocks it.
+- The game's text table (`[0xa32a3c]`, thiscall method +4 with the text
+  number) has "Graphics" only as the credits' heading for the artists
+  (0x96, 0x2c7) and nothing for fullscreen, window or apply. The tooltip
+  of the graphics icon is another table's ("Obraz" in Polish).
 
 The statistics screen (fourth tab under the minimap) draws its grid and
 graphs with `GDI32!LineDDA` (0x56b583, a callback at 0x56c140 per point).

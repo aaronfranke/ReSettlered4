@@ -89,6 +89,9 @@
 #define PANEL_CLICK_DONE 0x565a75u
 #define PANEL_CASE_LSC_SW 0x565737u      /* option 1, landscape in software */
 #define PANEL_CASE_LSC_HW 0x5657bau      /* option 1, landscape on the card */
+/* the mode radios' event 0x1f (option 4, mode in ESI) to the map handler, past their test
+ * that the mode is new; the handler checks the mode and rebuilds GfxEngine at its size */
+#define PANEL_SEND_MODE 0x5655b8u
 #define PANEL_BUSY 0xa30ca0u             /* byte: the refresh is selecting, clicks wait */
 #define GUI_OBJECT 0xa32a0cu             /* the in-game IGuiEngine */
 #define PANEL_OPTIONS 0xa32a04u          /* the map handler's object with the options */
@@ -97,6 +100,32 @@
 #define GAME_LANGUAGE 0x7b8d48u          /* 1 German */
 #define SCREENMODE 0x7b8d88u             /* the GameSettings value Screenmode */
 #define FN_SAVE_SETTINGS 0x4bf870u       /* writes Config\GameSettings.cfg, no arguments */
+/* GfxEngine makes GUI surfaces numbered below this (0x18c08106); a dialog's type is its number */
+#define GUI_SURFACES 14u
+/* IGuiEngine::OpenDialog, stdcall (this, dialog, callback), and its import; the callback is
+ * cdecl (dialog, control, event) and returns a bool. GUI_SET is GuiEngine's current set. */
+#define FN_GUI_OPEN_DIALOG 188039f0
+#define IMP_GUI_OPEN 0x5c12acu
+#define GUI_SET 0x18811b08u
+/* GuiEngine's drawing of its dialogs, cdecl (type, or -1 for what changed); a dword per type
+ * from GUI_OPEN, the open dialog's index + 1; GUI_GFX its IGfxEngine */
+#define FN_GUI_RENDER 18803c70
+#define GUI_OPEN 0x18811ac4u
+#define GUI_GFX 0x18811bc8u
+/* IGfxEngine::CreateGuiSurface (this, surface, rect *) returns its number or -1, and keeps
+ * a surface that exists; IGfxEngine::DestroyGuiSurface (this, surface); stdcall. Both make
+ * and free surfaces only while GUI_ONLY (GfxEngine's copy of the configuration's "GUI only
+ * mode") is set; in a game they move and hide the ones f_18c08a40 made from its table
+ * (0x18c33488, 0x1c bytes a surface) */
+#define FN_GFX_CREATE_GUI_SURFACE 18c080b0
+#define FN_GFX_DESTROY_GUI_SURFACE 0x18c08270u
+#define GFX_GUI_ONLY 0x18c38fcau
+/* IGfxEngine::BeginWriteToSurface (this, surface, pitch in bytes *) gives the pixels,
+ * IGfxEngine::EndWriteToSurface (this, surface); stdcall */
+#define FN_GFX_BEGIN_WRITE 0x18c082f0u
+#define FN_GFX_END_WRITE 0x18c083f0u
+/* a game function that only returns true (mov al, 1; ret), the filler's callback */
+#define FN_RETURN_TRUE 0x41cf20u
 /* IGuiEngine's imports, each stdcall (this, dialog, control[, value]) */
 #define IMP_GUI_SET_TEXT 0x5c127cu
 #define IMP_GUI_SELECT 0x5c12b8u

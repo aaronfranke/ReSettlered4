@@ -1,68 +1,337 @@
 # ReSettlered IV
 
-A static recompilation of Die Siedler IV Gold (The Settlers IV Gold, GOG
-version, `S4_Main.exe` 2.50.1516). The game's x86 code and that of the
-DLLs it ships is translated to C before the build and linked with a
-native runtime that provides Win32, DirectX and the rest of the platform.
-No emulator, no Wine: the game's own code, compiled for the machine it
-runs on.
+Static recompilation of *Die Siedler IV Gold* (*The Settlers IV Gold*,
+Windows, the GOG version) to native code. A recompiler (`recomp/`)
+translates the game's x86 code, `S4_Main.exe` and every DLL it ships,
+into C, and a runtime provides Win32, DirectX and the PC hardware with
+SDL3 and ordinary host calls. No Wine, no CPU emulator: the game code runs
+as compiled C.
 
-Goals: Windows, Linux and macOS from one code base, and switchable patches
-and mods on top of the original game.
+The repository holds no game files. You need your own copy.
 
-## State
+ReSettlered IV is the sister project of
+[ReSettlered II](https://github.com/fthomys/ReSettlered2), which does the
+same for Die Siedler II Gold, and follows its methods and its patches.
 
-Early. The game and all its DLLs are translated. It starts, its menus
-work with the mouse, and a free game on a single-player map starts and
-runs (milestone 4 of [docs/roadmap.md](docs/roadmap.md)). Landscape and
-objects are drawn on the graphics card through SDL_GPU (Direct3D 12,
-Vulkan or Metal), or by the game's own software renderer where there is
-no usable card or the player turns `software_render` on. Sound effects,
-music and the Bink videos play. Saving, loading and campaign missions
-work.
+## Download
 
-The launcher's Patches page includes an optional Skip intro switch: no
-Ubisoft or Blue Byte logo and no opening cinematic, the game starts in
-the main menu.
+[Releases](https://github.com/fthomys/ReSettlered4/releases) have a
+package for each system; the newest build of `main` is the pre-release
+[nightly](https://github.com/fthomys/ReSettlered4/releases/tag/nightly),
+made anew for every push:
 
-"Resolution and graphics settings", on by default, rebuilds the in-game
-graphics panel: every resolution of the monitor, fullscreen, borderless
-or a window, and one switch for graphics card or software.
+| System | Package |
+|---|---|
+| Windows 10 and 11, 64 bit | `ReSettlered4-…-windows-x86_64-setup.exe`, an installer that needs no administrator rights, or the same as `ReSettlered4-…-windows-x86_64.zip` to unpack anywhere |
+| Linux x86-64 | `ReSettlered4-…-linux-x86_64.tar.gz`: unpack it anywhere and start `resettlered4` |
+| macOS | not yet |
+| Android | later, as in ReSettlered II |
 
-## You need
+They hold the launcher program and GCC, no game code. Its first start
+asks for the folder your Siedler IV is installed in, translates the game
+from there on your machine and lets the bundled GCC compile the parts
+that run most (see [The launcher build](#the-launcher-build)). The game
+stays where it is installed and is only read. The packages are not
+signed: Windows SmartScreen wants "More info", then "Run anyway".
 
-Your own copy of Die Siedler IV Gold from GOG. This repository contains no
-game files and nothing made from them; the build reads your copy and
-refuses any other version (checked by sha256).
+## Status
 
-The Windows and Linux packages include GCC. The launcher uses it to
-compile the hot functions when it translates your copy. The package's
-`licenses/gcc/sources.txt` lists the exact toolchain sources.
+| Part | State |
+|---|---|
+| Startup, menus, free games | works |
+| Saving and loading | works |
+| Campaigns, Add On, Mission CD | the first missions start; none played to its end yet |
+| Keyboard, mouse | works; the game's shortcuts not tested yet |
+| Graphics card (the game's Direct3D 7 path on SDL_GPU: Direct3D 12, Vulkan, Metal) | works on Windows with Direct3D 12 and Vulkan; Metal needs a Mac |
+| The game's software renderer | works; taken when no card is usable or `software_render` is on |
+| Sound effects, music, Bink videos | works; the campaign videos not tried yet |
+| Resolutions of the monitor, fullscreen, borderless, window | built: the rebuilt graphics panel changes the size in a running game; the display modes not yet seen on a real screen |
+| The strip below the side panel above 1024 lines | filled with the panel's own texture |
+| Game language (all languages of the copy the runtime can show) | works; chosen in the launcher |
+| Patches page in the launcher | works |
+| Launcher window (`make tcc`): game folder, translation, GCC step, Play, Settings, Patches, Tools | works on Windows; offscreen on Linux |
+| Packages: Windows installer and zip, Linux tar.gz, built by GitHub Actions | built for every push to `main` and every tag `v*`; the installer with GCC not tried yet |
+| Multiplayer (LAN) | not yet |
+| Map editor | not supported |
+| Windows 11 (x86-64, built with MSYS2) | tested; the owner plays it |
+| Linux | both programs build and run (Fedora Aurora 45); a real graphics driver with the package not tried yet |
+| macOS | not yet |
+
+Supported executable, version 2.50.1516 of the Gold edition:
+
+| Version | `S4_Main.exe` sha256 | Config |
+|---|---|---|
+| GOG | `4b1670e105a2e75da73f6248d8ac88264543c5480b3fa19066a3d61d95ce29b1` | `config/s4_main-gog-2.50.1516.json` |
+
+Every DLL the game ships has a config of its own in `config/`, matched by
+sha256; a copy with another version or a changed file is refused with a
+message. A free game at 1280x1024 runs at 117 to 146 frames a second on
+the graphics card (`docs/tests/performance.md`). Everything open is in
+[docs/open.md](docs/open.md).
 
 ## Build
 
-See [docs/development.md](docs/development.md). In short, with the game
-linked as `orig`:
+Requirements: GNU make, gcc and SDL3 (headers are bundled in
+`third_party/SDL3` for systems without its development package). Python
+is needed only for the developer tools and the shaders.
 
 ```
-make
-build/resettlered4 -g orig --headless --user-dir /tmp/s4user
+make GAME=/path/to/settlers4
+build/resettlered4 -g /path/to/settlers4
 ```
+
+`GAME` is the installed game folder with `Exe/`, `Gfx/` and so on;
+without it `make` takes `orig`, a link to the game in the checkout that
+git ignores. The first `make` builds the recompiler (`recomp/`, in C with
+Capstone), translates the game into `gen/` and compiles everything into
+`build/resettlered4`, the game linked in. On 16 cores the recompiler takes
+about 6 seconds, `gen/` about 1.5 minutes and the link about 75 seconds;
+`make` uses all cores by default. Details, the shaders and the packages:
+[docs/development.md](docs/development.md).
+
+### Windows
+
+Build in the UCRT64 shell of [MSYS2](https://www.msys2.org/), which
+brings GNU make, gcc and SDL3:
+
+```
+pacman -S --needed make git zip mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf \
+    mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-python
+make
+build/resettlered4.exe -g orig
+```
+
+`make` takes no game path with spaces, so link the game into the
+checkout as `orig` first, in PowerShell:
+`New-Item -ItemType Junction -Path orig -Target "C:\GOG Games\Settlers 4 Gold"`.
+Remove it only with `cmd /c rmdir orig`, which deletes the link and
+leaves the game alone. The build copies `SDL3.dll` next to `resettlered4.exe`, so
+`build/` runs on its own, outside MSYS2 too.
+
+### Linux
+
+gcc or clang, make, pkg-config and SDL3 3.4.20 or newer; without SDL3's
+development package the build takes the headers in `third_party/SDL3` and
+links the installed `libSDL3.so.0`.
+
+```
+ln -s /path/to/settlers4 orig
+make
+build/resettlered4 -g orig
+```
+
+### macOS
+
+Not yet. The code keeps the door open (the graphics card path has Metal
+shaders), but nothing was built on a Mac so far.
+
+## Running
+
+```
+build/resettlered4 -g /path/to/settlers4
+```
+
+| Option | Effect |
+|---|---|
+| `-g DIR` | the game's install folder (holding `Exe/`, `Gfx/`, ...) |
+| `--user-dir DIR` | data folder for saved games and settings instead of the platform's |
+| `--set KEY=N` | a setting or patch for this start, over `settings.ini` (`runtime/patchlist.h`), for example `--set skip_intro=1` |
+| `--fps` | log the frames shown per second every five seconds |
+| `--display N` | open the window on display `N` |
+| `--log FILE` | also write the log to a file |
+| `-v` | more log output: the game's own debug output; twice, every native call too |
+| `--headless` | no window, for automated tests |
+| `--gen DIR` | `make tcc` program: compile the translated sources in `DIR` instead of translating the game |
+
+The options for tests (`--click`, `--drag`, `--type`, `--screenshot`,
+`--exit-after`, `--profile`, ...) are in
+[docs/development.md](docs/development.md#running).
+
+### The launcher build
+
+`make tcc` builds `build/resettlered4-tcc`, the program the packages are
+made from ([docs/launcher.md](docs/launcher.md)). It holds no code of the
+game: it translates the player's copy into `gen/` in the data folder,
+lets the GCC beside it compile the measured hot functions into
+`gen/hot/hot.dll` (or `hot.so`) on three quarters of the cores, and
+compiles the rest with TinyCC at every start. Nothing is compiled while
+the game is played.
+
+```
+build/resettlered4-tcc
+```
+
+Started without `-g`, it opens the launcher window, in German or English.
+The first start asks for the folder Die Siedler IV is installed in and
+translates the game, with a bar for each step. Afterwards the window is
+the game's own main menu, built from the pictures of your copy: Play,
+Settings (language, game language, graphics card or software, how much
+the log records), Patches (below) and Tools (another game folder,
+translating again, opening the saved games, the data folder and the log).
+Back is the gem at the bottom right, as on the game's own pages. The
+window hides while the game runs and comes back when it ends; an error
+opens a window with the game's message.
+
+### Saved games and settings
+
+ReSettlered IV only reads the game folder. The game believes it is
+installed in `C:\Settlers4`; what it writes there goes to the player's
+data folder instead: `%APPDATA%\ReSettlered4\` on Windows,
+`~/.local/share/ReSettlered4/` on Linux (`--user-dir` picks another one).
+
+| Path | What |
+|---|---|
+| `settings.ini` | the patches and the launcher's settings: game folder, languages, display size and mode, log level |
+| `Save/` | the game's saved games (`<name>.exe`, as the game names them) |
+| `Config/` | the settings the game writes (`GameSettings.cfg`), and `MiscData1.cfg` when a game language is chosen |
+| `resettlered4.log` | what happened at the last start, for bug reports; the start before is in `resettlered4-previous.log` |
+| `gen/`, `gen/hot/` | the launcher's translation of the game and the module GCC built from it |
+
+### Sound, music and videos
+
+Miles (`mss32.dll` and its `.asi` plugins) and Bink (`binkw32.dll`) are
+translated with the game, not replaced. Their threads run as cooperative
+guest threads, one at a time. DirectSound is a software device mixed onto
+SDL audio, so sound effects, the music and the videos' sound come out of
+whatever SDL plays on.
+
+### Graphics card and software renderer
+
+The game draws its landscape and objects through Direct3D 7. The runtime
+puts that path on the graphics card with SDL_GPU (Direct3D 12, Vulkan or
+Metal, with shaders compiled ahead of time in `runtime/gpu_shaders.h`).
+Without a usable card, or with `software_render` on (launcher, Settings),
+the game's own software renderer draws instead. The game's own default
+for a fresh install, landscape on the card and objects in software, reads
+every frame back from the card and is slow; `no_render_mix` (on) keeps
+the objects on the card whenever the landscape is.
+
+### Modern resolutions
+
+The game's graphics panel offers 800x600, 1024x768 and 1280x1024. With
+"Resolution and graphics settings" (`modern_display`, on) the panel
+behind the computer icon in the side panel is rebuilt: every size the monitor reports plus the game's
+800x600, 1024x768 and 1280x1024, three at a time with arrows to page
+through them; fullscreen, borderless or a window; one switch for graphics
+card or software, with texture quality and filtering as before. Apply
+changes the size at once, through the game's own resolution change, also
+in a running game. The game's GUI is laid out for at most 1024 lines;
+above that the strip below the side panel gets the panel's own texture.
+Switched off, the panel, the sizes and the window are as the game shipped
+them. How it works: [docs/graphics.md](docs/graphics.md).
+
+### Game language
+
+The copy's `Config/MiscData1.cfg` decides the game's language (the GOG copy
+ships English). The launcher's Settings offer every language the copy has
+texts for that the runtime can show, each in its own name: English,
+Deutsch, Français, Español, Italiano, Polski, Svenska, Dansk, Norsk,
+Magyar, Čeština, and Suomi and Русский when a copy has them. The choice
+writes the data folder's copy of `MiscData1.cfg` (`game_language`); the
+rebuilt graphics panel speaks every one of these languages too.
+
+### Patches
+
+The launcher's Patches page lists every change to the game that a player
+switches, four to a page. What is not ticked plays as in the original.
+The list is in `runtime/patchlist.h`; `--set KEY=0` or `1` overrides it
+for one start.
+
+| Patch (English / German) | Key | Default | What it does |
+|---|---|---|---|
+| Dragging with the right button / Ziehen mit der rechten Maustaste | `drag_scroll` | on | the right button drags the map also when scrolling at the screen border is on |
+| Grab the map / Karte greifen | `drag_board` | on | the right button grabs the map as in ReSettlered II: the map follows the pointer, which stays free |
+| Skip intro / Intro überspringen | `skip_intro` | off | no Ubisoft or Blue Byte logo and no opening cinematic: the game starts in the main menu |
+| Objects in hardware with the landscape / Objekte mit der Landschaft auf Hardware | `no_render_mix` | on | when the landscape runs on the graphics card, the objects do too |
+| Resolution and graphics settings / Auflösung und Grafikeinstellungen | `modern_display` | on | the rebuilt graphics panel, the monitor's sizes, the display modes (above) |
+
+`software_render` (off) is under Settings, as "graphics card or software".
+
+### Patches in code
+
+A patch is C code in `patches/s4/` that the build links into the game. It
+can replace any recompiled function (`MOD_REPLACE`, with `MOD_ORIGINAL` to
+run the game's own) or hook a place inside one (`MOD_HOOK`, listed with
+its allowed targets under `"hooks"` in the module's config). The game
+addresses a patch needs are in one table per version
+(`patches/s4/gog/addr.h`), each found in the binary and written into
+[docs/game-notes.md](docs/game-notes.md) first. A patch switched off falls
+through to the original function.
 
 ## How it works
 
-[docs/architecture.md](docs/architecture.md).
+The full description is in [docs/architecture.md](docs/architecture.md);
+[docs/](docs/README.md) also covers development, the game's internals and
+the roadmap.
 
-## License
+`recomp/` loads each PE module, relocates it to a fixed base and follows
+its code from the entry point, the exports and every pointer it finds;
+`S4_Main.exe` has no relocations, so candidates in its data are checked
+before they count as code. `recomp/codegen.c` writes one C function per
+guest function, with every instruction as a comment above its statement.
+Registers and flags live in a global `cpu` struct; flags are only
+computed where a later instruction reads them. Calls into the operating
+system's DLLs (KERNEL32, USER32, GDI32, DirectDraw, Direct3D, DirectSound,
+...) go to addresses the runtime answers natively; a call it does not
+know stops with the DLL's and the function's name.
 
-ReSettlered IV is free software under the GNU General Public License 3 or
-later ([LICENSE](LICENSE)). The game is not part of it: every player
-supplies their own copy.
+Guest memory is one 4 GiB reservation at a fixed host address, so a
+guest pointer is an offset into it. The runtime (`runtime/`) implements
+what the game calls:
+
+| File | Provides |
+|---|---|
+| `main.c` | options, log levels, stops with the guest and host call stacks |
+| `loader.c`, `vfs.c` | the modules and their entry points; `C:\Settlers4` mapped to the game folder (read) and the data folder (write) |
+| `win32/` | KERNEL32, USER32, GDI32, the registry, structured exceptions, COM |
+| `win32/ddraw.c`, `win32/d3d.c`, `gpu.c` | DirectDraw and Direct3D 7, the latter on SDL_GPU |
+| `video.c` | the window, display modes and frames |
+| `audio.c`, `win32/dsound.c`, `thread.c` | DirectSound on SDL audio; cooperative guest threads on host coroutines |
+| `host_win32.c`, `host_posix.c` | memory, coroutines, faults with the host's code address |
+| `module_static.c`, `module_tcc.c` | the translated game linked in (`make`), or translated and compiled at start (`make tcc`) |
+| `launcher.c`, `ui.c`, `drawn.c`, `s4pics.c` | the launcher window, its drawing, the game's menu pictures |
+| `mod.c` | patches |
+
+## Adding a game version
+
+Only the GOG version 2.50.1516 is supported. Another build of the game
+needs a config for each module that differs (matched by sha256) and its
+own table of addresses for the patches, next to `patches/s4/gog/addr.h`.
+The runtime stops loudly at the first address it cannot run, which is how
+the configs grow ([docs/development.md](docs/development.md#when-it-stops)).
 
 ## Third-party code
 
-Capstone (BSD), stb_truetype (public domain or MIT), the Liberation
-Sans and Cinzel fonts (SIL Open Font License 1.1), SDL3's public headers
-(zlib) and TinyCC (LGPL 2.1, for the `make tcc` build), each with its
-license in `third_party/`. UnifrakturCook (SIL Open Font License 1.1)
-draws the logo's R in `tools/logo.py`; the program does not contain it.
+| Directory | What | License |
+|---|---|---|
+| `third_party/SDL3` | SDL 3.4.20 public headers, used when pkg-config has no sdl3 | zlib |
+| `third_party/capstone` | Capstone 5.0.7, the x86 part: the recompiler's disassembler | BSD 3-clause; the X86 tables from LLVM under `LICENSE_LLVM.TXT` |
+| `third_party/tinycc` | TinyCC 0.9.28rc (libtcc), compiles the game code in the launcher build | LGPL 2.1 or later; parts MIT (`RELICENSING`) |
+| `third_party/stb` | stb_truetype 1.28, renders the fonts | public domain (or MIT) |
+| `third_party/liberation-fonts` | Liberation Sans, metric-compatible with Arial, for the game's text and the launcher | SIL Open Font License 1.1 |
+| `third_party/cinzel` | Cinzel Black, the title of the launcher window (weight 900 of Google Fonts' variable Cinzel, commit 45071f0) | SIL Open Font License 1.1 |
+| `third_party/unifrakturcook` | UnifrakturCook, the R of the logo in `tools/logo.py`; the program does not contain it | SIL Open Font License 1.1 |
+
+The Windows and Linux packages include GCC and binutils for the hot
+module, under their own licenses; the package's `licenses/gcc/sources.txt`
+lists the exact sources. The logo in `assets/` (ReSettlered II's gold R
+with a Roman IV, drawn by `tools/logo.py`) is the project's own and under
+its license.
+
+## License
+
+ReSettlered IV is free software under the GNU General Public License,
+version 3 or (at your option) any later version; see [LICENSE](LICENSE).
+The third-party code above keeps its own license. The game is not part of
+this project: its files, and a build made from them, stay under Blue
+Byte's and Ubisoft's copyright, so never share `gen/`, `build/` or a
+program `make` built. The packages for players are made from the launcher
+program (`make tcc`), which holds no game code.
+
+## AI disclosure
+
+Most of this project was written by AI. Claude (Anthropic), working in
+Claude Code, wrote the bulk of the recompiler, the runtime, the patches and
+the documentation. The maintainer set the goals, tested the game and
+decided what went in. `CLAUDE.md` and `.claude/memory/` are the notes
+Claude works from in this repository.

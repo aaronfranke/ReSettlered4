@@ -153,8 +153,7 @@ static uint32_t new_surface(int w, int h, uint32_t caps)
     s->pixels = heap_alloc(process_heap(), pitch * (uint32_t)h, true);
     if (!s->pixels)
         fatal("out of guest memory for a %dx%d surface", w, h);
-    s->obj = com_new(com_vtable("ddraw", "IDirectDrawSurface7", surface7_methods), (uint32_t)i);
-    TRACE("surface %d: %dx%d caps 0x%x at 0x%08x", i, w, h, caps, s->pixels);
+    s->obj = com_new(com_vtable("ddraw", "IDirectDrawSurface7", surface7_methods), (uint32_t)i);    TRACE("surface %d: %dx%d caps 0x%x at 0x%08x", i, w, h, caps, s->pixels);
     return s->obj;
 }
 
@@ -470,6 +469,8 @@ static void dd_EnumDisplayModes(void)
     uint32_t d = ESP;
     for (size_t i = 0; i < sizeof modes / sizeof *modes; i++) {
         Surface s = {.w = modes[i][0], .h = modes[i][1], .pitch = (uint32_t)modes[i][0] * 2};
+        /* the callback takes a mode only with 16 bits in its pixel format */
+        rgb565_format(s.pf);
         WD(d, 124);
         describe(&s, d, 0);
         WD(d + SD_FLAGS, RD(d + SD_FLAGS) | DDSD_REFRESHRATE);
@@ -492,6 +493,7 @@ static void dd_GetDisplayMode(void)
 {
     uint32_t d = ARG(1);
     Surface s = {.w = mode_w, .h = mode_h, .pitch = (uint32_t)mode_w * 2};
+    rgb565_format(s.pf);
     if (!mode_w)
         fatal("IDirectDraw7::GetDisplayMode before SetDisplayMode, called from 0x%08x", RD(ESP));
     describe(&s, d, 0);

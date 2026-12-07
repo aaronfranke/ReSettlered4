@@ -13,7 +13,8 @@ section and partly functions nothing in the module points to; when the
 game does reach an untranslated address, it stops with that address, and
 the address goes into the module's `config/*.json` as an extra entry.
 
-Numbers verified on 2026-12-07 after adding the `no_render_mix` hook.
+Numbers verified on 2026-12-07 after the graphics panel's hook gained
+the mode change as a target (unchanged).
 The recompiler prints one line per module and lists gaps in
 `gen/analysis.log`.
 

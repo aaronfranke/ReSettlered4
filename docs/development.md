@@ -24,9 +24,8 @@ C:\msys64\usr\bin\bash.exe -lc "cd /c/path/to/checkout && make"
 pkg-config and SDL3's development package the build takes SDL from
 there. Without them (Fedora Atomic and other systems with a read-only
 `/usr` usually have only the library) it falls back to the headers in
-`third_party/SDL3` and links the installed `libSDL3.so.0`. The
-recompiler and the runtime compile on Linux; the whole program has not
-been linked or run there yet.
+`third_party/SDL3` and links the installed `libSDL3.so.0`. Both programs
+build and run on Linux (the owner's laptop, Fedora Aurora 45).
 
 Third-party code in `third_party/`: Capstone (the recompiler's
 disassembler), stb_truetype and Liberation Sans (the runtime's text),

@@ -37,9 +37,13 @@ data folder out of the slow mix of hardware landscape and software
 objects (5 against about 370 fps on the laptop). `modern_display`
 ("Resolution and graphics settings") rebuilds the in-game graphics
 panel: the monitor's sizes, fullscreen, borderless or window, one
-renderer switch; a new size takes effect at the next map start. Open
-there: the display modes on a real screen, the size at once, the strip
-below the side panel above 1024 lines, other languages, Windows.
+renderer switch. Apply changes the size at once in a running game, the
+game's own way; that needed the 16-bit pixel format in the runtime's
+`EnumDisplayModes`. Above 1024 lines a filler dialog with the panel's
+texture closes the strip below the side panel; the panel's words are
+translated into all the game's languages. All tested headless on
+Windows. Open there: the display modes, the size change and the strip on
+a real screen, the low/high labels' width in Polish and Hungarian.
 
 ## Git
 
@@ -126,7 +130,8 @@ How the module is built (`module_build_hot`):
 7. For the hot module in a development build, run
    `tools/gcc-bundle.sh build/gcc` once. Then `build/resettlered4-tcc`
    finds gcc beside it. By hand, for runs with `--gen gen`, use
-   `tools/hot-module.sh gen build/tcc resettlered4-tcc.exe`.
+   `tools/hot-module.sh gen build/tcc resettlered4-tcc.exe` (in the
+   UCRT64 shell on Windows); it builds with the program's own flags.
 
 ## Running, testing, measuring
 
@@ -299,6 +304,12 @@ The runtime stops loudly at the first thing it cannot do
   graphics panel, sizes and display modes is one patch, "Resolution and
   graphics settings" (`modern_display`); off is the original
   (`docs/graphics.md`).
+- **Size change** (owner, 2026-12-07): a new size takes effect at once
+  in a running game; the next map only if that had failed.
+- **Strip below the side panel** (owner, 2026-12-07): filled with the
+  panel's texture from the game's pictures, the boxes stay in place.
+- **Panel texts** (owner, 2026-12-07): Claude translates the new words
+  into every language of the game.
 - **Launcher navigation** (owner, 2026-12-07): Settings, Patches and
   Tools go back with the game's gems at the bottom right, as the game's
   own pages do, not with a Back button; the Patches page turns its pages
@@ -309,6 +320,4 @@ The runtime stops loudly at the first thing it cannot do
 - Readable names in the generated code: demangled DLL exports, RTTI
   class names for vtable functions, a names list per config, as
   comments or aliases next to `f_XXXXXXXX`. Not decided.
-- Whether a new size should take effect at once in a running game,
-  which needs GfxEngine's surfaces made again (`docs/graphics.md`).
 - Everything else that is open is in `docs/open.md`.

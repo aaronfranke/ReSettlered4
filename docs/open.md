@@ -49,6 +49,12 @@ is the current one. Tick a box in the commit that finishes it.
       without the module, then `tools/hotlist.py 0.99 REPORTS...`)
 - [ ] Whether TinyCC's compile of the rest (about 5 s at every start) can
       be cached once, as the owner asked
+- [x] `tools/hot-module.sh` links again on Windows: since `e4cb52d`
+      `link.c` brings its own `DllMainCRTStartup`, which the script's link
+      with the C runtime had twice. It now uses `module_build_hot`'s flags
+      and libraries and reads the import lists from `module_tcc.c`. Tested
+      on Windows: built in 6 s, the TinyCC build loads it, 111 to 124 fps
+      at 1280x1024
 - [ ] Linux with a real graphics driver: package, launcher, module as
       `hot.so`; WSL's software Vulkan (lavapipe) crashes at about 55 fps on
       the GPU path, with gcc's build as well
@@ -150,18 +156,35 @@ is the current one. Tick a box in the commit that finishes it.
         saved), the renderer switch (both engines to software and back);
         the TinyCC build opens the same panel (its patches need the new
         runtime functions in `exports[]` of `module_tcc.c`)
-  - [ ] 4b. The size takes effect only when a map starts (or a saved
-        game is loaded): in a game GfxEngine's `RebuildRenderEnvironment`
-        keeps its surfaces and display mode, so the panel says "From the
-        next map" after Apply. Changing the size at once would need
-        GfxEngine's surfaces made again in a running game; open, ask the
-        owner
-  - [ ] 4c. Whether GuiEngine keeps the copy of the set or copies it: one
-        copy (about 60 KB) per map start is left behind until known
-  - [ ] 5. The black strip below the side panel above 1024 lines
-  - [ ] 6. Texts in the other languages: German and English now (the
-        game's own for "Resolution", "Software", "Low", "High"),
-        English for the rest
+  - [x] 4b. The size at once in a running game (owner, 2026-12-07: at
+        once, the next map if that fails). The game does it itself
+        (`RebuildRenderEnvironment` makes GfxEngine again with
+        `SetDisplayMode`); it failed because the runtime's
+        `EnumDisplayModes` gave no pixel format, so
+        `CheckRenderConfiguration` refused every mode. Fixed in
+        `runtime/win32/ddraw.c`; Apply goes on as the game's mode 3 radio
+        (0x5655b8). Tested headless on Windows: down, up, to 1920x1080
+        (throwaway mode), in software, with the patch off, in the TinyCC
+        build
+  - [ ] 4d. The size at once on a real screen, in each display mode, and
+        loading a saved game afterwards
+  - [x] 4c. GuiEngine keeps a pointer to the set and copies nothing; the
+        patch frees its copy of the last map once GuiEngine has the next
+        (`guest_free`). Tested headless with two maps in one run. The
+        game never frees its own buffer of the set (0x7b875c), as before
+  - [x] 5. The strip below the side panel above 1024 lines (owner,
+        2026-12-07: the panel's texture): a filler dialog with the tab
+        row's picture, tiled downwards (`docs/graphics.md`, The strip).
+        Tested headless at 1050, 1080, 1440 and 2160 lines, after size
+        changes in a game, in the TinyCC build
+  - [ ] 5b. The strip on a real screen; the texture's repeat shows as a
+        pattern at large heights (owner to look)
+  - [x] 6. Texts in the other languages (owner, 2026-12-07: Claude
+        translates): all the game's languages the runtime shows, in their
+        code pages; seen in French, Spanish, Polish, Hungarian, Czech
+  - [ ] 6b. The game's words for low and high texture quality are too
+        wide for their line in Polish and Hungarian; the translations by
+        native speakers; Finnish and Russian not seen
   - [ ] 7. Tests in every people's GUI set: the panel's controls and
         logic found and placed in all four (Vikings, Mayas, Trojans by
         forcing their set at 0x4c6292 in a Roman game, a throwaway test);

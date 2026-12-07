@@ -32,6 +32,15 @@ passed the headless and offscreen launcher tests. The updated CI jobs,
 the Windows installer with GCC, Linux with a graphics driver, and the
 laptop with the current build still need testing.
 
+Graphics settings (`docs/graphics.md`): `no_render_mix` keeps a fresh
+data folder out of the slow mix of hardware landscape and software
+objects (5 against about 370 fps on the laptop). `modern_display`
+("Resolution and graphics settings") rebuilds the in-game graphics
+panel: the monitor's sizes, fullscreen, borderless or window, one
+renderer switch; a new size takes effect at the next map start. Open
+there: the display modes on a real screen, the size at once, the strip
+below the side panel above 1024 lines, other languages, Windows.
+
 ## Git
 
 The last confirmed green CI run was for `e4cb52d`. The work of
@@ -236,7 +245,7 @@ The runtime stops loudly at the first thing it cannot do
 | `runtime/profile.c` | `--profile` |
 | `runtime/win32/` | KERNEL32, USER32 (`window.c`, `user32.c`), GDI32, DirectDraw, Direct3D, DirectSound, the registry, SEH, COM |
 | `runtime/launcher.c`, `ui.c`, `drawn.c`, `s4pics.c` | the launcher window, its drawing, the game's menu pictures |
-| `runtime/mod.c`, `patches/s4/` | patches (`drag_scroll`, `drag_board`, `skip_intro`, `no_render_mix`, `modern_display` (in progress), `software_render`, `game_language`), addresses in `patches/s4/gog/addr.h` |
+| `runtime/mod.c`, `patches/s4/` | patches (`drag_scroll`, `drag_board`, `skip_intro`, `no_render_mix`, `modern_display`, `software_render`, `game_language`), addresses in `patches/s4/gog/addr.h` |
 | `tools/` | `package.sh`, `gcc-bundle.sh`, `hot-module.sh`, `hotlist.py`, `pescan.py`, `logo.py`, `shaders.py` |
 | `packaging/`, `.github/workflows/build.yml` | installer, README and licences for players; CI |
 
@@ -292,4 +301,6 @@ The runtime stops loudly at the first thing it cannot do
 - Readable names in the generated code: demangled DLL exports, RTTI
   class names for vtable functions, a names list per config, as
   comments or aliases next to `f_XXXXXXXX`. Not decided.
+- Whether a new size should take effect at once in a running game,
+  which needs GfxEngine's surfaces made again (`docs/graphics.md`).
 - Everything else that is open is in `docs/open.md`.

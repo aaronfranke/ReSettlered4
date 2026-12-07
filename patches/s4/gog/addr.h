@@ -78,5 +78,29 @@
 #define PIC_ARROW_UP_PRESSED 0x20fu
 #define PIC_ARROW_DOWN 0x210u
 #define PIC_ARROW_DOWN_PRESSED 0x211u
+/* the thumb up of the set's yes and no questions (dialogs 0x22 and 0x2b) */
+#define PIC_THUMB_UP 0xaau
+#define PIC_THUMB_UP_PRESSED 0xabu
+/* the panel's code: labels, refresh, and the click dispatch with EDX the control id
+ * (EBX 0), its common exit and the cases this patch sends clicks on to */
+#define FN_PANEL_LABELS 00565150
+#define FN_PANEL_REFRESH 00564dd0
+#define HOOK_PANEL_CLICK 00565446
+#define PANEL_CLICK_DONE 0x565a75u
+#define PANEL_CASE_LSC_SW 0x565737u      /* option 1, landscape in software */
+#define PANEL_CASE_LSC_HW 0x5657bau      /* option 1, landscape on the card */
+#define PANEL_BUSY 0xa30ca0u             /* byte: the refresh is selecting, clicks wait */
+#define GUI_OBJECT 0xa32a0cu             /* the in-game IGuiEngine */
+#define PANEL_OPTIONS 0xa32a04u          /* the map handler's object with the options */
+#define OPT_MODE 0xe8u
+#define OPT_LANDSCAPE 0xf8u
+#define GAME_LANGUAGE 0x7b8d48u          /* 1 German */
+#define SCREENMODE 0x7b8d88u             /* the GameSettings value Screenmode */
+#define FN_SAVE_SETTINGS 0x4bf870u       /* writes Config\GameSettings.cfg, no arguments */
+/* IGuiEngine's imports, each stdcall (this, dialog, control[, value]) */
+#define IMP_GUI_SET_TEXT 0x5c127cu
+#define IMP_GUI_SELECT 0x5c12b8u
+#define IMP_GUI_RESET_RADIOS 0x5c1290u
+#define IMP_GUI_ENABLE 0x5c1298u
 
 #endif

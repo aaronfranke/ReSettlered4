@@ -25,6 +25,10 @@ The launcher's Patches page includes an optional Skip intro switch: no
 Ubisoft or Blue Byte logo and no opening cinematic, the game starts in
 the main menu.
 
+"Resolution and graphics settings", on by default, rebuilds the in-game
+graphics panel: every resolution of the monitor, fullscreen, borderless
+or a window, and one switch for graphics card or software.
+
 ## You need
 
 Your own copy of Die Siedler IV Gold from GOG. This repository contains no

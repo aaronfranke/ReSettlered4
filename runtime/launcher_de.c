@@ -5,6 +5,7 @@ const char *const launcher_de[T_COUNT] = {
     [T_SUBTITLE] = "für Die Siedler IV Gold",
     [T_QUIT] = "Beenden",
     [T_BACK] = "Zurück",
+    [T_NEXT] = "Weiter",
     [T_OK] = "OK",
     [T_ERROR] = "Fehler",
     [T_WELCOME_TITLE] = "Willkommen",
@@ -57,6 +58,9 @@ const char *const launcher_de[T_COUNT] = {
     [T_PATCH_NO_RENDER_MIX] = "Objekte mit der Landschaft auf Hardware",
     [T_PATCH_NO_RENDER_MIX_HINT] = "Läuft die Landschaft auf Hardware, dann auch die Objekte. "
         "Gemischt ruckelt das Spiel stark, weil jedes Bild von der Grafikkarte zurückgelesen wird.",
+    [T_PATCH_MODERN_DISPLAY] = "Auflösung und Grafikeinstellungen",
+    [T_PATCH_MODERN_DISPLAY_HINT] = "Das Grafikfenster im Spiel bietet alle Auflösungen des Monitors, "
+        "Vollbild, randlos oder Fenster und Grafikkarte oder Software. Aus: wie das Original.",
     [T_TOOLS_TEXT] = "Spielordner, Übersetzung und die Ordner von ReSettlered IV.",
     [T_CHANGE_FOLDER] = "Anderen Spielordner wählen…",
     [T_RETRANSLATE] = "Neu übersetzen",

@@ -44,8 +44,8 @@ static const PatchDef patch_defs[P_COUNT] = {
     /* objects on the card whenever the landscape is: the game's own default mix reads
      * every frame back from the card (patches/s4/objects.c) */
     [P_NO_RENDER_MIX] = {"no_render_mix", 1, PATCH_COMFORT},
-    /* the rebuilt graphics panel: the monitor's modes and display modes
-     * (patches/s4/display.c); not on the launcher's page until it is done */
+    /* "Resolution and graphics settings": the rebuilt graphics panel with the
+     * monitor's modes and display modes (patches/s4/display.c) */
     [P_MODERN_DISPLAY] = {"modern_display", 1, PATCH_COMFORT},
 };
 

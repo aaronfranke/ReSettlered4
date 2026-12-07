@@ -116,7 +116,7 @@ static const char *language_name(int index)
  * look. The windows' scroll and bars are drawn (drawn.c) until the game's are known. */
 static struct {
     bool ok;
-    SDL_Texture *main, *sub, *button[5][2], *bar[2], *roll, *page, *rod;
+    SDL_Texture *main, *sub, *button[5][2], *bar[2], *gem[2][2], *roll, *page, *rod;
 } pics;
 
 static void load_pictures(void);
@@ -497,6 +497,10 @@ static void free_pictures(void)
     for (size_t i = 0; i < sizeof all / sizeof *all; i++)
         if (*all[i])
             SDL_DestroyTexture(*all[i]);
+    for (int i = 0; i < 2; i++)
+        for (int k = 0; k < 2; k++)
+            if (pics.gem[i][k])
+                SDL_DestroyTexture(pics.gem[i][k]);
     for (int i = 0; i < 5; i++)
         for (int k = 0; k < 2; k++)
             if (pics.button[i][k])
@@ -555,6 +559,10 @@ static void load_game_pictures(void)
             ok = ok && (pics.button[i][k] = picture_texture(buttons[i] + k));
     /* the wooden bars of the game's other pages */
     ok = ok && (pics.bar[0] = picture_texture(151)) && (pics.bar[1] = picture_texture(152));
+    /* the gems of the pages' bar, back and on, each with its pressed picture after it */
+    for (int i = 0; i < 2; i++)
+        for (int k = 0; k < 2; k++)
+            ok = ok && (pics.gem[i][k] = picture_texture(65 + 2 * i + k));
     /* the windows' scroll: roll (214, cut above its rock), sheet (216), rod (215) */
     Picture roll;
     if (ok && picture_load(214, &roll)) {
@@ -925,6 +933,23 @@ static void page_settings(void)
 }
 
 /* the technical patches are under Settings */
+/* the patches four to a page, turned with the gems of the bar as on the game's own pages */
+#define PATCHES_PER_PAGE 4
+static int patches_page;
+
+static void leave_patches(void)
+{
+    status[0] = 0;
+    patches_page = 0;
+    page = PAGE_MAIN;
+}
+
+/* the left gem (0) or the right one (1), where the game's pages have them */
+static bool gem(int side)
+{
+    return ui_picture_button(side ? 679 : 512, 516, 43, 65, pics.gem[side][0], pics.gem[side][1], "") && !busy();
+}
+
 static void page_patches(void)
 {
     sub_page(T_PATCHES, tr(T_PATCHES_TEXT));
@@ -939,15 +964,40 @@ static void page_patches(void)
         {P_DRAG_BOARD, T_PATCH_DRAG_BOARD, T_PATCH_DRAG_BOARD_HINT},
         {P_SKIP_INTRO, T_PATCH_SKIP_INTRO, T_PATCH_SKIP_INTRO_HINT},
         {P_NO_RENDER_MIX, T_PATCH_NO_RENDER_MIX, T_PATCH_NO_RENDER_MIX_HINT},
+        {P_MODERN_DISPLAY, T_PATCH_MODERN_DISPLAY, T_PATCH_MODERN_DISPLAY_HINT},
     };
-    for (size_t i = 0; i < sizeof list / sizeof list[0]; i++) {
+    int n = (int)(sizeof list / sizeof list[0]), pages = (n + PATCHES_PER_PAGE - 1) / PATCHES_PER_PAGE;
+    for (int i = patches_page * PATCHES_PER_PAGE; i < n && i < (patches_page + 1) * PATCHES_PER_PAGE; i++) {
         bool on = patch_on(list[i].id);
         if (ui_checkbox(x, y, w, tr(list[i].name), &on) && !busy())
             settings_set(patch_defs[list[i].id].key, on);
         y += 26;
         y += 12 + ui_paragraph(FONT_SMALL, x + 30, y, w - 30, UI_MUTED, tr(list[i].hint));
     }
-    back_button();
+    bool back, on = false;
+    if (pics.ok) {
+        show_status(90, 440, UI_W - 180);
+        back = gem(0);
+        if (patches_page + 1 < pages)
+            on = gem(1);
+        char count[16];
+        snprintf(count, sizeof count, "%d / %d", patches_page + 1, pages);
+        ui_text(FONT_SMALL, 617 - ui_text_width(FONT_SMALL, count) / 2, 540, UI_TEXT, count);
+    } else {
+        show_status(SUB_X + 40, SUB_Y + SUB_H - 110, SUB_W - 80);
+        float by = SUB_Y + SUB_H - 30 - 32;
+        back = ui_button(SUB_X + SUB_W / 2 - 230, by, 220, 32, tr(T_BACK), BUTTON_RED) && !busy();
+        if (patches_page + 1 < pages)
+            on = ui_button(SUB_X + SUB_W / 2 + 10, by, 220, 32, tr(T_NEXT), BUTTON_BRONZE) && !busy();
+    }
+    if (on)
+        patches_page++;
+    else if ((back || ui_key(SDLK_ESCAPE)) && !busy()) {
+        if (back && patches_page > 0)
+            patches_page--;
+        else
+            leave_patches();
+    }
 }
 
 static void page_tools(void)

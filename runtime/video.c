@@ -96,6 +96,18 @@ static void show_as_chosen(int w, int h)
         rt_log("display mode %d for %dx%d: %s", how, w, h, SDL_GetError());
 }
 
+void video_show_as_chosen(void)
+{
+    if (window)
+        show_as_chosen(mode_w, mode_h);
+}
+
+void video_mode_size(int *w, int *h)
+{
+    *w = mode_w;
+    *h = mode_h;
+}
+
 int video_display_modes(int (*sizes)[2], int max)
 {
     static const int game_modes[][2] = {{800, 600}, {1024, 768}, {1280, 1024}};

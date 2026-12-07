@@ -109,7 +109,8 @@ is the current one. Tick a box in the commit that finishes it.
 - [ ] The mix itself faster: GfxEngine locks its 3D surface every frame
       (0x18c04924) and the runtime reads it back from the card (owner,
       2026-12-07: later)
-- [ ] The in-game graphics options (the computer icon in the side panel)
+- [ ] The in-game graphics options (the computer icon in the side panel;
+      state, context and what is open in `docs/graphics.md`)
       redesigned, together with modern resolutions (owner, 2026-12-07):
       the game's own panel rebuilt (our own window over the game if that
       fails); the monitor's modes plus 800x600 to 1280x1024; fullscreen,
@@ -136,24 +137,43 @@ is the current one. Tick a box in the commit that finishes it.
         error; not yet seen on a real screen
   - [ ] 2b. The owner tries the three display modes on a real screen
         (`--set display_mode=0`, `1`, `2`)
-  - [ ] 3. The panel's layout: dialog 0x24 rewritten when the GUI set is
-        loaded (hook at 0x4c6333), with five more controls (two arrows,
-        the third display mode's radio and label, Apply) in a copy of the
-        set in guest memory, their ids the first five the set does not
-        use. Done and seen in a headless game (Romans): every control in
-        its new place, the arrows show. Open: a picture for Apply (the
-        set's pictures are not in `0.gfx`; `22.gfx` has other index
-        files), whether GuiEngine keeps the copy or copies it (one copy
-        per map start is left behind until then)
-  - [ ] 4. The panel's logic: labels (`f_00565150`), refresh
-        (`f_00564dd0`) and clicks (0x565446) for the new controls; the
-        renderer switch sets landscape and objects together
+  - [x] 3. The panel's layout: dialog 0x24 rewritten when the GUI set is
+        loaded (hook at 0x4c6333), with six more controls (two arrows,
+        the third display mode's radio and label, Apply as the set's thumb
+        up with a label) in a copy of the set in guest memory, their ids
+        the first six the set does not use; the repurposed radios lose the
+        game's tooltips. Seen in a headless game (Romans)
+  - [x] 4. The panel's logic: labels (`f_00565150`), refresh
+        (`f_00564dd0`) and clicks (0x565446). Tested headless: paging
+        (with four invented modes in a throwaway build), choosing a row
+        and a display mode, Apply (`settings.ini` and `Screenmode = 3`
+        saved), the renderer switch (both engines to software and back);
+        the TinyCC build opens the same panel (its patches need the new
+        runtime functions in `exports[]` of `module_tcc.c`)
+  - [ ] 4b. The size takes effect only when a map starts (or a saved
+        game is loaded): in a game GfxEngine's `RebuildRenderEnvironment`
+        keeps its surfaces and display mode, so the panel says "From the
+        next map" after Apply. Changing the size at once would need
+        GfxEngine's surfaces made again in a running game; open, ask the
+        owner
+  - [ ] 4c. Whether GuiEngine keeps the copy of the set or copies it: one
+        copy (about 60 KB) per map start is left behind until known
   - [ ] 5. The black strip below the side panel above 1024 lines
-  - [ ] 6. Texts for the new labels: the game's own where it has them
-        ("Resolution", "Software", "Hardware", "Low", "High"), German
-        and English for the rest, English for the other languages
-  - [ ] 7. On the Patches page, tests in every people's GUI set
-        (Romans, Vikings, Mayas, Trojans), docs
+  - [ ] 6. Texts in the other languages: German and English now (the
+        game's own for "Resolution", "Software", "Low", "High"),
+        English for the rest
+  - [ ] 7. Tests in every people's GUI set: the panel's controls and
+        logic found and placed in all four (Vikings, Mayas, Trojans by
+        forcing their set at 0x4c6292 in a Roman game, a throwaway test);
+        the Viking and Maya backgrounds were garbled then, the original
+        panel's just as much, since a Roman game has not loaded their
+        pictures. Open: a look with each people played
+- [x] The launcher's Patches page in pages of four, turned with the gems
+      of the bar as on the game's own pages (owner, 2026-12-07): the left
+      gem goes back a page or to the main page, the right one only where
+      another page follows, the page count in the oval. Tested offscreen
+      (German): on, back, back to the main page. Not tested: the drawn
+      look without the game's pictures (Back and Next buttons there)
 - [ ] The Patches page inside the game
 - [ ] Scrolling with the keyboard and the middle button
 - [ ] Modern resolutions and window modes (a patch to the mode lists;

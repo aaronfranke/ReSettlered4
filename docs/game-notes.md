@@ -729,6 +729,29 @@ The radios use pictures 0x144 and 0x143. The code behind it:
   when 0x4ecbc0 accepts the mode, +0xe8; then `f_004c6ce0` and event
   0x11, which starts GfxEngine again.
 
+Found while rebuilding the panel (`modern_display`, 2026-12-07):
+
+- The set's picture numbers are not those of `Gfx\0.gfx` (picture 0x144
+  there is 200x125); the in-game GUI takes its pictures from elsewhere,
+  probably set 22 (GuiEngine2's `Init` gets 0x16), whose index files
+  differ from set 0's. Seen in the panel: 0x20e/0x20f and 0x210/0x211
+  are the lilac gem arrows of the lists (dialog 0x21), 0xaa/0xab a thumb
+  up and 0xac/0xad a thumb down (the yes and no questions, dialogs 0x22
+  and 0x2b); 0x106, 0x132, 0x134, 0x20 and 0x12c are icons (a ship,
+  settlers, trees, soldiers). The in-game GUI has no wooden text button.
+- `f_004bf870` (no arguments) writes the section `GAMESETTINGS` to
+  `Config\GameSettings.cfg`; the game calls it after each setting it
+  changes.
+- In a running game GfxEngine changes no display mode:
+  `RebuildRenderEnvironment` (0x18c05cd0) takes the size from
+  `f_18c10520` (it logs "Set window setup" with the new size), copies the
+  configuration to 0x18c38fc8, sets 0x18c3906b and calls 0x18c119d0 and
+  0x18c0f5f0, but neither `SetDisplayMode` nor new surfaces follow; the
+  game goes on at the old size. `InitEngine` (0x18c05220) runs when a map
+  starts and takes the mode then. Sending `f_004ec270` the first argument
+  0 (the `InitEngine` way) from 0x4eccea in a game changed nothing
+  either. So the original greys the resolutions out during a game.
+
 Probe (2026-12-07, a throwaway hook at 0x18c106c7 that turned 1280x1024
 into 1920x1080, removed again): the runtime's `SetDisplayMode` took
 1920x1080, GfxEngine drew a free game over the whole width with the side
@@ -905,6 +928,10 @@ screen, measured on the game's own menus):
   exactly; the launcher puts 184 there too), 192 daisy at 735,486, 193 at
   711,579.
 - 131: the game's logo, at 553,43 on the main menu.
+- 65 and 67 (43 by 65): the lilac gems of the bar at the bottom right of
+  the other screens, back at 512,516 and on at 679,516 (found in the map
+  settings screen); 66 and 68 are not on that screen, so probably the
+  pressed ones. 71 and 72 (80 by 35) are oval buttons, red and green.
 - Main menu buttons: 161 by 30 at x 550, y 135 + 35 i; each button its
   own picture with its pressed one after it, drawn a pixel up and left
   (194/195 at the first row, 196/197 at the third, 198, 200, 202, 204,

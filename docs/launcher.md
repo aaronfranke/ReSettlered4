@@ -143,7 +143,15 @@ Nothing derived from the game is distributed, as with the repository.
      130 for German, 131 otherwise). A click fires only one button, so a
      window it opens does not take the same click. Patches: the comfort group of `runtime/patchlist.h` with a
      tick and a line on each (`drag_scroll`, `drag_board`, `skip_intro`,
-     `no_render_mix`).
+     `no_render_mix`, `modern_display` as "Resolution and graphics
+     settings"), four to a page. The page is turned with the gems of the
+     bar at the bottom right, as on the game's own pages (owner,
+     2026-12-07): pictures 65 and 67 of `Gfx/0.gfx` (66 and 68 pressed),
+     43 by 65, at 512,516 and 679,516 as measured on the game's map
+     settings; the left gem goes back a page or to the main page, the
+     right one shows only where another page follows, the oval between
+     them holds the page count. Without the game's pictures, Back and
+     Next buttons.
      Skip intro is off by default and skips all three startup videos
      (the Ubisoft and Blue Byte logos and `S4.bik`). Tools:
      another game folder, translating again, opening the saved games,

@@ -76,6 +76,54 @@ void video_window_icon(SDL_Window *w)
     SDL_DestroySurface(icon);
 }
 
+/* modern_display's display_mode; unset, the window keeps the size it opened with, as before */
+static void show_as_chosen(int w, int h)
+{
+    int how = settings_get(SET_DISPLAY_MODE, -1);
+    if (!patch_on(P_MODERN_DISPLAY) || how < 0)
+        return;
+    SDL_DisplayID display = SDL_GetDisplayForWindow(window);
+    if (how == DISPLAY_WINDOW) {
+        SDL_SetWindowFullscreen(window, false);
+        int s = window_scale(display, w, h);
+        SDL_SetWindowSize(window, w * s, h * s);
+        return;
+    }
+    SDL_DisplayMode m;
+    /* NULL is the desktop's own mode: borderless over the whole screen */
+    bool exclusive = how == DISPLAY_FULLSCREEN && SDL_GetClosestFullscreenDisplayMode(display, w, h, 0.0f, false, &m);
+    if (!SDL_SetWindowFullscreenMode(window, exclusive ? &m : NULL) || !SDL_SetWindowFullscreen(window, true))
+        rt_log("display mode %d for %dx%d: %s", how, w, h, SDL_GetError());
+}
+
+int video_display_modes(int (*sizes)[2], int max)
+{
+    static const int game_modes[][2] = {{800, 600}, {1024, 768}, {1280, 1024}};
+    int n = 0;
+    for (int i = 0; i < 3 && n < max; i++, n++)
+        sizes[n][0] = game_modes[i][0], sizes[n][1] = game_modes[i][1];
+    int count = 0;
+    SDL_DisplayMode **modes = NULL;
+    if (SDL_WasInit(SDL_INIT_VIDEO))
+        modes = SDL_GetFullscreenDisplayModes(window ? SDL_GetDisplayForWindow(window) : window_display(), &count);
+    for (int i = 0; modes && i < count && n < max; i++) {
+        int w = modes[i]->w, h = modes[i]->h, k = 0;
+        while (k < n && (sizes[k][0] != w || sizes[k][1] != h))
+            k++;
+        if (k == n && w >= 800 && h >= 600 && w <= 4096 && h <= 4096)
+            sizes[n][0] = w, sizes[n][1] = h, n++;
+    }
+    SDL_free(modes);
+    /* smallest first, by area, then width */
+    for (int i = 1; i < n; i++)
+        for (int k = i; k > 0 && (long)sizes[k][0] * sizes[k][1] < (long)sizes[k - 1][0] * sizes[k - 1][1]; k--) {
+            int t0 = sizes[k][0], t1 = sizes[k][1];
+            sizes[k][0] = sizes[k - 1][0], sizes[k][1] = sizes[k - 1][1];
+            sizes[k - 1][0] = t0, sizes[k - 1][1] = t1;
+        }
+    return n;
+}
+
 void video_set_mode(int w, int h)
 {
     mode_w = w;
@@ -114,6 +162,7 @@ void video_set_mode(int w, int h)
         /* WM_CHAR for typed text (player names, chat) */
         SDL_StartTextInput(window);
     }
+    show_as_chosen(w, h);
     /* the frame keeps its aspect and fills the window, with bars if needed */
     SDL_SetRenderLogicalPresentation(renderer, w, h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     rt_log("display mode %dx%d", w, h);

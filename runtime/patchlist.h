@@ -11,6 +11,7 @@ typedef enum {
     P_DRAG_BOARD,
     P_SKIP_INTRO,
     P_NO_RENDER_MIX,
+    P_MODERN_DISPLAY,
     P_COUNT
 } PatchId;
 
@@ -43,7 +44,16 @@ static const PatchDef patch_defs[P_COUNT] = {
     /* objects on the card whenever the landscape is: the game's own default mix reads
      * every frame back from the card (patches/s4/objects.c) */
     [P_NO_RENDER_MIX] = {"no_render_mix", 1, PATCH_COMFORT},
+    /* the rebuilt graphics panel: the monitor's modes and display modes
+     * (patches/s4/display.c); not on the launcher's page until it is done */
+    [P_MODERN_DISPLAY] = {"modern_display", 1, PATCH_COMFORT},
 };
+
+/* modern_display's choice: the size (0, the game's own mode) and how it is shown */
+#define SET_DISPLAY_WIDTH "display_width"
+#define SET_DISPLAY_HEIGHT "display_height"
+#define SET_DISPLAY_MODE "display_mode"
+enum { DISPLAY_FULLSCREEN, DISPLAY_BORDERLESS, DISPLAY_WINDOW };
 
 /* the game's text language, an index of Txt/S4_Texts.dat<n>; unset or -1 is
  * the copy's own (patches/s4/language.c) */

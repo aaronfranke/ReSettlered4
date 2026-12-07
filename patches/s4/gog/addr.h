@@ -37,4 +37,46 @@
 #define HOOK_RENDER_FLAGS 004ec3ec
 #define HW_OBJECTS_REFUSED 0x7b8e70u
 
+/* GfxEngine's f_18c10520 after its table of mode sizes: the size in EBP x EBX, ESI its copy
+ * of the render configuration with the mode index (Screenmode) at +8 */
+#define HOOK_GFX_MODE_SIZE 18c106c7
+#define RENDER_CONFIG_MODE 8u
+#define MODE_FOR_CHOSEN_SIZE 3u          /* 1280x1024, the game's largest choice */
+
+/* The graphics panel, dialog 0x24 of the people's GUI set (docs/game-notes.md, Graphics
+ * options): the set goes to f_004c6f10 in EDX here */
+#define HOOK_GUI_SET_LOADED 004c6333
+#define GFX_PANEL 0x24u
+/* its controls: titles, radios and their labels, lines and tree pictures */
+#define GFX_TITLE_RES 0x480u
+#define GFX_LABEL_ROW1 0x481u            /* 0x482, 0x483: the three mode rows */
+#define GFX_RADIO_ROW1 0x48du            /* 0x48e, 0x48f */
+#define GFX_RADIO_TEX_LOW 0x490u
+#define GFX_RADIO_TEX_HIGH 0x491u
+#define GFX_RADIO_OBJ_SW 0x492u
+#define GFX_RADIO_OBJ_HW 0x493u
+#define GFX_RADIO_LSC_SW 0x494u
+#define GFX_RADIO_LSC_HW 0x495u
+#define GFX_CHECK_FILTER 0x496u
+#define GFX_LABEL_TEX_HIGH 0x484u
+#define GFX_LABEL_TEX_LOW 0x485u
+#define GFX_TITLE_OBJ 0x486u
+#define GFX_LABEL_OBJ_HW 0x487u
+#define GFX_LABEL_OBJ_SW 0x488u
+#define GFX_TITLE_LSC 0x489u
+#define GFX_LABEL_LSC_HW 0x48au
+#define GFX_LABEL_LSC_SW 0x48bu
+#define GFX_LABEL_FILTER 0x48cu
+#define GFX_LINE_LOWER 0x497u
+#define GFX_LINE_UPPER 0x498u
+#define GFX_LABEL_TEX 0x499u
+#define GFX_TREE_TEX 0x49au
+#define GFX_TREE_FILTER 0x49bu
+/* pictures of the set: the arrows of a list (dialog 0x21), up and down, each with its
+ * pressed picture */
+#define PIC_ARROW_UP 0x20eu
+#define PIC_ARROW_UP_PRESSED 0x20fu
+#define PIC_ARROW_DOWN 0x210u
+#define PIC_ARROW_DOWN_PRESSED 0x211u
+
 #endif

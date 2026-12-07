@@ -671,6 +671,64 @@ message at 0x18c39d3c and takes 800x600. The menus always run at
 file), but `f_004ec270` sets `Fullscreen` (0x7b8d98) to 1 at every
 graphics start (0x4ec2ab), so the game's window mode is never used.
 
+**The panel itself** is dialog 0x24 (36) of the people's GUI set,
+`Menu\GUISetRomans.DAT` (also `GUISetVikings.DAT`, `GUISetMayas.DAT`,
+`GUISetTrojans.DAT`, all in `game.lib`). The set is chosen by the
+player's people at 0x4c6293 to 0x4c62d0, read into a buffer at
+0x7b875c (size from 0x58a2b0 at 0x4c6300, read at 0x4c6313) and handed
+to `f_004c6f10` at 0x4c6334. The format, read from the Romans' set
+(61 856 bytes, 78 dialogs):
+
+- head: four dwords, version 1, the dialog count, 0, the file size;
+  then one dword offset per dialog;
+- a dialog: seven words, type, x, y, width, height, background picture,
+  control count; then 36 bytes per control (and two bytes after the
+  last);
+- a control: word flags, x, y, width, height (in the dialog), picture
+  (+10), control id (+12), a second picture (+16), two tooltip text ids
+  (+22, +24), byte type (+26: 0x00 and 0x02 buttons, 0x01 check box,
+  0x03 and 0x04 text, 0x06 line or picture, 0x07 and 0x10 slider parts,
+  0x13 list rows), font (+28), flags (+29), a word at +30 (the radio
+  group for type 0x02, 0x3a to 0x3e here), the dialog's index (+33).
+
+Dialog 0x24 at x 0, y 250, 210x350, picture 985, 28 controls:
+
+| Controls | What | At (in the dialog) |
+|---|---|---|
+| 0x480 | title "Resolution" (text 0x7cc) | 25,10 |
+| 0x48d, 0x48e, 0x48f with labels 0x481 to 0x483 | radios for mode 1, 2, 3 (group 0x3a) | 30,34 / 54 / 74 |
+| 0x498 | line | 15,98 |
+| 0x489 | title "Landscape Engine" | 25,106 |
+| 0x494, 0x495 with labels 0x48b, 0x48a | radios software, hardware (group 0x3d) | 30,130 / 150 |
+| 0x499, 0x49a | "Texture Quality" and a tree line picture | 60,171 / 36,168 |
+| 0x490, 0x491 with labels 0x485, 0x484 | radios low, high (group 0x3b) | 60,194 / 214 |
+| 0x497 | line | 15,237 |
+| 0x486 | title "Object Engine" | 25,245 |
+| 0x492, 0x493 with labels 0x488, 0x487 | radios software, hardware (group 0x3c) | 30,269 / 289 |
+| 0x496 with label 0x48c, 0x49b | check box "Filtering" (pictures 0xd8, 0xd9), tree line | 60,311 |
+
+The radios use pictures 0x144 and 0x143. The code behind it:
+
+- `f_00565150` sets the labels: text ids from the text table at
+  `[0xa32a3c]` (method +4, 0x7cc "Resolution", 0x36f, 0x36d, 0x36e for
+  the three modes) through `IGuiEngine::SetText` (import 0x5c127c).
+- `f_00564dd0` refreshes the panel from the map handler's object at
+  `[0xa32a04]`: `EnableControl` (0x5c1298) from the flag bytes +0xf4,
+  +0xf5, +0xfc, +0xfd, +0x104, +0x105, +0x10c, +0x10d; the radios of
+  modes at or above `+0xec` are disabled; `ResetRadioGroup` (0x5c1290)
+  and `SelectControl` (0x5c12b8) from `+0xe8` (2 selects 0x48e, 3
+  0x48f, anything else 0x48d), +0xf8, +0x108, +0xf0, +0x100. The byte
+  0xa30ca0 is set while it runs, so the clicks it causes are ignored.
+- `f_00565330` is the dialog's callback: a click on 0x48d to 0x496 goes
+  through the table at 0x565ab8 (control - 0x48d) and sends event 0x1f
+  to the map handler (`[0xa32a10]`) with an option at +8 and a value at
+  +0xc: 4 with 1, 2, 3 for the modes, 0 with 0 or 1 for the texture
+  quality, 1 for the landscape, 2 for the objects, 3 for filtering.
+- The map handler `f_004c75f0` takes the option at 0x4c8926 through the
+  table at 0x4ca550 into +0xf0, +0xf8, +0x100, +0x108 or,
+  when 0x4ecbc0 accepts the mode, +0xe8; then `f_004c6ce0` and event
+  0x11, which starts GfxEngine again.
+
 Probe (2026-12-07, a throwaway hook at 0x18c106c7 that turned 1280x1024
 into 1920x1080, removed again): the runtime's `SetDisplayMode` took
 1920x1080, GfxEngine drew a free game over the whole width with the side

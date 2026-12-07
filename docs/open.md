@@ -116,8 +116,44 @@ is the current one. Tick a box in the commit that finishes it.
       borderless window and window; one renderer switch (card or
       software) with texture quality and filtering. A probe showed that
       GfxEngine and the game's GUI take 1920x1080 (`docs/game-notes.md`,
-      Graphics options); open: the black strip below the side panel,
-      the modes from the monitor, the panel itself, window modes
+      Graphics options). The owner's layout (2026-12-07): three
+      resolutions visible as radios with arrows up and down to page
+      through the monitor's modes, then the display mode (fullscreen,
+      borderless, window), then the renderer with texture quality and
+      filtering; resolution and display mode take effect with an Apply
+      button, the rest at once as before. The steps:
+  - [x] 1. The resolution from the settings (`display_width`,
+        `display_height` in `settings.ini`): GfxEngine's mode 3 becomes
+        that size (hook at 0x18c106c7), `Screenmode` stays 3, so with the
+        patch off the game is at 1280x1024 as it shipped. Tested headless
+        on the laptop: a free game at 1920x1080, 150 to 158 fps; with
+        `modern_display=0` at 1280x1024
+  - [x] 2. The display modes in `runtime/video.c` (`display_mode`):
+        exclusive fullscreen in the chosen mode, borderless desktop
+        fullscreen, a window; the monitor's modes from SDL
+        (`video_display_modes`). Unset, the window behaves as before.
+        Run through SDL's offscreen driver in all three modes without an
+        error; not yet seen on a real screen
+  - [ ] 2b. The owner tries the three display modes on a real screen
+        (`--set display_mode=0`, `1`, `2`)
+  - [ ] 3. The panel's layout: dialog 0x24 rewritten when the GUI set is
+        loaded (hook at 0x4c6333), with five more controls (two arrows,
+        the third display mode's radio and label, Apply) in a copy of the
+        set in guest memory, their ids the first five the set does not
+        use. Done and seen in a headless game (Romans): every control in
+        its new place, the arrows show. Open: a picture for Apply (the
+        set's pictures are not in `0.gfx`; `22.gfx` has other index
+        files), whether GuiEngine keeps the copy or copies it (one copy
+        per map start is left behind until then)
+  - [ ] 4. The panel's logic: labels (`f_00565150`), refresh
+        (`f_00564dd0`) and clicks (0x565446) for the new controls; the
+        renderer switch sets landscape and objects together
+  - [ ] 5. The black strip below the side panel above 1024 lines
+  - [ ] 6. Texts for the new labels: the game's own where it has them
+        ("Resolution", "Software", "Hardware", "Low", "High"), German
+        and English for the rest, English for the other languages
+  - [ ] 7. On the Patches page, tests in every people's GUI set
+        (Romans, Vikings, Mayas, Trojans), docs
 - [ ] The Patches page inside the game
 - [ ] Scrolling with the keyboard and the middle button
 - [ ] Modern resolutions and window modes (a patch to the mode lists;

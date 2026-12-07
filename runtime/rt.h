@@ -268,6 +268,9 @@ void gpu_download_rgb565(GpuTex *t, uint16_t *out);
 
 /* video.c */
 void video_set_mode(int w, int h);
+/* the sizes the rebuilt graphics panel offers, smallest first: the game's three and the
+ * monitor's own from 800x600 on; returns how many */
+int video_display_modes(int (*sizes)[2], int max);
 /* show a frame of RGB565 pixels from guest memory */
 void video_present_rgb565(uint32_t pixels, int pitch, int w, int h);
 /* show a frame the card drew (the Direct3D path) */

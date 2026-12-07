@@ -167,7 +167,7 @@ _Noreturn void thread_exit(uint32_t code)
     t->exit_code = code;
     t->done = true;
     nalive--;
-    rt_log("guest thread %u ended with %u", t->id, code);
+    DEBUG("guest thread %u ended with %u", t->id, code);
     if (cur == 0)
         fatal("the main thread called ExitThread");
     for (;;) {
@@ -213,7 +213,7 @@ int thread_create(uint32_t start, uint32_t param, uint32_t stack_size, bool susp
     teb_init(teb, lo, lo + stack, t->id);
     nalive++;
     *id_out = t->id;
-    rt_log("guest thread %u created at 0x%08x (param 0x%x)%s", t->id, start, param, suspended ? ", suspended" : "");
+    DEBUG("guest thread %u created at 0x%08x (param 0x%x)%s", t->id, start, param, suspended ? ", suspended" : "");
     return i;
 }
 

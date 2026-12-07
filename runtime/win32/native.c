@@ -100,6 +100,6 @@ void native_call(uint32_t addr)
     const Slot *s = &slots[(addr - NATIVE_LO) / NATIVE_SLOT];
     if (!s->fn)
         fatal("missing import %s!%s, called from 0x%08x (%s)", s->dll, s->name, RD(ESP) , module_name_at(RD(ESP)));
-    LOGV("%s!%s from 0x%08x", s->dll, s->name, RD(ESP));
+    TRACE("%s!%s from 0x%08x", s->dll, s->name, RD(ESP));
     s->fn();
 }

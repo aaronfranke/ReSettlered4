@@ -139,7 +139,7 @@ static uint32_t load_user_object(uint32_t module, uint32_t id, bool cursor)
     if (nuser_objects == MAX_USER_OBJECTS)
         fatal("more than %d icons and cursors", MAX_USER_OBJECTS);
     user_objects[nuser_objects] = (UserObject){module, id, cursor};
-    LOGV("Load%s(%s, 0x%x) = 0x%08x", cursor ? "Cursor" : "Icon", module ? module_name_at(module) : "system", id,
+    TRACE("Load%s(%s, 0x%x) = 0x%08x", cursor ? "Cursor" : "Icon", module ? module_name_at(module) : "system", id,
          HICON_BASE + 4 * nuser_objects);
     return HICON_BASE + 4 * nuser_objects++;
 }
@@ -172,7 +172,7 @@ static void u_LoadBitmapA(void)
         return;
     }
     uint32_t h = gdi_bitmap_from_dib(dib);
-    LOGV("LoadBitmapA(%s, 0x%x) = 0x%08x", module_name_at(module), name, h);
+    TRACE("LoadBitmapA(%s, 0x%x) = 0x%08x", module_name_at(module), name, h);
     RET_STD(2, h);
 }
 
@@ -194,7 +194,7 @@ static void u_LoadImageA(void)
     const char *path = gstr(name);
     char host[700];
     FILE *f = vfs_lookup(path, host, sizeof host) ? fopen(host, "rb") : NULL;
-    LOGV("LoadImageA(\"%s\") %s", path, f ? host : "not found");
+    TRACE("LoadImageA(\"%s\") %s", path, f ? host : "not found");
     if (!f) {
         win_set_last_error(2);          /* ERROR_FILE_NOT_FOUND */
         RET_STD(6, 0);

@@ -66,7 +66,7 @@ static uint16_t register_class(uint32_t style, uint32_t proc, uint32_t cls_extra
     if (cls_extra)
         c->extra = heap_alloc(process_heap(), cls_extra, true);
     nclasses++;
-    rt_log("window class \"%s\": procedure 0x%08x (%s)", c->name, proc, module_name_at(proc));
+    DEBUG("window class \"%s\": procedure 0x%08x (%s)", c->name, proc, module_name_at(proc));
     return c->atom;
 }
 
@@ -141,7 +141,7 @@ static bool send(uint32_t hwnd, uint32_t msg, uint32_t wp, uint32_t lp, uint32_t
         *result = 0;
         return true;
     }
-    LOGV("message 0x%04x to 0x%08x (0x%x, 0x%x)", msg, hwnd, wp, lp);
+    TRACE("message 0x%04x to 0x%08x (0x%x, 0x%x)", msg, hwnd, wp, lp);
     PUSH32(lp);
     PUSH32(wp);
     PUSH32(msg);
@@ -181,7 +181,7 @@ static void u_CreateWindowExA(void)
         snprintf(w->title, sizeof w->title, "%s", gstr(name));
     if (c->wnd_extra)
         w->extra = heap_alloc(process_heap(), c->wnd_extra, true);
-    rt_log("CreateWindowExA(\"%s\", \"%s\", style 0x%08x, %d,%d %dx%d) = 0x%08x", c->name, w->title, style,
+    DEBUG("CreateWindowExA(\"%s\", \"%s\", style 0x%08x, %d,%d %dx%d) = 0x%08x", c->name, w->title, style,
            x, y, cx, cy, hwnd);
 
     /* CREATESTRUCTA on the guest stack, for WM_NCCREATE and WM_CREATE */
@@ -229,7 +229,7 @@ static bool destroy_window(uint32_t hwnd)
 {
     Window *w = win(hwnd);
     uint32_t r;
-    rt_log("DestroyWindow(0x%08x)", hwnd);
+    DEBUG("DestroyWindow(0x%08x)", hwnd);
     if (w->visible) {
         w->visible = false;
         if (!send(hwnd, WM_SHOWWINDOW, 0, 0, &r))
@@ -272,7 +272,7 @@ static void u_ShowWindow(void)
     uint32_t hwnd = ARG(0), cmd = ARG(1), r;
     Window *w = need_win(hwnd, "ShowWindow");
     bool was = w->visible, show = cmd != 0 && cmd != 6 && cmd != 2;   /* SW_HIDE, SW_MINIMIZE, SW_SHOWMINIMIZED */
-    LOGV("ShowWindow(0x%08x, %u)", hwnd, cmd);
+    TRACE("ShowWindow(0x%08x, %u)", hwnd, cmd);
     if (show != was) {
         w->visible = show;
         if (!send(hwnd, WM_SHOWWINDOW, show, 0, &r))
@@ -438,7 +438,7 @@ static void u_SetWindowLongA(void)
         old = RD(w->extra + (uint32_t)i);
         WD(w->extra + (uint32_t)i, v);
     }
-    LOGV("SetWindowLongA(0x%08x, %d, 0x%x)", ARG(0), i, v);
+    TRACE("SetWindowLongA(0x%08x, %d, 0x%x)", ARG(0), i, v);
     RET_STD(3, old);
 }
 
@@ -542,7 +542,7 @@ static bool set_window_pos(uint32_t hwnd, int32_t x, int32_t y, int32_t cx, int3
 {
     uint32_t r;
     Window *w = need_win(hwnd, "SetWindowPos");
-    LOGV("SetWindowPos(0x%08x, %d,%d %dx%d, 0x%x)", hwnd, x, y, cx, cy, flags);
+    TRACE("SetWindowPos(0x%08x, %d,%d %dx%d, 0x%x)", hwnd, x, y, cx, cy, flags);
     bool move = !(flags & 2), size = !(flags & 1);              /* SWP_NOMOVE, SWP_NOSIZE */
     if (move) {
         w->x = x;
@@ -841,7 +841,7 @@ static void u_SetTimer(void)
     if (ms < 10)
         ms = 10;                /* USER_TIMER_MINIMUM */
     timers[free_slot] = (Timer){true, hwnd, id, proc, ms, host_time_us() + (uint64_t)ms * 1000};
-    LOGV("SetTimer(0x%08x, %u, %u ms, 0x%08x)", hwnd, id, ms, proc);
+    TRACE("SetTimer(0x%08x, %u, %u ms, 0x%08x)", hwnd, id, ms, proc);
     RET_STD(4, id);
 }
 

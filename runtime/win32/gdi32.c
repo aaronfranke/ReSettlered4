@@ -422,7 +422,7 @@ static void g_CreateFontA(void)
     f->scale = height < 0 ? stbtt_ScaleForMappingEmToPixels(fi, (float)-height) : stbtt_ScaleForPixelHeight(fi, (float)height);
     f->ascent = (int)lroundf(face_ascent[k] * f->scale);
     f->descent = (int)lroundf(-face_descent[k] * f->scale);
-    LOGV("CreateFontA(%d, weight %d, quality %d) = 0x%08x: ascent %d, descent %d", height, f->weight, f->quality, h,
+    TRACE("CreateFontA(%d, weight %d, quality %d) = 0x%08x: ascent %d, descent %d", height, f->weight, f->quality, h,
          f->ascent, f->descent);
     RET_STD(14, h);
 }

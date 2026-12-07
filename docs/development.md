@@ -122,7 +122,7 @@ The first Roman mission: `--click 22000:630,254 --click 27000:440,170 --click 32
 The main menu is up about 15 to 20 seconds into a headless run. For
 example, `--click 22000:630,254 --exit-after 30000 --screenshot shot.bmp`
 opens "Single Player" and saves that screen.
-| `-v` | log every native call with its caller |
+| `-v` | also log the game's own debug output (`OutputDebugStringA`) and the runtime's repeating lines (display modes, threads, windows); twice, every native call with its caller too |
 
 Tests use a scratch user folder, never a player's real data. The runtime
 only ever reads the game folder. Screenshots show the game's artwork:

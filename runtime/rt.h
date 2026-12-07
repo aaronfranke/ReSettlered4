@@ -46,7 +46,7 @@ typedef struct {
     int display;                /* the window opens on this display (1 = SDL's first), 0 the primary */
     const char *script;         /* the launcher window's test script */
     bool launched;              /* started by the launcher window: it shows the errors */
-    int verbose;
+    int verbose;                /* -v: 1 debug lines too, 2 trace lines too (the launcher's Log setting) */
 } Options;
 extern Options opt;
 /* version.c: the git revision ("+" for changes not committed) and the
@@ -55,7 +55,10 @@ extern const char rt_revision[];
 extern const long long rt_revision_time;
 _Noreturn void fatal(const char *fmt, ...) RT_PRINTF(1, 2);
 void rt_log(const char *fmt, ...) RT_PRINTF(1, 2);
-#define LOGV(...) do { if (opt.verbose) rt_log(__VA_ARGS__); } while (0)
+/* as in ReSettlered II: the game's own debug output (DEBUG) and every native call (TRACE)
+ * only after -v, as they are many lines and each one is written through at once */
+#define DEBUG(...) do { if (opt.verbose >= 1) rt_log(__VA_ARGS__); } while (0)
+#define TRACE(...) do { if (opt.verbose >= 2) rt_log(__VA_ARGS__); } while (0)
 /* The guest call stack (shadow stack) for error messages. */
 void print_backtrace(void);
 

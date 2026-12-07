@@ -348,7 +348,9 @@ function is cold. The module takes the runtime's variables by dllimport
 from the program (Windows: the program exports its symbols, the
 module's import library comes from `dlltool`) or from the program's
 dynamic symbols (Linux, `-rdynamic`). Without a current module TinyCC
-compiles `gen/hot/` as well. Started without `-g`, that program opens its launcher window
+compiles `gen/hot/` as well. The program builds the module itself with
+the gcc in `gcc/` beside it (`module_build_hot`), after a translation,
+in the launcher's translation step or in `module_prepare`. Started without `-g`, that program opens its launcher window
 instead (`module_launcher`, `runtime/launcher.c` and `ui.c`, linked
 into it only; docs/launcher.md), which starts the game as a process of
 its own and draws its pages from the game's menu pictures

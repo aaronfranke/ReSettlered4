@@ -230,7 +230,7 @@ static void ds_CreateSoundBuffer(void)
     WD(ARG(2), 0);
     if (flags & (DSBCAPS_LOCHARDWARE | DSBCAPS_CTRL3D | DSBCAPS_CTRLPOSITIONNOTIFY)) {
         /* none of these exist on the device GetCaps describes */
-        LOGV("CreateSoundBuffer with flags 0x%x refused", flags);
+        TRACE("CreateSoundBuffer with flags 0x%x refused", flags);
         RET_STD(4, DSERR_CONTROLUNAVAIL);
         return;
     }
@@ -270,7 +270,7 @@ static void ds_CreateSoundBuffer(void)
     audio_lock();
     buffers[i] = b;
     audio_unlock();
-    LOGV("sound buffer %d: %s, %d Hz, %d bit, %d channels, %u bytes, flags 0x%x", i,
+    TRACE("sound buffer %d: %s, %d Hz, %d bit, %d channels, %u bytes, flags 0x%x", i,
          b.primary ? "primary" : "secondary", b.rate, b.bits, b.channels, b.size, flags);
     WD(ARG(2), b.obj);
     RET_STD(4, DS_OK);
@@ -379,7 +379,7 @@ static void buf_SetFormat(void)
     prim_bits = b->bits = bits;
     prim_rate = b->rate = rate;
     b->block = c * bits / 8;
-    LOGV("primary sound format: %d Hz, %d bit, %d channels", rate, bits, c);
+    TRACE("primary sound format: %d Hz, %d bit, %d channels", rate, bits, c);
     RET_STD(2, DS_OK);
 }
 

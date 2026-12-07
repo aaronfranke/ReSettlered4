@@ -233,7 +233,7 @@ static void map_module(const ModuleInfo *info)
         fatal("%s: %s", path, err);
     m->pe = pe;
     nloaded++;
-    LOGV("loaded %s at 0x%08x", path, info->base);
+    TRACE("loaded %s at 0x%08x", path, info->base);
     free(path);
 }
 
@@ -300,7 +300,7 @@ static void init_module(size_t i, uint8_t *state)
     const ModuleInfo *info = loaded[i].info;
     if (!info->is_dll || !info->entry)
         return;
-    LOGV("DllMain of %s", info->name);
+    TRACE("DllMain of %s", info->name);
     PUSH32(0);                  /* lpReserved */
     PUSH32(1);                  /* DLL_PROCESS_ATTACH */
     PUSH32(info->base);

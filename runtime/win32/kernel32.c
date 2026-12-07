@@ -135,7 +135,7 @@ static void k_GetProcAddress(void)
         a = module_export(h, name, ord);
     if (!a)
         win_set_last_error(ERROR_PROC_NOT_FOUND);
-    LOGV("GetProcAddress(0x%x, %s) = 0x%x", h, name ? name : "#ord", a);
+    TRACE("GetProcAddress(0x%x, %s) = 0x%x", h, name ? name : "#ord", a);
     RET_STD(2, a);
 }
 
@@ -235,7 +235,16 @@ static void k_SetUnhandledExceptionFilter(void)
 
 static void k_OutputDebugStringA(void)
 {
-    rt_log("debug: %s", gstr(ARG(0)));
+    if (opt.verbose >= 1) {
+        /* the game ends most strings with a line break and sends some empty */
+        char text[1024];
+        snprintf(text, sizeof text, "%s", gstr(ARG(0)));
+        size_t n = strlen(text);
+        while (n && (text[n - 1] == '\n' || text[n - 1] == '\r'))
+            text[--n] = 0;
+        if (n)
+            rt_log("debug: %s", text);
+    }
     RET_STD(1, 0);
 }
 
@@ -258,7 +267,7 @@ static void k_GetProfileStringA(void)
         len = n - 1;
     memcpy(MEM + out, v, len);
     WB(out + (uint32_t)len, 0);
-    LOGV("GetProfileStringA(\"%s\", \"%s\") = default \"%s\"", gstr(ARG(0)), gstr(ARG(1)), v);
+    TRACE("GetProfileStringA(\"%s\", \"%s\") = default \"%s\"", gstr(ARG(0)), gstr(ARG(1)), v);
     RET_STD(5, len);
 }
 
@@ -328,7 +337,7 @@ static void k_GetFileAttributesA(void)
 {
     const char *path = gstr(ARG(0));
     uint32_t a = vfs_attributes(path);
-    LOGV("GetFileAttributesA(\"%s\") = 0x%x", path, a);
+    TRACE("GetFileAttributesA(\"%s\") = 0x%x", path, a);
     if (a == 0xffffffffu)
         win_set_last_error(2);  /* ERROR_FILE_NOT_FOUND */
     RET_STD(1, a);
@@ -340,7 +349,7 @@ static void k_SetFileAttributesA(void)
 {
     const char *path = gstr(ARG(0));
     bool ok = vfs_attributes(path) != 0xffffffffu;
-    LOGV("SetFileAttributesA(\"%s\", 0x%x) = %d", path, ARG(1), ok);
+    TRACE("SetFileAttributesA(\"%s\", 0x%x) = %d", path, ARG(1), ok);
     if (!ok)
         win_set_last_error(2);  /* ERROR_FILE_NOT_FOUND */
     RET_STD(2, ok);
@@ -350,7 +359,7 @@ static void k_SetCurrentDirectoryA(void)
 {
     const char *path = gstr(ARG(0));
     bool ok = vfs_chdir(path);
-    LOGV("SetCurrentDirectoryA(\"%s\") = %d", path, ok);
+    TRACE("SetCurrentDirectoryA(\"%s\") = %d", path, ok);
     if (!ok)
         win_set_last_error(3);  /* ERROR_PATH_NOT_FOUND */
     RET_STD(1, ok);
@@ -389,7 +398,7 @@ static void k_VirtualAlloc(void)
     }
     if (!r)
         win_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
-    LOGV("VirtualAlloc(0x%x, 0x%x, 0x%x) = 0x%x", addr, size, type, r);
+    TRACE("VirtualAlloc(0x%x, 0x%x, 0x%x) = 0x%x", addr, size, type, r);
     RET_STD(4, r);
 }
 
@@ -947,7 +956,7 @@ static void k_CreateFileA(void)
         else if (!(f = fopen(host, truncate ? "w+b" : "r+b")))
             err = 5;
     }
-    LOGV("CreateFileA(\"%s\", 0x%x, %u) = %s", path, access, disp, f ? host : "failed");
+    TRACE("CreateFileA(\"%s\", 0x%x, %u) = %s", path, access, disp, f ? host : "failed");
     if (!f) {
         win_set_last_error(err);
         RET_STD(7, 0xffffffffu);
@@ -1022,7 +1031,7 @@ static void k_MapViewOfFile(void)
     }
     if (fseek(m->f, (long)off, SEEK_SET) || fread(MEM + view, 1, n, m->f) != n)
         fatal("MapViewOfFile: cannot read %u bytes of %s", n, m->name);
-    LOGV("MapViewOfFile(%s, +0x%x, 0x%x) = 0x%08x", m->name, off, n, view);
+    TRACE("MapViewOfFile(%s, +0x%x, 0x%x) = 0x%08x", m->name, off, n, view);
     RET_STD(5, view);
 }
 
@@ -1151,7 +1160,7 @@ static void k_CopyFileA(void)
         fclose(in);
     if (out && fclose(out) && !err)
         err = 112;
-    LOGV("CopyFileA(\"%s\", \"%s\") = %u", from, to, err);
+    TRACE("CopyFileA(\"%s\", \"%s\") = %u", from, to, err);
     if (err)
         win_set_last_error(err);
     RET_STD(3, !err);
@@ -1161,7 +1170,7 @@ static void k_DeleteFileA(void)
 {
     const char *path = gstr(ARG(0));
     bool ok = vfs_delete(path);
-    LOGV("DeleteFileA(\"%s\") = %d", path, ok);
+    TRACE("DeleteFileA(\"%s\") = %d", path, ok);
     if (!ok)
         win_set_last_error(2);
     RET_STD(1, ok);
@@ -1171,7 +1180,7 @@ static void k_CreateDirectoryA(void)
 {
     const char *path = gstr(ARG(0));
     bool ok = vfs_mkdir(path);
-    LOGV("CreateDirectoryA(\"%s\") = %d", path, ok);
+    TRACE("CreateDirectoryA(\"%s\") = %d", path, ok);
     if (!ok)
         win_set_last_error(3);
     RET_STD(2, ok);
@@ -1208,7 +1217,7 @@ static void k_FindFirstFileA(void)
     char dir[600];
     char **names;
     size_t n = vfs_find(pat, &names, dir, sizeof dir);
-    LOGV("FindFirstFileA(\"%s\"): %zu", pat, n);
+    TRACE("FindFirstFileA(\"%s\"): %zu", pat, n);
     uint32_t h = handle_new(H_FIND, pat);
     KObject *o = handle_get(h);
     o->found = names;
@@ -1576,7 +1585,7 @@ static void k_GetLocaleInfoA(void)
         fatal("GetLocaleInfoA: locale type 0x%x unknown, called from 0x%08x", ARG(1), RD(ESP));
     }
     uint32_t len = (uint32_t)strlen(v) + 1;
-    LOGV("GetLocaleInfoA(0x%x, 0x%x) = \"%s\"", ARG(0), ARG(1), v);
+    TRACE("GetLocaleInfoA(0x%x, 0x%x) = \"%s\"", ARG(0), ARG(1), v);
     if (n != 0 && n < len) {
         win_set_last_error(122);                /* ERROR_INSUFFICIENT_BUFFER */
         RET_STD(4, 0);

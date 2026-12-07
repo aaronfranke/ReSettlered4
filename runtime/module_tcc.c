@@ -22,17 +22,22 @@ size_t gen_nmodules;
 const uint32_t *gen_hooks;
 size_t gen_nhooks;
 
-#define S(name) {#name, (const void *)&name},
+/* G and V: the generated code's, which the hot module imports too (V a variable) */
+enum { FOR_TCC, FOR_GEN, FOR_GEN_DATA };
+#define S(name) {#name, (const void *)&name, FOR_TCC},
+#define G(name) {#name, (const void *)&name, FOR_GEN},
+#define V(name) {#name, (const void *)&name, FOR_GEN_DATA},
 static const struct {
     const char *name;
     const void *addr;
+    int use;
 } exports[] = {
     /* runtime, for the generated code */
-    S(cpu) S(rt_shadow) S(rt_shadow_top) S(rt_yield_pending) S(rt_yield)
-    S(rt_bad_jump) S(rt_bad_ret) S(rt_call) S(rt_div0) S(rt_fallthrough) S(rt_in8) S(rt_in16) S(rt_in32)
-    S(rt_int) S(rt_jump) S(rt_load_seg) S(rt_noreturn) S(rt_out8) S(rt_out16) S(rt_out32)
-    S(rt_ret_mismatch) S(rt_special) S(rt_unimpl)
-    S(mod_hook) S(rt_bad_hook) S(mod_note_hook)
+    V(cpu) V(rt_shadow) V(rt_shadow_top) V(rt_yield_pending) G(rt_yield)
+    G(rt_bad_jump) G(rt_bad_ret) G(rt_call) G(rt_div0) G(rt_fallthrough) G(rt_in8) G(rt_in16) G(rt_in32)
+    G(rt_int) G(rt_jump) G(rt_load_seg) G(rt_noreturn) G(rt_out8) G(rt_out16) G(rt_out32)
+    G(rt_ret_mismatch) G(rt_special) G(rt_unimpl)
+    G(mod_hook) G(rt_bad_hook) S(mod_note_hook)
     /* runtime, for the patches */
     S(mod_note_replace) S(mod_register) S(rt_log) S(host_time_us) S(settings_get) S(fatal)
     S(render_on_gpu) S(vfs_lookup) S(vfs_lookup_game) S(vfs_write_path) S(vfs_delete)
@@ -43,6 +48,14 @@ static const struct {
     S(remainder) S(frexp) S(ldexp)
 };
 #undef S
+#undef G
+#undef V
+
+/* what the hot module takes from the C library (ucrtbase.dll on Windows): runtime/tcclibc's */
+static const char *const crt_imports[] = {
+    "memcpy", "memmove", "memset", "memcmp", "fabs", "floor", "ceil", "trunc", "nearbyint", "sqrt", "sin", "cos",
+    "tan", "atan2", "exp2", "log2", "remainder", "frexp", "ldexp", "scalbn", "ilogb",
+};
 
 static void on_error(void *opaque, const char *msg)
 {
@@ -131,6 +144,11 @@ bool module_translated(const char *game, const char *gen_dir)
 bool module_translate(const char *game, const char *gen_dir, char *err, size_t errsz)
 {
     char path[2048], stamp[256];
+    /* new code wants a new hot module, also when the stamp stays the same */
+    snprintf(path, sizeof path, "%s/hot/built.txt", gen_dir);
+    remove(path);
+    snprintf(path, sizeof path, "%s/hot/failed.txt", gen_dir);
+    remove(path);
     snprintf(path, sizeof path, "%s/source.txt", gen_dir);
     remove(path);
     source_stamp(game, stamp, sizeof stamp);
@@ -189,6 +207,8 @@ void module_prepare(void)
         rt_log("the game code in %s is current", gen);
     else if (!module_translate(opt.game_dir, gen, err, sizeof err))
         fatal("%s", err);
+    if (module_hot_wanted(gen))
+        module_build_hot(gen, err, sizeof err);
     opt.gen_dir = gen;
 }
 
@@ -215,21 +235,35 @@ static char *read_text(const char *dir, const char *name)
     return s;
 }
 
-/* The hot functions gcc compiled (module.h), if they were built from this gen/: the
- * builder copies source.txt to hot/built.txt. */
+static bool exists(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f)
+        fclose(f);
+    return f != NULL;
+}
+
+/* gen/hot/NAME holds gen/source.txt's text: the builder writes built.txt after a build
+ * and failed.txt after a failed one, so it does not try again for the same code */
+static bool stamped(const char *gen, const char *name)
+{
+    char path[64];
+    snprintf(path, sizeof path, "hot/%s", name);
+    char *source = read_text(gen, "source.txt"), *mark = read_text(gen, path);
+    bool same = !strcmp(source, mark);
+    free(source);
+    free(mark);
+    return same;
+}
+
+/* The hot functions gcc compiled (module.h), if they were built from this gen/. */
 static const HotModule *hot_open(const char *gen)
 {
-    char *source = read_text(gen, "source.txt"), *built = read_text(gen, "hot/built.txt");
-    bool current = !strcmp(source, built);
-    free(source);
-    free(built);
     char path[2048];
     snprintf(path, sizeof path, "%s/%s", gen, HOT_FILE);
-    FILE *f = fopen(path, "rb");
-    if (!f)
+    if (!exists(path))
         return NULL;
-    fclose(f);
-    if (!current) {
+    if (!stamped(gen, "built.txt")) {
         rt_log("%s was built from other game code; TinyCC compiles everything", path);
         return NULL;
     }
@@ -248,6 +282,277 @@ static GuestFn hot_fn(const HotModule *hot, uint32_t addr)
         if (hot->funcs[i].addr == addr)
             return hot->funcs[i].fn;
     return NULL;
+}
+
+#ifdef _WIN32
+#define EXE_SUFFIX ".exe"
+#else
+#define EXE_SUFFIX ""
+#endif
+
+/* the gcc shipped next to the program (tools/gcc-bundle.sh) */
+static bool gcc_here(char *bin, size_t n)
+{
+    snprintf(bin, n, "%sgcc/bin/", SDL_GetBasePath());
+    char path[1200];
+    snprintf(path, sizeof path, "%sgcc" EXE_SUFFIX, bin);
+    return exists(path);
+}
+
+bool module_hot_wanted(const char *gen)
+{
+    char bin[1100], path[2048];
+    snprintf(path, sizeof path, "%s/hot/link.c", gen);
+    if (!gcc_here(bin, sizeof bin) || !exists(path) || stamped(gen, "failed.txt"))
+        return false;
+    snprintf(path, sizeof path, "%s/%s", gen, HOT_FILE);
+    return !exists(path) || !stamped(gen, "built.txt");
+}
+
+static SDL_AtomicInt hot_done;
+static int hot_total;
+
+int module_hot_progress(int *total)
+{
+    *total = hot_total;
+    return SDL_GetAtomicInt(&hot_done);
+}
+
+/* Runs a program to its end; its output goes to the log, the last line into err. */
+static bool run(const char *const *args, char *err, size_t errsz)
+{
+    SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)args);
+    SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
+    SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
+#ifdef _WIN32
+    /* cc1 sits deeper than gcc/bin, where the toolchain's DLLs are */
+    SDL_Environment *env = SDL_CreateEnvironment(true);
+    const char *old = SDL_GetEnvironmentVariable(env, "PATH");
+    char path[8192];
+    snprintf(path, sizeof path, "%sgcc\\bin;%s", SDL_GetBasePath(), old ? old : "");
+    SDL_SetEnvironmentVariable(env, "PATH", path, true);
+    SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, env);
+#endif
+    SDL_Process *proc = SDL_CreateProcessWithProperties(props);
+    SDL_DestroyProperties(props);
+#ifdef _WIN32
+    SDL_DestroyEnvironment(env);
+#endif
+    if (!proc) {
+        snprintf(err, errsz, "cannot start %s: %s", args[0], SDL_GetError());
+        return false;
+    }
+    size_t n = 0;
+    int code = -1;
+    char *out = SDL_ReadProcess(proc, &n, &code);
+    SDL_DestroyProcess(proc);
+    /* line by line by hand: strtok is not for several threads */
+    const char *last = "";
+    for (char *p = out, *end = out ? out + n : NULL; p && p < end;) {
+        char *nl = p;
+        while (nl < end && *nl != '\n' && *nl != '\r')
+            nl++;
+        *nl = 0;
+        if (*p) {
+            rt_log("gcc: %s", p);
+            last = p;
+        }
+        p = nl + 1;
+    }
+    if (code != 0)
+        snprintf(err, errsz, "%s failed (%d): %s", args[0], code, last[0] ? last : "no message");
+    SDL_free(out);
+    return code == 0;
+}
+
+typedef struct {
+    const char *gen, *bin, *tcc;
+    char **files;               /* in gen/hot */
+    int nfiles;
+    SDL_AtomicInt next, failed;
+    SDL_Mutex *lock;
+    char err[1024];
+} HotJob;
+
+static int SDLCALL compile_files(void *data)
+{
+    HotJob *j = data;
+    for (int i; !SDL_GetAtomicInt(&j->failed) && (i = SDL_AddAtomicInt(&j->next, 1)) < j->nfiles;) {
+        char gcc[1200], b[1200], inc[1200], rt[1200], hot[2048], src[2048], obj[2048];
+        snprintf(gcc, sizeof gcc, "%sgcc" EXE_SUFFIX, j->bin);
+        snprintf(b, sizeof b, "-B%s", j->bin);
+        snprintf(inc, sizeof inc, "%s/include", j->tcc);
+        snprintf(rt, sizeof rt, "-I%s/runtime", j->tcc);
+        snprintf(hot, sizeof hot, "-I%s/hot", j->gen);
+        snprintf(src, sizeof src, "%s/hot/%s", j->gen, j->files[i]);
+        snprintf(obj, sizeof obj, "%s/hot/obj/%.*s.o", j->gen, (int)strlen(j->files[i]) - 2, j->files[i]);
+        char gen_inc[2048];
+        snprintf(gen_inc, sizeof gen_inc, "-I%s", j->gen);
+        /* the flags of make's gen/ build, with TinyCC's headers: the module needs no C library's */
+        const char *args[] = {gcc, b, "-nostdinc", "-isystem", inc, "-O1", "-std=gnu11", "-fno-strict-aliasing",
+                              "-fwrapv", "-w", "-DS4R_HOT_MODULE", gen_inc, hot, rt,
+#ifndef _WIN32
+                              "-fPIC",
+#endif
+                              "-c", "-o", obj, src, NULL};
+        char err[1024];
+        if (!run(args, err, sizeof err)) {
+            SDL_LockMutex(j->lock);
+            if (!SDL_GetAtomicInt(&j->failed))
+                snprintf(j->err, sizeof j->err, "%s", err);
+            SDL_SetAtomicInt(&j->failed, 1);
+            SDL_UnlockMutex(j->lock);
+        }
+        SDL_AddAtomicInt(&hot_done, 1);
+    }
+    return 0;
+}
+
+static bool write_text(const char *path, const char *text)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f)
+        return false;
+    bool ok = fputs(text, f) >= 0;
+    return fclose(f) == 0 && ok;
+}
+
+#ifdef _WIN32
+/* an import library for what the module takes from dll, by dlltool from a .def */
+static bool import_lib(const char *bin, const char *obj, const char *dll, const char *name, const char *def_text,
+                       char *err, size_t errsz)
+{
+    char def[2048], lib[2048], tool[1200];
+    snprintf(def, sizeof def, "%s/%s.def", obj, name);
+    snprintf(lib, sizeof lib, "%s/lib%s.a", obj, name);
+    snprintf(tool, sizeof tool, "%sdlltool.exe", bin);
+    if (!write_text(def, def_text)) {
+        snprintf(err, errsz, "cannot write %s", def);
+        return false;
+    }
+    const char *args[] = {tool, "-D", dll, "-d", def, "-l", lib, NULL};
+    return run(args, err, errsz);
+}
+#endif
+
+bool module_build_hot(const char *gen, char *err, size_t errsz)
+{
+    uint64_t t0 = host_time_us();
+    char bin[1100], tcc[1100], dir[2048], obj[2048], out[2048], tmp[2100];
+    if (!gcc_here(bin, sizeof bin)) {
+        snprintf(err, errsz, "no gcc in %sgcc", SDL_GetBasePath());
+        return false;
+    }
+    snprintf(tcc, sizeof tcc, "%stcc", SDL_GetBasePath());
+    snprintf(dir, sizeof dir, "%s/hot", gen);
+    snprintf(obj, sizeof obj, "%s/hot/obj", gen);
+    SDL_CreateDirectory(obj);
+    HotJob j = {.gen = gen, .bin = bin, .tcc = tcc};
+    DIR *d = opendir(dir);
+    if (!d) {
+        snprintf(err, errsz, "cannot open %s", dir);
+        return false;
+    }
+    for (struct dirent *e; (e = readdir(d));) {
+        size_t n = strlen(e->d_name);
+        if (n > 2 && !strcmp(e->d_name + n - 2, ".c") && strcmp(e->d_name, "stubs.c")) {
+            j.files = realloc(j.files, (size_t)(j.nfiles + 1) * sizeof *j.files);
+            j.files[j.nfiles++] = SDL_strdup(e->d_name);
+        }
+    }
+    closedir(d);
+    hot_total = j.nfiles + 1;
+    SDL_SetAtomicInt(&hot_done, 0);
+    /* three quarters of the cores, so the machine stays usable meanwhile */
+    int jobs = SDL_GetNumLogicalCPUCores() * 3 / 4;
+    jobs = jobs < 1 ? 1 : jobs > j.nfiles ? j.nfiles : jobs;
+    j.lock = SDL_CreateMutex();
+    SDL_Thread *threads[64];
+    jobs = jobs > 64 ? 64 : jobs;
+    for (int i = 0; i < jobs; i++)
+        threads[i] = SDL_CreateThread(compile_files, "gcc", &j);
+    for (int i = 0; i < jobs; i++)
+        SDL_WaitThread(threads[i], NULL);
+    SDL_DestroyMutex(j.lock);
+    bool ok = !SDL_GetAtomicInt(&j.failed);
+    if (!ok)
+        snprintf(err, errsz, "%s", j.err);
+
+    snprintf(out, sizeof out, "%s/%s", gen, HOT_FILE);
+    snprintf(tmp, sizeof tmp, "%s.new", out);
+    const char **args = calloc((size_t)j.nfiles + 16, sizeof *args);
+    char **objs = calloc((size_t)j.nfiles, sizeof *objs);
+    char gcc[1200], b[1200];
+    snprintf(gcc, sizeof gcc, "%sgcc" EXE_SUFFIX, bin);
+    snprintf(b, sizeof b, "-B%s", bin);
+    int na = 0;
+    args[na++] = gcc;
+    args[na++] = b;
+    args[na++] = "-nostdlib";
+    args[na++] = "-shared";
+    /* the bundle has no LTO plugin */
+    args[na++] = "-fno-use-linker-plugin";
+#ifdef _WIN32
+    args[na++] = "-Wl,-e,DllMainCRTStartup";
+#endif
+    args[na++] = "-o";
+    args[na++] = tmp;
+    for (int i = 0; i < j.nfiles; i++) {
+        size_t len = strlen(obj) + strlen(j.files[i]) + 4;
+        objs[i] = malloc(len);
+        snprintf(objs[i], len, "%s/%.*s.o", obj, (int)strlen(j.files[i]) - 2, j.files[i]);
+        args[na++] = objs[i];
+    }
+#ifdef _WIN32
+    /* the program by its own file name, which the module imports from */
+    char *self_path = NULL, prog_lib[2100], crt_lib[2100];
+    _get_pgmptr(&self_path);
+    const char *self_name = self_path && strrchr(self_path, '\\') ? strrchr(self_path, '\\') + 1 : "ReSettlered4.exe";
+    size_t cap = 4096;
+    char *def = malloc(cap);
+    size_t len = (size_t)snprintf(def, cap, "EXPORTS\n");
+    for (size_t i = 0; i < sizeof exports / sizeof exports[0]; i++)
+        if (exports[i].use != FOR_TCC)
+            len += (size_t)snprintf(def + len, cap - len, "%s%s\n", exports[i].name,
+                                    exports[i].use == FOR_GEN_DATA ? " DATA" : "");
+    ok = ok && import_lib(bin, obj, self_name, "program", def, err, errsz);
+    len = (size_t)snprintf(def, cap, "EXPORTS\n");
+    for (size_t i = 0; i < sizeof crt_imports / sizeof crt_imports[0]; i++)
+        len += (size_t)snprintf(def + len, cap - len, "%s\n", crt_imports[i]);
+    ok = ok && import_lib(bin, obj, "ucrtbase.dll", "crt", def, err, errsz);
+    free(def);
+    snprintf(prog_lib, sizeof prog_lib, "%s/libprogram.a", obj);
+    snprintf(crt_lib, sizeof crt_lib, "%s/libcrt.a", obj);
+    args[na++] = prog_lib;
+    args[na++] = crt_lib;
+#endif
+    args[na] = NULL;
+    ok = ok && run(args, err, errsz);
+    for (int i = 0; i < j.nfiles; i++) {
+        free(objs[i]);
+        SDL_free(j.files[i]);
+    }
+    free(objs);
+    free(args);
+    free(j.files);
+    /* a module the game still has loaded cannot be replaced on Windows */
+    remove(out);
+    if (ok && rename(tmp, out) != 0) {
+        snprintf(err, errsz, "cannot replace %s (is the game still running?)", out);
+        ok = false;
+    }
+    char *stamp = read_text(gen, "source.txt");
+    snprintf(tmp, sizeof tmp, "%s/hot/%s", gen, ok ? "built.txt" : "failed.txt");
+    write_text(tmp, stamp);
+    free(stamp);
+    SDL_SetAtomicInt(&hot_done, hot_total);
+    if (ok)
+        rt_log("gcc compiled the hot functions into %s on %d cores in %llu ms", out, jobs,
+               (unsigned long long)((host_time_us() - t0) / 1000));
+    else
+        rt_log("the hot module was not built, TinyCC compiles everything: %s", err);
+    return ok;
 }
 
 void module_load(void)

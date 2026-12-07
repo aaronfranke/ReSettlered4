@@ -326,11 +326,15 @@ is `double` on every host now (owner, 2026-12-07; Linux 30 to 37 fps).
 Open: the laptop run again with the new build. The hot list is done
 (docs/tests/performance.md, The hot list): `"hot"` in the configs,
 `gen/hot/`, the module loaded by `module_tcc.c`, `tools/hot-module.sh`
-to build it by hand; the mix runs the GPU path as fast as gcc. Next:
-gcc in the packages (Windows and Linux, in the package or downloaded
-into the data folder after asking) and the launcher's translation step
-building the module on three quarters of the cores (its builder in C,
-from `tools/hot-module.sh`). Open: the software renderer's mix 15 %
+to build it by hand; the mix runs the GPU path as fast as gcc. The
+program builds the module itself (`module_build_hot` in module_tcc.c,
+three quarters of the cores) with the gcc in `gcc/` beside it, in the
+launcher's translation step with a bar; `tools/gcc-bundle.sh` puts
+that gcc together (55 MB). The owner chose gcc in the package
+(2026-12-07). Next: `tools/package.sh` and the CI with `gcc/` (Linux:
+the runner's gcc with its libraries, never run yet), then the installer
+test and antivirus reactions. The log has levels as in ReSettlered II
+(the launcher's Settings, `-v`). Open: the software renderer's mix 15 %
 behind gcc; WSL's lavapipe crashing at about 55 fps. Later: updates, maybe an in-game language choice as
 a patch, experimental Android.
 

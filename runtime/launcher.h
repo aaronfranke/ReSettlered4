@@ -23,6 +23,8 @@ typedef enum {
     T_TRANSLATE_TITLE,
     T_TRANSLATE_TEXT,
     T_TRANSLATE_FAILED,
+    T_HOT_TEXT,             /* %d of %d files */
+    T_HOT_FAILED,
     T_TRANSLATED,
     T_PLAY,
     T_SETTINGS,
@@ -37,9 +39,10 @@ typedef enum {
     T_SET_RENDERER,         /* %s: T_RENDER_GPU or T_RENDER_SOFTWARE */
     T_RENDER_GPU,
     T_RENDER_SOFTWARE,
-    T_SET_LOG,              /* %s: T_LOG_NORMAL or T_LOG_DETAILED */
+    T_SET_LOG,              /* %s: T_LOG_NORMAL, T_LOG_DETAILED or T_LOG_EVERYTHING */
     T_LOG_NORMAL,
     T_LOG_DETAILED,
+    T_LOG_EVERYTHING,
     T_PATCHES_TEXT,
     T_GROUP_COMFORT,
     T_PATCH_DRAG_SCROLL,

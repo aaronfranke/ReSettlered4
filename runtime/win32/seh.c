@@ -95,7 +95,7 @@ static void s_RaiseException(void)
         WD(record + 20 + 4 * i, RD(args + 4 * i));
     uint32_t saved_esp = ESP;
     ESP = disp - 16;
-    LOGV("RaiseException(0x%08x) from 0x%08x", code, ret);
+    TRACE("RaiseException(0x%08x) from 0x%08x", code, ret);
     for (uint32_t frame = chain_head(); frame != CHAIN_END; frame = RD(frame)) {
         if (frame < ESP || frame > RD(current_teb() + 4))      /* the thread's stack base */
             fatal("SEH chain broken at 0x%08x while dispatching 0x%08x", frame, code);
@@ -131,7 +131,7 @@ static void s_RtlUnwind(void)
     WD(record + 4, RD(record + 4) | EXCEPTION_UNWINDING | (target ? 0 : EXCEPTION_EXIT_UNWIND));
     uint32_t saved = ESP;
     ESP = disp - 16;
-    LOGV("RtlUnwind(to 0x%08x) from 0x%08x", target, ret);
+    TRACE("RtlUnwind(to 0x%08x) from 0x%08x", target, ret);
     uint32_t frame = chain_head();
     while (frame != CHAIN_END && frame != target) {
         if (target && frame > target)

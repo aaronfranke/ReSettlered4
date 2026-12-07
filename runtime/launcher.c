@@ -122,7 +122,7 @@ static struct {
 static void load_pictures(void);
 
 #define SET_LANGUAGE "launcher_language"   /* 1 German, 0 English, unset: the system's */
-#define SET_LOG "log"                      /* 0 normal, 1 detailed (-v for the game) */
+#define SET_LOG "log"                      /* 0 normal, 1 detailed, 2 everything: -v once or twice */
 #define SET_GAME_DIR "game_dir"
 
 static const char *const *texts = launcher_en;
@@ -196,32 +196,46 @@ static bool is_game(const char *dir)
 
 static struct {
     SDL_Thread *thread;
-    SDL_AtomicInt finished;
-    bool ok, play_after;
+    SDL_AtomicInt finished, compiling;
+    bool ok, play_after, translate, hot_failed;
     Page back;
     char err[1400];
 } work;
 
+/* translates, then lets the shipped gcc build the hot module (module.h) */
 static int SDLCALL worker(void *data)
 {
     (void)data;
-    work.ok = module_translate(game_path, gen_path, work.err, sizeof work.err);
+    work.ok = !work.translate || module_translate(game_path, gen_path, work.err, sizeof work.err);
+    if (work.ok && module_hot_wanted(gen_path)) {
+        SDL_SetAtomicInt(&work.compiling, 1);
+        work.hot_failed = !module_build_hot(gen_path, work.err, sizeof work.err);
+    }
     SDL_SetAtomicInt(&work.finished, 1);
     return 0;
 }
 
 static void start_game(void);
 
-static void translate(bool play_after, Page back)
+/* retranslate false: only the hot module is missing */
+static void start_work(bool retranslate, bool play_after, Page back)
 {
     work.play_after = play_after;
     work.back = back;
     work.err[0] = 0;
+    work.translate = retranslate;
+    work.hot_failed = false;
+    SDL_SetAtomicInt(&work.compiling, 0);
     page = PAGE_TRANSLATE;
     SDL_SetAtomicInt(&work.finished, 0);
     work.thread = SDL_CreateThread(worker, "translate", NULL);
     if (!work.thread)
         fatal("cannot start a thread: %s", SDL_GetError());
+}
+
+static void translate(bool play_after, Page back)
+{
+    start_work(true, play_after, back);
 }
 
 static void poll_work(void)
@@ -236,6 +250,9 @@ static void poll_work(void)
         return;
     }
     first_start = false;
+    /* without the hot module the game runs as well, on TinyCC's code */
+    if (work.hot_failed)
+        show_error(tr(T_HOT_FAILED), work.err);
     if (work.play_after)
         start_game();
     else if (work.back == PAGE_TOOLS)
@@ -411,7 +428,8 @@ static void start_game(void)
     args[n++] = "--gen";
     args[n++] = gen_path;
     args[n++] = "--launched";
-    if (settings_get(SET_LOG, 0) == 1)
+    int log = settings_get(SET_LOG, 0);
+    for (int k = 0; k < log && k < 2; k++)
         args[n++] = "-v";
     args[n] = NULL;
     SDL_PropertiesID props = SDL_CreateProperties();
@@ -465,10 +483,12 @@ static void poll_game(void)
 
 static void play(void)
 {
-    if (module_translated(game_path, gen_path))
-        start_game();
-    else
+    if (!module_translated(game_path, gen_path))
         translate(true, PAGE_MAIN);
+    else if (module_hot_wanted(gen_path))
+        start_work(false, true, PAGE_MAIN);
+    else
+        start_game();
 }
 
 static void free_pictures(void)
@@ -751,9 +771,16 @@ static void page_translate(void)
     }
     ui_ink(true);
     float y = scroll_title(top, tr(T_TRANSLATE_TITLE));
-    y += 6 + ui_paragraph(FONT_BODY, SCROLL_X, y, SCROLL_W, UI_INK, tr(T_TRANSLATE_TEXT));
+    int total = 0, done = module_hot_progress(&total);
+    char text[512];
+    bool compiling = SDL_GetAtomicInt(&work.compiling) && total > 0;
+    if (compiling)
+        snprintf(text, sizeof text, tr(T_HOT_TEXT), done, total);
+    else
+        snprintf(text, sizeof text, "%s", tr(T_TRANSLATE_TEXT));
+    y += 6 + ui_paragraph(FONT_BODY, SCROLL_X, y, SCROLL_W, UI_INK, text);
     ui_ink(false);
-    ui_progress(SCROLL_X, y + 10, SCROLL_W, 24, -1);
+    ui_progress(SCROLL_X, y + 10, SCROLL_W, 24, compiling ? (float)done / (float)total : -1);
 }
 
 /* the drawn main page, for when the game's pictures cannot be read */
@@ -888,10 +915,12 @@ static void page_settings(void)
     snprintf(label, sizeof label, tr(T_SET_RENDERER), tr(gpu ? T_RENDER_GPU : T_RENDER_SOFTWARE));
     if (sub_button(label))
         settings_set(patch_defs[P_SOFTWARE_RENDER].key, gpu);
-    int log = settings_get(SET_LOG, 0) == 1;
-    snprintf(label, sizeof label, tr(T_SET_LOG), tr(log ? T_LOG_DETAILED : T_LOG_NORMAL));
+    static const Text logs[] = {T_LOG_NORMAL, T_LOG_DETAILED, T_LOG_EVERYTHING};
+    int log = settings_get(SET_LOG, 0);
+    log = log < 0 || log > 2 ? 0 : log;
+    snprintf(label, sizeof label, tr(T_SET_LOG), tr(logs[log]));
     if (sub_button(label))
-        settings_set(SET_LOG, !log);
+        settings_set(SET_LOG, (log + 1) % 3);
     back_button();
 }
 

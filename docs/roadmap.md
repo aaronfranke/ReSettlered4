@@ -138,8 +138,10 @@ from three profiles plus 64 they jump into, compiled by gcc into a
 module the TinyCC program loads (`gen/hot/`, docs/architecture.md,
 Start). Free game with scrolling at 1280x1024: TinyCC 45 to 51 fps, the
 mix 117 to 146, gcc 115 to 156; software renderer 14, 50 to 60 and 59 to
-70; gcc needs 6 to 7 s for the module. Next: the shipped gcc and the
-launcher's translation step.
+70; gcc needs 6 to 7 s for the module. The owner chose to ship gcc in
+the package (2026-12-07; 23 MB zipped on Windows). The program builds
+the module in the launcher's translation step with a bar (done); next
+the packages and the CI with `gcc/` (`tools/gcc-bundle.sh`).
 
 Owner's decision (2026-12-07), replacing the background build: no
 compiler runs while the game is played. At the first start and after an

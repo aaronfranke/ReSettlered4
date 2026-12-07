@@ -92,7 +92,7 @@ static void d3d_CreateDevice(void)
                           .refs = 1,
                           .target = target};
     WD(out, devices[i].obj);
-    rt_log("IDirect3D7::CreateDevice: HAL device 0x%08x", devices[i].obj);
+    DEBUG("IDirect3D7::CreateDevice: HAL device 0x%08x", devices[i].obj);
     RET_STD(4, D3D_OK);
 }
 
@@ -193,7 +193,7 @@ static void dev_SetViewport(void)
 {
     Device *d = device_of(ARG(0), "IDirect3DDevice7::SetViewport");
     memcpy(d->viewport, MEM + ARG(1), sizeof d->viewport);
-    LOGV("SetViewport %u,%u %ux%u", d->viewport[0], d->viewport[1], d->viewport[2], d->viewport[3]);
+    TRACE("SetViewport %u,%u %ux%u", d->viewport[0], d->viewport[1], d->viewport[2], d->viewport[3]);
     RET_STD(2, D3D_OK);
 }
 
@@ -212,7 +212,7 @@ static void dev_SetRenderState(void)
     if (st >= MAX_RENDER_STATES)
         fatal("IDirect3DDevice7::SetRenderState %u, called from 0x%08x", st, RD(ESP));
     d->rs[st] = ARG(2);
-    LOGV("SetRenderState %u = 0x%x", st, ARG(2));
+    TRACE("SetRenderState %u = 0x%x", st, ARG(2));
     RET_STD(3, D3D_OK);
 }
 
@@ -234,7 +234,7 @@ static void dev_SetTextureStageState(void)
     if (stage >= MAX_STAGES || st >= MAX_STAGE_STATES)
         fatal("IDirect3DDevice7::SetTextureStageState %u of stage %u, called from 0x%08x", st, stage, RD(ESP));
     d->tss[stage][st] = ARG(3);
-    LOGV("SetTextureStageState %u: %u = 0x%x", stage, st, ARG(3));
+    TRACE("SetTextureStageState %u: %u = 0x%x", stage, st, ARG(3));
     RET_STD(4, D3D_OK);
 }
 

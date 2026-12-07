@@ -154,7 +154,7 @@ static uint32_t new_surface(int w, int h, uint32_t caps)
     if (!s->pixels)
         fatal("out of guest memory for a %dx%d surface", w, h);
     s->obj = com_new(com_vtable("ddraw", "IDirectDrawSurface7", surface7_methods), (uint32_t)i);
-    LOGV("surface %d: %dx%d caps 0x%x at 0x%08x", i, w, h, caps, s->pixels);
+    TRACE("surface %d: %dx%d caps 0x%x at 0x%08x", i, w, h, caps, s->pixels);
     return s->obj;
 }
 
@@ -353,7 +353,7 @@ static void dd_DirectDrawCreateEx(void)
     dd_obj = com_new(com_vtable("ddraw", "IDirectDraw7", dd7_methods), 0);
     dd_refs = 1;
     WD(out, dd_obj);
-    rt_log("DirectDrawCreateEx: IDirectDraw7 0x%08x", dd_obj);
+    DEBUG("DirectDrawCreateEx: IDirectDraw7 0x%08x", dd_obj);
     RET_STD(4, DD_OK);
 }
 
@@ -369,7 +369,7 @@ static void dd_QueryInterface(void)
     if (guid_is(iid, IID_IDirect3D7)) {
         uint32_t d3d = d3d7_object();
         WD(out, d3d);
-        rt_log("IDirectDraw7::QueryInterface: IDirect3D7 0x%08x", d3d);
+        DEBUG("IDirectDraw7::QueryInterface: IDirect3D7 0x%08x", d3d);
         RET_STD(3, DD_OK);
         return;
     }
@@ -404,7 +404,7 @@ static void dd_SetCooperativeLevel(void)
 {
     coop_hwnd = ARG(1);
     coop_flags = ARG(2);
-    rt_log("IDirectDraw7::SetCooperativeLevel(0x%08x, 0x%x)", coop_hwnd, coop_flags);
+    DEBUG("IDirectDraw7::SetCooperativeLevel(0x%08x, 0x%x)", coop_hwnd, coop_flags);
     RET_STD(3, DD_OK);
 }
 
@@ -413,7 +413,7 @@ static void dd_SetCooperativeLevel(void)
 static void dd_SetDisplayMode(void)
 {
     int w = (int)ARG(1), h = (int)ARG(2), bpp = (int)ARG(3);
-    rt_log("IDirectDraw7::SetDisplayMode(%d, %d, %d)", w, h, bpp);
+    DEBUG("IDirectDraw7::SetDisplayMode(%d, %d, %d)", w, h, bpp);
     if (bpp != 16)
         fatal("display mode with %d bits per pixel, called from 0x%08x", bpp, RD(ESP));
     if (w < 1 || h < 1 || w > 4096 || h > 4096)
@@ -523,7 +523,7 @@ static void dd_CreateSurface(void)
     }
     if ((caps & DDSCAPS_ZBUFFER) && !(flags & DDSD_PIXELFORMAT))
         fatal("IDirectDraw7::CreateSurface of a z-buffer without a pixel format, called from 0x%08x", RD(ESP));
-    LOGV("IDirectDraw7::CreateSurface(flags 0x%x, caps 0x%x, %ux%u, %u back buffers)", flags, caps,
+    TRACE("IDirectDraw7::CreateSurface(flags 0x%x, caps 0x%x, %ux%u, %u back buffers)", flags, caps,
          RD(d + SD_WIDTH), RD(d + SD_HEIGHT), RD(d + SD_BACKBUFFERS));
     if (caps & DDSCAPS_PRIMARYSURFACE) {
         if (!mode_w)
@@ -549,7 +549,7 @@ static void dd_CreateSurface(void)
             prev->back = (int)COM_INDEX(b);
             prev = bs;
         }
-        rt_log("primary surface %dx%d with %u back buffers", mode_w, mode_h, nback);
+        DEBUG("primary surface %dx%d with %u back buffers", mode_w, mode_h, nback);
         WD(out, obj);
         RET_STD(4, DD_OK);
         return;
@@ -1021,7 +1021,7 @@ static void own_on_gpu(Surface *s)
             fatal("a locked surface becomes a Direct3D render target, called from 0x%08x", RD(ESP));
         upload(s, false, 0);
         s->gpu_owned = true;
-        LOGV("surface %d now on the graphics card", (int)(s - surfaces));
+        TRACE("surface %d now on the graphics card", (int)(s - surfaces));
     }
 }
 
@@ -1047,7 +1047,7 @@ static void own_on_cpu(Surface *s)
     s->gpu_version = s->version;
     s->gpu_keyed = false;
     s->dirty[0] = s->dirty[2] = 0;
-    LOGV("surface %d back from the graphics card", (int)(s - surfaces));
+    TRACE("surface %d back from the graphics card", (int)(s - surfaces));
 }
 
 /* d3d.c: a texture as the card has to see it */

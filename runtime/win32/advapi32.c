@@ -168,7 +168,7 @@ static void a_RegOpenKeyExA(void)
     char path[512];
     join(path, sizeof path, pp, sub ? gstr(sub) : NULL);
     bool ok = key_exists(path) || !strchr(path, '\\');
-    LOGV("RegOpenKeyExA(\"%s\") = %s", path, ok ? "ok" : "not found");
+    TRACE("RegOpenKeyExA(\"%s\") = %s", path, ok ? "ok" : "not found");
     if (!ok) {
         RET_STD(5, ERROR_FILE_NOT_FOUND);
         return;
@@ -190,7 +190,7 @@ static void a_RegCreateKeyExA(void)
     join(path, sizeof path, pp, sub ? gstr(sub) : NULL);
     bool existed = key_exists(path);
     add_key(path);
-    LOGV("RegCreateKeyExA(\"%s\") %s", path, existed ? "opened" : "created");
+    TRACE("RegCreateKeyExA(\"%s\") %s", path, existed ? "opened" : "created");
     WD(out, open_key(path));
     if (disp)
         WD(disp, existed ? 2 : 1);  /* REG_OPENED_EXISTING_KEY, REG_CREATED_NEW_KEY */
@@ -217,7 +217,7 @@ static void a_RegQueryValueExA(void)
     }
     const char *n = name ? gstr(name) : "";
     RegValue *v = find_value(path, n);
-    LOGV("RegQueryValueExA(\"%s\", \"%s\") = %s", path, n, v ? "found" : "not found");
+    TRACE("RegQueryValueExA(\"%s\", \"%s\") = %s", path, n, v ? "found" : "not found");
     if (!v) {
         RET_STD(6, ERROR_FILE_NOT_FOUND);
         return;
@@ -248,7 +248,7 @@ static void a_RegSetValueExA(void)
         return;
     }
     const char *n = name ? gstr(name) : "";
-    LOGV("RegSetValueExA(\"%s\", \"%s\", type %u, %u bytes)", path, n, type, cb);
+    TRACE("RegSetValueExA(\"%s\", \"%s\", type %u, %u bytes)", path, n, type, cb);
     set_value(path, n, type, MEM + data, cb);
     RET_STD(6, 0);
 }

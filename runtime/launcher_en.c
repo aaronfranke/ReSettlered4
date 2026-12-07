@@ -20,6 +20,9 @@ const char *const launcher_en[T_COUNT] = {
     [T_TRANSLATE_TEXT] = "The game is translated into code for this computer. This takes "
         "a few seconds and happens again when ReSettlered IV or the game changes.",
     [T_TRANSLATE_FAILED] = "The game could not be translated.",
+    [T_HOT_TEXT] = "The parts of the game that run most are now compiled with gcc, so it runs "
+        "faster: %d of %d.",
+    [T_HOT_FAILED] = "The faster code could not be built. The game runs, only slower.",
     [T_TRANSLATED] = "The game has been translated again.",
     [T_PLAY] = "Play",
     [T_SETTINGS] = "Settings",
@@ -37,6 +40,7 @@ const char *const launcher_en[T_COUNT] = {
     [T_SET_LOG] = "Log: %s",
     [T_LOG_NORMAL] = "normal",
     [T_LOG_DETAILED] = "detailed",
+    [T_LOG_EVERYTHING] = "everything",
     [T_PATCHES_TEXT] = "Small changes to the game, each of which can be switched off. "
         "Switched off, the game behaves as the original. They apply from the next start "
         "of the game.",

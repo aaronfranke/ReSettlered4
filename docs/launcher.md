@@ -26,8 +26,9 @@ Nothing derived from the game is distributed, as with the repository.
 2. First start: choose the Siedler IV folder. The recompiler checks every
    module against the configs' sha256, so another version or a modified
    file is refused with a message.
-3. The program translates the game into `gen/` in the data folder and
-   starts it. The game stays where it is installed and is only read;
+3. The program translates the game into `gen/` in the data folder, lets
+   the gcc it ships compile the hot functions into `gen/hot/` (owner,
+   2026-12-07: gcc comes in the package), and starts it. The game stays where it is installed and is only read;
    saves and settings go to the data folder.
 4. Afterwards: play, settings, patches, change the game folder, open the
    log.
@@ -72,7 +73,16 @@ Nothing derived from the game is distributed, as with the repository.
    its output goes to the log as `translate:` lines), then compiles that
    with TinyCC. `gen/source.txt` names the program's revision and
    S4_Main.exe's sha256; while both match, the next start skips the
-   translation. A build from uncommitted changes (`+` in its revision)
+   translation. With `gcc/` beside the program (`tools/gcc-bundle.sh`:
+   the driver, cc1, collect2, as, ld and on Windows dlltool, 55 MB) it
+   then builds the hot module (`module_build_hot`, three quarters of the
+   cores, about 6 to 9 s on the desktop; docs/architecture.md, Start):
+   without a C library (TinyCC's headers, `-nostdlib`), importing the
+   runtime from the program and the C functions from `ucrtbase.dll` on
+   Windows through `dlltool`'s import libraries, from the process on
+   Linux. A failed build writes `gen/hot/failed.txt` and is not tried
+   again until the next translation; the game then runs on TinyCC's
+   code alone and the launcher says so once. A build from uncommitted changes (`+` in its revision)
    translates at every start. The configs come along in `tcc/config/`.
    Measured: translating 6.2 s, compiling 3.6 s, so about 10 s from
    start to the game's first window. The log goes to `resettlered4.log`
@@ -111,8 +121,11 @@ Nothing derived from the game is distributed, as with the repository.
      where the game has its figures, the game folder and the version line
      at the foot.
    - Settings: language, game language, drawing (graphics card or
-     software, the `software_render` patch), log (normal, or detailed:
-     `-v` for the game). The game language (owner, 2026-12-07: its own
+     software, the `software_render` patch), log as in ReSettlered II
+     (normal; detailed, `-v` for the game: its own debug output and the
+     runtime's repeating lines; everything, `-v -v`: every native call
+     too). The translation page shows the gcc step with its own line and
+     a bar counting the files. The game language (owner, 2026-12-07: its own
      setting, apart from the launcher's language) opens a scroll with
      "As installed" (the copy's own `Config/MiscData1.cfg`) and, in three
      columns, every language the copy has texts for (`Txt/S4_Texts.dat<n>`

@@ -894,12 +894,19 @@ static bool sub_button(const char *label)
     return hit;
 }
 
+/* the left gem (0) or the right one (1), where the game's pages have them */
+static bool gem(int side)
+{
+    return ui_picture_button(side ? 679 : 512, 516, 43, 65, pics.gem[side][0], pics.gem[side][1], "") && !busy();
+}
+
+/* back to the main page: the left gem, as on the game's own pages (owner, 2026-12-07) */
 static void back_button(void)
 {
     bool hit;
     if (pics.ok) {
         show_status(90, 440, UI_W - 180);
-        hit = ui_picture_button((UI_W - 271) / 2, 492, 271, 30, pics.bar[0], pics.bar[1], tr(T_BACK));
+        hit = gem(0);
     } else {
         show_status(SUB_X + 40, SUB_Y + SUB_H - 110, SUB_W - 80);
         hit = ui_button(SUB_X + (SUB_W - 220) / 2, SUB_Y + SUB_H - 30 - 32, 220, 32, tr(T_BACK), BUTTON_RED);
@@ -942,12 +949,6 @@ static void leave_patches(void)
     status[0] = 0;
     patches_page = 0;
     page = PAGE_MAIN;
-}
-
-/* the left gem (0) or the right one (1), where the game's pages have them */
-static bool gem(int side)
-{
-    return ui_picture_button(side ? 679 : 512, 516, 43, 65, pics.gem[side][0], pics.gem[side][1], "") && !busy();
 }
 
 static void page_patches(void)

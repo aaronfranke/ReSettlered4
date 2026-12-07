@@ -8,6 +8,17 @@ and formats are in `docs/game-notes.md` (Graphics start, Graphics
 options, Menu pictures); this page says what is built, why, how to test
 it and what is open. The checklist is `docs/open.md`, Milestone 9.
 
+Two things matter most to the owner (2026-12-07):
+
+- **The whole graphics work is one patch.** "Resolution and graphics
+  settings" (`modern_display`) on the Patches page switches all of it
+  off at once: the game's own panel, its own sizes, the window as before.
+  Off is the original. Anything added later to the panel belongs in this
+  patch, so the switch keeps covering it.
+- **Back is the gem, as in the game.** The launcher's pages have no Back
+  button: the lilac gems of the bar at the bottom right lead back (and on
+  the Patches page turn its pages), the way the game's own pages do.
+
 ## State
 
 | Part | State |

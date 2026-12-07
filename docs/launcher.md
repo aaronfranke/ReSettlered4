@@ -150,8 +150,9 @@ Nothing derived from the game is distributed, as with the repository.
      43 by 65, at 512,516 and 679,516 as measured on the game's map
      settings; the left gem goes back a page or to the main page, the
      right one shows only where another page follows, the oval between
-     them holds the page count. Without the game's pictures, Back and
-     Next buttons.
+     them holds the page count. Settings and Tools go back with the left
+     gem too (owner, 2026-12-07: back as in the game). Without the game's
+     pictures, Back and Next buttons.
      Skip intro is off by default and skips all three startup videos
      (the Ubisoft and Blue Byte logos and `S4.bik`). Tools:
      another game folder, translating again, opening the saved games,

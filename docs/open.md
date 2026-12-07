@@ -172,7 +172,8 @@ is the current one. Tick a box in the commit that finishes it.
       of the bar as on the game's own pages (owner, 2026-12-07): the left
       gem goes back a page or to the main page, the right one only where
       another page follows, the page count in the oval. Tested offscreen
-      (German): on, back, back to the main page. Not tested: the drawn
+      (German): on, back, back to the main page. Settings and Tools go
+      back with the left gem too, tested offscreen. Not tested: the drawn
       look without the game's pictures (Back and Next buttons there)
 - [ ] The Patches page inside the game
 - [ ] Scrolling with the keyboard and the middle button

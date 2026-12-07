@@ -295,6 +295,14 @@ The runtime stops loudly at the first thing it cannot do
 - **x87 registers** (owner, 2026-12-07): `double` on every host.
 - **Licence:** GPL 3 or later (owner, 2026-12-07).
 - **Logs:** levels as in ReSettlered II (2026-12-07).
+- **Graphics settings** (owner, 2026-12-07): everything of the rebuilt
+  graphics panel, sizes and display modes is one patch, "Resolution and
+  graphics settings" (`modern_display`); off is the original
+  (`docs/graphics.md`).
+- **Launcher navigation** (owner, 2026-12-07): Settings, Patches and
+  Tools go back with the game's gems at the bottom right, as the game's
+  own pages do, not with a Back button; the Patches page turns its pages
+  with them.
 
 ## Open questions for the owner
 

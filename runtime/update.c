@@ -90,7 +90,7 @@ static const char *asset_suffix(void)
 #elif defined(__APPLE__)
     return "-macos-x86_64.dmg";
 #elif defined(__aarch64__)
-    return appimage_path() ? "-linux-arm64.AppImage" : "-linux-arm64.tar.gz";
+    return appimage_path() ? "-linux-aarch64.AppImage" : "-linux-aarch64.tar.gz";
 #else
     return appimage_path() ? "-linux-x86_64.AppImage" : "-linux-x86_64.tar.gz";
 #endif

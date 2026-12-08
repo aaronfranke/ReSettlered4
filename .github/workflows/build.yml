@@ -45,10 +45,8 @@ jobs:
         include:
           - arch: x86_64
             runner: ubuntu-22.04
-            appimagetool: x86_64
-          - arch: arm64
+          - arch: aarch64
             runner: ubuntu-22.04-arm
-            appimagetool: aarch64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -84,7 +82,7 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           curl -fsSL -o appimagetool \
-            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.appimagetool }}.AppImage
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.arch }}.AppImage
           chmod +x appimagetool
           GCC=gcc-11 LD_LIBRARY_PATH="$HOME/sdl/lib" APPIMAGETOOL="$PWD/appimagetool" \
             tools/package.sh "$VERSION" dist

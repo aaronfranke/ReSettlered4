@@ -8,7 +8,7 @@
 #            (MSYS2 UCRT64); Inno Setup makes the installer from the folder
 #            (packaging/windows/installer.iss)
 #   Linux    OUTDIR/ReSettlered4-VERSION-linux-ARCH.AppImage and .tar.gz (x86_64
-#            or arm64; appimagetool from $APPIMAGETOOL or the PATH)
+#            or aarch64; appimagetool from $APPIMAGETOOL or the PATH)
 #   macOS    OUTDIR/ReSettlered4-VERSION-macos-ARCH.dmg (arm64 or x86_64), with
 #            ReSettlered4.app in it; clang and ld64.lld (Homebrew's llvm and lld)
 #            build the hot module there
@@ -150,11 +150,11 @@ windows)
     fi
     ;;
 linux)
-    # the release names arm64 as macOS does; appimagetool wants the kernel's name
-    case "$(uname -m)" in
-        x86_64) arch=x86_64 appimage_arch=x86_64 ;;
-        aarch64|arm64) arch=arm64 appimage_arch=aarch64 ;;
-        *) echo "package.sh: no Linux package for $(uname -m)" >&2; exit 1 ;;
+    # named as uname -m says, like the macOS files; appimagetool takes the same name
+    arch=$(uname -m)
+    case $arch in
+        x86_64|aarch64) ;;
+        *) echo "package.sh: no Linux package for $arch" >&2; exit 1 ;;
     esac
     stage=$(mktemp -d)
     trap 'rm -rf "$stage"' EXIT
@@ -181,7 +181,7 @@ linux)
     cp "$root/assets/icon-256.png" "$app/resettlered4.png"
     ln -s usr/bin/resettlered4 "$app/AppRun"
     # appimagetool is an AppImage itself; extracting it needs no FUSE
-    ARCH=$appimage_arch APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL:-appimagetool}" --no-appstream \
+    ARCH=$arch APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL:-appimagetool}" --no-appstream \
         "$app" "$out/ReSettlered4-$version-linux-$arch.AppImage"
 
     # The same program as a folder to unpack anywhere, for systems without

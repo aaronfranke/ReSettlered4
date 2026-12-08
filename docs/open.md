@@ -258,14 +258,16 @@ is the current one. Tick a box in the commit that finishes it.
 - [ ] The installer's wizard pages looked at on screen
 - [ ] The Ubuntu 22.04 CI AppImage and tar.gz run with a real Linux
       graphics driver
-- [x] Linux arm64: AppImage and tar.gz named `linux-arm64`
+- [x] Linux arm64: AppImage and tar.gz named `linux-aarch64` (owner,
+      2026-12-08; v1.0.1 was first built as `linux-arm64`)
       (`tools/package.sh`, CI runner `ubuntu-22.04-arm`), the updater
       takes its own architecture's file (`runtime/update.c`). Built,
       packaged and run headless in an arm64 Ubuntu 22.04 container under
       qemu: translation, `hot.so` from the bundled GCC, TinyCC, the logo
       videos and the main menu (software rendering)
-- [ ] Linux arm64 on real hardware with a graphics driver, and the first
-      CI run of the arm64 job
+- [x] The CI's arm64 job on `ubuntu-22.04-arm`: built and packaged for
+      v1.0.1, the bundled GCC's test module included
+- [ ] Linux arm64 on real hardware with a graphics driver
 - [x] Linux AppImage packaging (`packaging/linux/resettlered4.desktop`,
       `tools/package.sh`, CI) and self-update via `$APPIMAGE`
       (`runtime/update.c`)

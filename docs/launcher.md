@@ -254,8 +254,9 @@ Nothing derived from the game is distributed, as with the repository.
    (`packaging/linux/resettlered4.desktop`, `appimagetool` with
    `APPIMAGE_EXTRACT_AND_RUN=1`) and a tar.gz with SDL3 in `lib/`, each
    for x86_64 (runner `ubuntu-22.04`) and arm64 (`ubuntu-22.04-arm`,
-   since 2026-12-08); the files say `linux-arm64` as macOS's do (owner,
-   2026-12-08, over `aarch64`), and the
+   since 2026-12-08); the files say `linux-aarch64`, what `uname -m`
+   prints there, as the macOS files follow theirs (owner, 2026-12-08;
+   v1.0.1 was first built as `linux-arm64`), and the
    updater takes the one of its own architecture. The package build compiles and links a small
    module with the bundled GCC before archiving. The exact toolchain
    sources are listed in `licenses/gcc/sources.txt`. A local Aurora/Fedora

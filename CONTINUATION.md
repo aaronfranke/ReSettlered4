@@ -68,15 +68,17 @@ DMG for arm64 and one for Intel (x86_64, untried on a real Mac); the package bri
 
 Linux arm64 (2026-12-08): the CI's `linux` job is a matrix like
 `macos`, the second runner `ubuntu-22.04-arm`, and makes
-`ReSettlered4-…-linux-arm64.AppImage` and `.tar.gz`; the updater picks
+`ReSettlered4-…-linux-aarch64.AppImage` and `.tar.gz` (named as `uname
+-m` says, owner, 2026-12-08); the updater picks
 the file of its own architecture. Tested on the x86-64 laptop in an
 arm64 Ubuntu 22.04 container under qemu (docs/development.md): `make
 tcc` and `tools/package.sh` with GCC 11 and SDL3 from source, the
 AppImage starts, and the tar.gz in a bare container translated the game
 (50 s), built `hot.so` with its own GCC (41 s), compiled the rest with
 TinyCC (40 s), played both logo videos and drew the main menu in
-software, with "Linux arm64" in its line. Real ARM hardware, a
-graphics driver and the first CI run of the arm64 job are left.
+software, with "Linux arm64" in its line. The CI's arm64 job built and
+packaged on the real runner for v1.0.1. Real ARM hardware and a
+graphics driver are left.
 
 The launcher's main page has Other projects below Tools: a window with
 ReSettlered II and a link to its GitHub page, the counterpart of

@@ -4,7 +4,7 @@ game is not included: you need your own copy, the Gold Edition from GOG.
 - Windows: the setup (`-setup.exe`) installs for your user; the zip runs
   from any folder. The program is not signed: if SmartScreen stops it,
   choose "More info", then "Run anyway".
-- Linux: take `-linux-x86_64` on a PC, `-linux-arm64` on an ARM machine.
+- Linux: take `-linux-x86_64` on a PC, `-linux-aarch64` on an ARM machine.
   Make the `.AppImage` executable (`chmod +x`) and start it, or unpack the
   `.tar.gz` and start `resettlered4` in it.
 - macOS 11 or newer: open the `-macos-arm64.dmg` (Apple Silicon) or the

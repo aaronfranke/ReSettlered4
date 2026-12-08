@@ -62,7 +62,7 @@ module with the bundled tools before archiving. On Linux, packaging uses
 `patchelf`, `appimagetool` (from `$APPIMAGETOOL` or `PATH`) and the
 Debian, Ubuntu or Fedora package database. Set
 `GCC=gcc-11` to select the same compiler as the Ubuntu CI job. On arm64
-Linux the files are named `linux-arm64` and `appimagetool` must be the
+Linux the files are named `linux-aarch64` and `appimagetool` must be the
 aarch64 one. Without an ARM machine, an x86-64 Linux with qemu-user in
 binfmt (`/proc/sys/fs/binfmt_misc/qemu-aarch64`) builds and runs the
 arm64 package in `podman run --arch arm64 ubuntu:22.04`, slowly; a

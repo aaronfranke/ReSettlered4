@@ -247,14 +247,20 @@ is the current one. Tick a box in the commit that finishes it.
 - [x] Windows package, zip and installer (`make dist`); CI with the
       nightly pre-release and releases for `v*` tags
 - [ ] The installer's wizard pages looked at on screen
-- [ ] The Ubuntu 22.04 CI tar.gz run with a real Linux graphics driver
+- [ ] The Ubuntu 22.04 CI AppImage and tar.gz run with a real Linux
+      graphics driver
+- [x] Linux AppImage packaging (`packaging/linux/resettlered4.desktop`,
+      `tools/package.sh`, CI) and self-update via `$APPIMAGE`
+      (`runtime/update.c`)
 - [x] Updates from the GitHub releases, as in ReSettlered II
       (`runtime/update.c`, docs/launcher.md step 6): the channel the
-      package came from, Windows through the installer, Linux by swapping
-      the tar.gz's folder, the release's page otherwise. Tested on Windows
-      against a stand-in
+      package came from, Windows through the installer, Linux by replacing
+      `$APPIMAGE` or swapping the tar.gz's folder, the release's page
+      otherwise. Tested against a stand-in on Windows, and on Linux for
+      both AppImage and tar.gz (`run()` drops `BACKGROUND` on POSIX so
+      `SDL_WaitProcess` returns)
 - [ ] Updates against the real GitHub releases, on Windows (installer)
-      and on Linux (tar.gz), by the owner
+      and on Linux (AppImage and tar.gz), by the owner
 - [x] The GOG offline installer as a source (owner, 2026-12-08: own C
       reader, `runtime/inno.c`; into `game/` in the data folder; a copy
       Heroic or Lutris installed offered at the first start,

@@ -24,9 +24,9 @@ typedef enum {
 bool update_packaged(void);
 /* the releases for a package from a release, the nightly for one from the nightly */
 int update_default_channel(void);
-/* This package can replace itself: the Windows installer put it there, or the folder
- * of the Linux tar.gz can be swapped for a new one. Otherwise the release's page is
- * offered instead. */
+/* This package can replace itself: the Windows installer put it there, Linux runs an
+ * AppImage or a tar.gz folder that can be swapped, or macOS runs from a writable folder.
+ * Otherwise the release's page is offered instead. */
 bool update_possible(void);
 /* Looks on GitHub on a thread of its own; data_dir takes the download. */
 void update_check(int channel, const char *data_dir);

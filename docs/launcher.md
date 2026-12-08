@@ -21,7 +21,7 @@ Nothing derived from the game is distributed, as with the repository.
 
 ## For the player
 
-1. Install (Windows installer, later a DMG and an AppImage) and start
+1. Install (Windows installer, DMG, AppImage or tar.gz) and start
    ReSettlered IV.
 2. First start: choose the Siedler IV folder, or GOG's offline installer,
    which the launcher unpacks into the data folder (step 8) so Linux and
@@ -69,8 +69,8 @@ Nothing derived from the game is distributed, as with the repository.
   once per game version, cached in the data folder (roadmap 5). Not
   built yet.
 - **Packages like ReSettlered II's** (unsigned): an Inno Setup installer
-  and a zip for Windows, a DMG for macOS (since 2026-12-08), later an AppImage for Linux,
-  built by GitHub Actions.
+  and a zip for Windows, a DMG for macOS (since 2026-12-08), an AppImage
+  and a tar.gz for Linux, built by GitHub Actions.
 
 ## Steps
 
@@ -225,9 +225,9 @@ Nothing derived from the game is distributed, as with the repository.
 3. **Packages and CI**: Windows installer and zip done (2026-12-07), and
    the CI (`.github/workflows/build.yml`, after ReSettlered II's; owner,
    2026-12-07: with the nightly): every push to main builds the Windows
-   installer and zip and the Linux tar.gz and replaces the pre-release
-   "nightly" with them; a tag `v*` makes a release
-   (`packaging/release-notes.md`). macOS (2026-12-08, owner): a DMG each
+   installer and zip, the macOS DMGs, and the Linux AppImage and tar.gz,
+   and replaces the pre-release "nightly" with them; a tag `v*` makes a
+   release (`packaging/release-notes.md`). macOS (2026-12-08, owner): a DMG each
    for Apple Silicon and Intel (owner, 2026-12-08; runners `macos-15`
    and `macos-15-intel`, SDL3 built for macOS 11), with
    `ReSettlered4.app` (the program in `Contents/MacOS`, `tcc/` and
@@ -245,8 +245,9 @@ Nothing derived from the game is distributed, as with the repository.
    revision. `make dist` runs `tools/package.sh`, which stages the player
    program, SDL3, `tcc/`, `gcc/`, `README.txt` and `licenses/`. The
    bundle contains only ReSettlered IV and its dependencies. The Windows
-   zip and installer take the same staging folder. Linux gets a tar.gz
-   with SDL3 in `lib/`. The package build compiles and links a small
+   zip and installer take the same staging folder. Linux gets an AppImage
+   (`packaging/linux/resettlered4.desktop`, `appimagetool` with
+   `APPIMAGE_EXTRACT_AND_RUN=1`) and a tar.gz with SDL3 in `lib/`. The package build compiles and links a small
    module with the bundled GCC before archiving. The exact toolchain
    sources are listed in `licenses/gcc/sources.txt`. A local Aurora/Fedora
    45 tar.gz built `hot.so` on first start and reused it on the next
@@ -263,8 +264,8 @@ Nothing derived from the game is distributed, as with the repository.
    nothing behind but the data folder. Not looked at yet: the wizard's
    pages on screen.
 5. **The optimising compiler in the background** (roadmap 5).
-6. **Updates** (built 2026-12-07; tested on Windows against a stand-in,
-   not yet against GitHub or on Linux): `runtime/update.c`, after
+6. **Updates** (built 2026-12-07; tested on Windows and Linux against a stand-in,
+   not yet against GitHub): `runtime/update.c`, after
    ReSettlered II's. A look at every start of the launcher, a line and
    buttons on the main page, a page with the download's progress (owner, 2026-12-08: MB loaded of all, percent, MB/s and the time left, from a rate smoothed over half seconds), and
    the launcher quits once the new version takes over. Settings has
@@ -289,12 +290,16 @@ Nothing derived from the game is distributed, as with the repository.
      itself (`unins000.exe` beside it).
    - One button, Update (owner, 2026-12-08: the release's page as a
      second button told the player nothing; until then Linux offered
-     both). Linux: where the package's folder and the one above it can
-     be written, Update downloads the tar.gz, unpacks it into
-     `.<folder>.update` beside the program's folder, swaps the folders
-     (`<folder>.old` keeps the old version) and starts the new program.
-     The next start removes both leftovers (`update_tidy`).
-   - A zip on Windows, or a Linux folder this user cannot write: Update
+     both). Linux: when running as an AppImage (`$APPIMAGE`) in a
+     writable directory, Update downloads the new AppImage next to it as
+     `.update`, makes it executable, renames it over the old one and
+     starts it. From an unpacked tar.gz where the package's folder and
+     the one above it can be written, Update downloads the tar.gz,
+     unpacks it into `.<folder>.update` beside the program's folder,
+     swaps the folders (`<folder>.old` keeps the old version) and starts
+     the new program. The next start removes both leftovers
+     (`update_tidy`).
+   - A zip on Windows, or a Linux location this user cannot write: Update
      opens the release's page with the download.
    - A build older than the one that ran last says so once ("Older
      version", with both dates; `last_build` in `settings.ini`), as in

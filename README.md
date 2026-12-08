@@ -23,7 +23,7 @@ made anew for every push:
 | System | Package |
 |---|---|
 | Windows 10 and 11, 64 bit | `ReSettlered4-…-windows-x86_64-setup.exe`, an installer that needs no administrator rights, or the same as `ReSettlered4-…-windows-x86_64.zip` to unpack anywhere |
-| Linux x86-64 | `ReSettlered4-…-linux-x86_64.tar.gz`: unpack it anywhere and start `resettlered4` |
+| Linux x86-64 | `ReSettlered4-…-linux-x86_64.AppImage`: make it executable and start it; or `ReSettlered4-…-linux-x86_64.tar.gz`: unpack it anywhere and start `resettlered4` |
 | macOS 11 or newer | `ReSettlered4-…-macos-arm64.dmg` (Apple Silicon) or `ReSettlered4-…-macos-x86_64.dmg` (Intel): drag ReSettlered4.app into Applications; it is not signed, so open it once, then allow it under System Settings, Privacy & Security ("Open Anyway") |
 | Android | later, as in ReSettlered II |
 
@@ -39,8 +39,9 @@ signed: Windows SmartScreen wants "More info", then "Run anyway".
 Once installed, the launcher looks for a newer version at every start, on
 the channel the package came from (releases or nightly), and offers it on
 its main page; under Settings it can follow the other channel instead, or
-not look at all. The installer and the Linux tar.gz update themselves;
-for the zip, Update opens the release's page with the download.
+not look at all. The installer, the Linux AppImage, the Linux tar.gz and
+the macOS app update themselves; for the zip, Update opens the release's
+page with the download.
 
 ## Status
 
@@ -62,7 +63,7 @@ for the zip, Update opens the release's page with the download.
 | Launcher window (`make tcc`): game folder, translation, GCC step, Play, Settings, Patches, Tools | works on Windows; offscreen on Linux |
 | GOG's offline installer as the source, unpacked by the launcher; a copy Heroic or Lutris installed offered | built; unpacked, translated and shown on macOS with the real installer, not yet on Windows and Linux |
 | Launcher updates from GitHub (releases or nightly) | built; tried on Windows against a stand-in, not yet with a real release or on Linux |
-| Packages: Windows installer and zip, Linux tar.gz, built by GitHub Actions | built for every push to `main` and every tag `v*`; the installer with GCC not tried yet |
+| Packages: Windows installer and zip, macOS DMG, Linux AppImage and tar.gz, built by GitHub Actions | built for every push to `main` and every tag `v*`; the installer with GCC and the AppImage are not tried yet |
 | Multiplayer (LAN) | not yet |
 | Map editor | not supported |
 | Windows 11 (x86-64, built with MSYS2) | tested; the owner plays it |

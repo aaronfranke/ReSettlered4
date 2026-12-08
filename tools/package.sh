@@ -7,7 +7,8 @@
 #   Windows  OUTDIR/ReSettlered4/ and OUTDIR/ReSettlered4-VERSION-windows-x86_64.zip
 #            (MSYS2 UCRT64); Inno Setup makes the installer from the folder
 #            (packaging/windows/installer.iss)
-#   Linux    OUTDIR/ReSettlered4-VERSION-linux-x86_64.tar.gz
+#   Linux    OUTDIR/ReSettlered4-VERSION-linux-x86_64.AppImage and .tar.gz
+#            (appimagetool from $APPIMAGETOOL or the PATH)
 #   macOS    OUTDIR/ReSettlered4-VERSION-macos-ARCH.dmg (arm64 or x86_64), with
 #            ReSettlered4.app in it; clang and ld64.lld (Homebrew's llvm and lld)
 #            build the hot module there
@@ -151,20 +152,46 @@ windows)
 linux)
     stage=$(mktemp -d)
     trap 'rm -rf "$stage"' EXIT
-    dir=$stage/ReSettlered4
+    app=$stage/ReSettlered4.AppDir
+    mkdir -p "$app/usr/bin" "$app/usr/lib" "$app/usr/share/applications" \
+        "$app/usr/share/icons/hicolor/256x256/apps" "$app/usr/share/doc/resettlered4"
+    cp "$exe" "$app/usr/bin/resettlered4"
+    resources "$app/usr/bin"
+    bundle_gcc "$app/usr/bin"
+    # the licences go with the others into the documentation
+    mkdir -p "$app/usr/share/doc/resettlered4/licenses"
+    mv "$app/usr/bin/licenses/gcc" "$app/usr/share/doc/resettlered4/licenses/gcc"
+    rmdir "$app/usr/bin/licenses"
+    licenses "$app/usr/share/doc/resettlered4"
+    readme "$app/usr/share/doc/resettlered4/README.txt"
+    # SDL3 comes along, found through the program's run path
+    sdl=$(ldd "$exe" | awk '/libSDL3/ {print $3; exit}')
+    [ -n "$sdl" ] || { echo "package.sh: the program does not link libSDL3" >&2; exit 1; }
+    cp -L "$sdl" "$app/usr/lib/$(basename "$sdl")"
+    patchelf --set-rpath '$ORIGIN/../lib' "$app/usr/bin/resettlered4"
+    cp "$root/packaging/linux/resettlered4.desktop" "$app/usr/share/applications/"
+    cp "$root/packaging/linux/resettlered4.desktop" "$app/"
+    cp "$root/assets/icon-256.png" "$app/usr/share/icons/hicolor/256x256/apps/resettlered4.png"
+    cp "$root/assets/icon-256.png" "$app/resettlered4.png"
+    ln -s usr/bin/resettlered4 "$app/AppRun"
+    # appimagetool is an AppImage itself; extracting it needs no FUSE
+    ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL:-appimagetool}" --no-appstream \
+        "$app" "$out/ReSettlered4-$version-linux-x86_64.AppImage"
+
+    # The same program as a folder to unpack anywhere, for systems without
+    # FUSE or players who want no AppImage; SDL3 sits in lib/ beside it.
+    dir=$stage/tgz/ReSettlered4
     mkdir -p "$dir/lib"
     cp "$exe" "$dir/resettlered4"
     resources "$dir"
     licenses "$dir"
     bundle_gcc "$dir"
     readme "$dir/README.txt"
-    # SDL3 beside it in lib/, found through the run path
-    sdl=$(ldd "$exe" | awk '/libSDL3/ {print $3; exit}')
-    [ -n "$sdl" ] || { echo "package.sh: the program does not link libSDL3" >&2; exit 1; }
     cp -L "$sdl" "$dir/lib/$(basename "$sdl")"
     patchelf --set-rpath '$ORIGIN/lib' "$dir/resettlered4"
+    cp "$root/packaging/linux/resettlered4.desktop" "$dir/"
     cp "$root/assets/icon-256.png" "$dir/resettlered4.png"
-    tar -C "$stage" -czf "$out/ReSettlered4-$version-linux-x86_64.tar.gz" ReSettlered4
+    tar -C "$stage/tgz" -czf "$out/ReSettlered4-$version-linux-x86_64.tar.gz" ReSettlered4
     ;;
 macos)
     stage=$(mktemp -d)

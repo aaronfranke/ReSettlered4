@@ -253,8 +253,8 @@ Pulled forward by the owner (2026-12-06), before milestones 8 and 9; the
 plan, the decisions and the state are in `docs/launcher.md`. Done: the
 program translates the player's copy itself, and its launcher window in
 the look of Siedler IV (first start, main page, settings, patches,
-tools, the game as a child process), the Windows installer, zip and
-Linux tar.gz, the CI with a nightly pre-release (2026-12-07), GCC
+tools, the game as a child process), the Windows installer, zip,
+Linux AppImage and tar.gz, the CI with a nightly pre-release (2026-12-07), GCC
 bundling in the Windows and Linux package scripts, and GOG's offline
 installer as a source, unpacked by the launcher itself (2026-12-08).
 

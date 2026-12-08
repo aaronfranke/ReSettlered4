@@ -59,7 +59,8 @@ make clean-gen        # gen/
 `make dist` bundles the host GCC and binutils, records their package
 versions and sources in `licenses/gcc/`, and compiles and links a small
 module with the bundled tools before archiving. On Linux, packaging uses
-`patchelf` and the Debian, Ubuntu or Fedora package database. Set
+`patchelf`, `appimagetool` (from `$APPIMAGETOOL` or `PATH`) and the
+Debian, Ubuntu or Fedora package database. Set
 `GCC=gcc-11` to select the same compiler as the Ubuntu CI job. On Windows,
 package in MSYS2 UCRT64 with `curl` and `zstd` available for licence
 notices taken from MSYS2 source archives.

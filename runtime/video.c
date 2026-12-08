@@ -157,6 +157,8 @@ void video_set_mode(int w, int h)
     if (opt.headless)
         return;
     if (!window) {
+        SDL_SetHint(SDL_HINT_APP_NAME, "ReSettlered IV");
+        SDL_SetHint(SDL_HINT_APP_ID, "resettlered4");
         if (!SDL_Init(SDL_INIT_VIDEO))
             fatal("SDL_Init: %s", SDL_GetError());
         SDL_DisplayID display = window_display();

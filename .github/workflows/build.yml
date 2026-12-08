@@ -1,7 +1,7 @@
 # Builds the program for players on Windows, Linux and macOS (arm64 and
 # x86_64) and
 # packs it with tools/package.sh: a Windows installer with a zip next to
-# it, a Linux tar.gz and a macOS DMG. Every push to main replaces the pre-release "nightly" with the
+# it, a Linux AppImage and tar.gz, and a macOS DMG. Every push to main replaces the pre-release "nightly" with the
 # packages; a tag v* (v0.1.0) makes a GitHub release. No game files are
 # involved: the program translates the player's copy on their machine.
 name: Build
@@ -71,8 +71,19 @@ jobs:
       - name: Build
         run: PKG_CONFIG_PATH="$HOME/sdl/lib/pkgconfig" make -j"$(nproc)" tcc
       - name: Package
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          GCC=gcc-11 LD_LIBRARY_PATH="$HOME/sdl/lib" tools/package.sh "${{ needs.version.outputs.version }}" dist
+          curl -fsSL -o appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          GCC=gcc-11 LD_LIBRARY_PATH="$HOME/sdl/lib" APPIMAGETOOL="$PWD/appimagetool" \
+            tools/package.sh "$VERSION" dist
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-linux-x86_64.AppImage
+          archive: false
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           path: dist/ReSettlered4-${{ needs.version.outputs.version }}-linux-x86_64.tar.gz
@@ -199,7 +210,7 @@ jobs:
           { cat packaging/release-notes.md; echo
             echo "<!-- resettlered-build sha=${GITHUB_SHA::7} time=$(git log -1 --format=%ct) version=$VERSION -->"
           } > notes.md
-          gh release create "$VERSION" dist/*.{tar.gz,exe,zip,dmg} --title "ReSettlered IV $VERSION" \
+          gh release create "$VERSION" dist/*.{AppImage,tar.gz,exe,zip,dmg} --title "ReSettlered IV $VERSION" \
             --notes-file notes.md --generate-notes "${pre[@]}"
 
   # one pre-release, replaced by every push to main; never marked the latest
@@ -226,5 +237,5 @@ jobs:
             echo "<!-- resettlered-build sha=${GITHUB_SHA::7} time=$(git log -1 --format=%ct) version=$VERSION -->"
           } > notes.md
           gh release delete nightly --yes --cleanup-tag || true
-          gh release create nightly dist/*.{tar.gz,exe,zip,dmg} --prerelease --latest=false --target "$GITHUB_SHA" \
+          gh release create nightly dist/*.{AppImage,tar.gz,exe,zip,dmg} --prerelease --latest=false --target "$GITHUB_SHA" \
             --title "ReSettlered IV nightly" --notes-file notes.md

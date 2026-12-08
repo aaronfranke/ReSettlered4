@@ -15,7 +15,8 @@ Starting it
   macOS    Drag ReSettlered4.app into Applications. It is not signed: the
            first time, open it, then allow it under System Settings,
            Privacy & Security ("Open Anyway").
-  Linux    Unpack the .tar.gz anywhere and start resettlered4 in it.
+  Linux    The AppImage: make it executable (chmod +x) and start it. Or
+           unpack the .tar.gz anywhere and start resettlered4 in it.
 
 Data folder: saved games, settings, the translated game, resettlered4.log
   Windows  %APPDATA%\ReSettlered4
@@ -46,7 +47,8 @@ Starten
            signiert: Beim ersten Mal öffnen und dann unter
            Systemeinstellungen, Datenschutz & Sicherheit erlauben
            ("Dennoch öffnen").
-  Linux    Das .tar.gz irgendwo entpacken und darin resettlered4 starten.
+  Linux    Das AppImage ausführbar machen (chmod +x) und starten. Oder das
+           .tar.gz irgendwo entpacken und darin resettlered4 starten.
 
 Datenordner: Spielstände, Einstellungen, das übersetzte Spiel,
 resettlered4.log; die Pfade stehen oben.

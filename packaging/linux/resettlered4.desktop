@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ReSettlered IV
+GenericName=The Settlers IV Gold, recompiled
+GenericName[de]=Die Siedler IV Gold, rekompiliert
+Comment=Your copy of The Settlers IV Gold Edition as a native program
+Comment[de]=Ihre Kopie von Die Siedler IV Gold Edition als natives Programm
+Exec=resettlered4
+Icon=resettlered4
+Terminal=false
+Categories=Game;StrategyGame;
+StartupWMClass=resettlered4

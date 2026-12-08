@@ -24,8 +24,8 @@ progress bar. TinyCC compiles the rest at every start, in about 5 s.
 A free game at 1280x1024 then runs at 117 to 146 fps. For comparison:
 115 to 156 with gcc throughout, 45 to 51 with TinyCC alone
 (`docs/tests/performance.md`). The CI builds the Windows installer, the
-zip and the Linux tar.gz on every push and replaces the pre-release
-"nightly".
+zip, the Linux AppImage and tar.gz, and the macOS DMGs on every push and
+replaces the pre-release "nightly".
 
 The package scripts now bundle GCC. The local Aurora/Fedora 45 tar.gz
 passed the headless and offscreen launcher tests. The updated CI jobs,
@@ -282,7 +282,7 @@ The runtime stops loudly at the first thing it cannot do
 | `runtime/mod.c`, `patches/s4/` | patches (`drag_scroll`, `drag_board`, `skip_intro`, `software_render`, `game_language`; always on: `no_render_mix`, `modern_display` and `menu`, the line and the ReSettlered IV button on the main menu), addresses in `patches/s4/gog/addr.h` |
 | `runtime/update.c` | the launcher's updates from GitHub, as in ReSettlered II |
 | `tools/` | `package.sh`, `gcc-bundle.sh`, `hot-module.sh`, `hotlist.py`, `pescan.py`, `logo.py`, `shaders.py` |
-| `packaging/`, `.github/workflows/build.yml` | installer, README and licences for players; CI |
+| `packaging/`, `.github/workflows/build.yml` | installer, `.desktop` file, README and licences for players; CI |
 
 ## Key facts about the game (details in docs/game-notes.md)
 

@@ -15,11 +15,11 @@
  *
  * Installing: on Windows the installer runs silently over the installed program and
  * starts it again; the launcher quits at once so the installer can replace its files.
- * On Linux the new tar.gz is unpacked next to the program's folder, the folders are
- * swapped and the new program is started; the next start removes the old folder. On
- * macOS the app is copied out of the DMG next to the old one, the two swap places and
- * the new one is started, as in ReSettlered II. A zip on Windows, or a folder this user cannot write, is not replaced: the launcher
- * offers the release's page instead. */
+ * On Linux an AppImage is replaced in place and restarted, and an unpacked tar.gz folder
+ * is swapped with a new one whose leftover is removed at the next start. On macOS the
+ * app is copied out of the DMG next to the old one, the two swap places and the new one
+ * is started, as in ReSettlered II. A zip on Windows, or a location this user cannot
+ * write, is not replaced: the launcher offers the release's page instead. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,7 +45,6 @@
 #define ASSET_SUFFIX "-macos-x86_64.dmg"
 #else
 #define LINUX_FOLDERS 1
-#define ASSET_SUFFIX "-linux-x86_64.tar.gz"
 #define PROGRAM "resettlered4"
 #define PACKAGE_FOLDER "ReSettlered4" /* the tar.gz's top folder */
 #endif
@@ -66,6 +65,12 @@ static void fail(const char *fmt, const char *arg)
 }
 
 #ifdef LINUX_FOLDERS
+static const char *appimage_path(void)
+{
+    const char *a = SDL_getenv("APPIMAGE");
+    return a && a[0] ? a : NULL;
+}
+
 /* the program's folder without its last separator */
 static void program_folder(char *out, size_t n)
 {
@@ -75,6 +80,19 @@ static void program_folder(char *out, size_t n)
         out[--len] = 0;
 }
 #endif
+
+static const char *asset_suffix(void)
+{
+#if defined(_WIN32)
+    return "-windows-x86_64-setup.exe";
+#elif defined(__APPLE__) && defined(__aarch64__)
+    return "-macos-arm64.dmg";
+#elif defined(__APPLE__)
+    return "-macos-x86_64.dmg";
+#else
+    return appimage_path() ? "-linux-x86_64.AppImage" : "-linux-x86_64.tar.gz";
+#endif
+}
 
 /* version.txt beside the program, "" without one */
 static const char *package_version(void)
@@ -149,6 +167,17 @@ bool update_possible(void)
     *strrchr(bundle, '/') = 0;
     return access(bundle, W_OK) == 0;
 #else
+    const char *a = appimage_path();
+    if (a) {
+        /* the AppImage is replaced by renaming a file next to it */
+        char parent[1200];
+        snprintf(parent, sizeof parent, "%s", a);
+        char *slash = strrchr(parent, '/');
+        if (!slash)
+            return access(".", W_OK) == 0;
+        *slash = 0;
+        return access(parent[0] ? parent : "/", W_OK) == 0;
+    }
     char base[1200], parent[1200];
     program_folder(base, sizeof base);
     snprintf(parent, sizeof parent, "%s", base);
@@ -160,12 +189,19 @@ bool update_possible(void)
 #endif
 }
 
-/* Runs a program in the background and waits for it; false when it could not start. */
+/* Runs a program and waits for it; false when it could not start. */
 static bool run(const char *const *args)
 {
     SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)args);
+#ifdef _WIN32
+    /* no console window for curl on Windows */
     SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
+#else
+    /* BACKGROUND double-forks on POSIX so SDL_WaitProcess would block forever */
+    SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_NULL);
+    SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_NUMBER, SDL_PROCESS_STDIO_NULL);
+#endif
     SDL_Process *p = SDL_CreateProcessWithProperties(props);
     SDL_DestroyProperties(props);
     if (!p)
@@ -245,11 +281,15 @@ static int SDLCALL check_thread(void *data)
     }
     url[0] = 0;
     size = 0;
+    const char *suffix = asset_suffix();
+    size_t suflen = strlen(suffix);
     for (size_t i = 0; assets && assets->type == J_ARR && i < assets->n; i++) {
         const Json *name = json_get(assets->items[i], "name"), *link = json_get(assets->items[i], "browser_download_url");
         size_t len = name && name->type == J_STR ? strlen(name->str) : 0;
-        if (len > strlen(ASSET_SUFFIX) && !strcmp(name->str + len - strlen(ASSET_SUFFIX), ASSET_SUFFIX) && link &&
-            link->type == J_STR) {
+        /* the name becomes a file in the update folder */
+        if (len && (strpbrk(name->str, "/\\") || strstr(name->str, "..")))
+            continue;
+        if (len > suflen && !strcmp(name->str + len - suflen, suffix) && link && link->type == J_STR) {
             snprintf(url, sizeof url, "%s", link->str);
             size = json_int(json_get(assets->items[i], "size"));
             snprintf(file, sizeof file, "%s%s", dir, name->str);
@@ -300,7 +340,7 @@ static void remove_tree(const char *path)
 void update_tidy(void)
 {
 #ifdef LINUX_FOLDERS
-    if (!package_version()[0])
+    if (!package_version()[0] || appimage_path())
         return;
     char staging[1300], old[1300];
     swap_folders(staging, sizeof staging, old, sizeof old);
@@ -360,6 +400,17 @@ static bool install(void)
     start_detached(open);
     return true;
 #else
+    const char *target = appimage_path();
+    if (target) {
+        if (chmod(file, 0755) || rename(file, target)) {
+            SDL_RemovePath(file);
+            fail("cannot replace %s", target);
+            return false;
+        }
+        const char *args[] = {target, NULL};
+        start_detached(args);
+        return true;
+    }
     char base[1200], staging[1300], old[1300], fresh[1400], program[1300];
     program_folder(base, sizeof base);
     swap_folders(staging, sizeof staging, old, sizeof old);
@@ -429,8 +480,15 @@ void update_check(int ch, const char *data_dir)
 
 void update_start(void)
 {
-    if (update_state() == UPD_AVAILABLE && update_possible())
-        start(install_thread, UPD_DOWNLOADING);
+    if (update_state() != UPD_AVAILABLE || !update_possible())
+        return;
+#ifdef LINUX_FOLDERS
+    /* next to the AppImage, so the finished file can be renamed over it */
+    const char *a = appimage_path();
+    if (a)
+        snprintf(file, sizeof file, "%s.update", a);
+#endif
+    start(install_thread, UPD_DOWNLOADING);
 }
 
 UpdateState update_state(void)

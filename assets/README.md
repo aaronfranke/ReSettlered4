@@ -10,7 +10,7 @@ borrowed.
 | File | Use |
 |---|---|
 | `logo.png` | 1024 pixels, wherever the project needs its logo |
-| `icon-16.png` to `icon-256.png` | the window and task bar icon, and the logo on the launcher's pages; the build turns them into `build/icon.c` with `tools/pngtoc.c` |
+| `icon-16.png` to `icon-256.png` | the window and task bar icon, and the logo on the launcher's pages; the build turns them into `build/icon.c` with `tools/pngtoc.c`; the AppImage's icon is `icon-256.png` |
 | `icon.ico` | the same sizes for Windows: the program's icon in Explorer (`packaging/windows/resettlered4.rc`) and the installer's |
 | `icon.icns` | a macOS app's icon, 16 to 1024 pixels |
 | `installer-back-*.png` | the Windows installer's background, the launcher's brown rock |

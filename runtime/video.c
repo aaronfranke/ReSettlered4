@@ -211,6 +211,76 @@ static void count_frame(int w, int h)
     }
 }
 
+/* Show frame rate: once a second, how many frames the game presented, their
+ * spacing with the longest gap, and what presenting took, for the corner of
+ * the window. SDL's 8x8 font, so the units are the labels in every language. */
+static struct {
+    uint64_t start, last, gap_max, present, present_max;
+    int frames, shown;          /* shown: the setting, read once a second */
+    char line[2][96];
+} stats = {.shown = -1};
+
+static void stats_frame(int w, int h, bool gpu)
+{
+    uint64_t now = host_time_us();
+    if (!stats.start)
+        stats.start = now;
+    if (stats.last && now - stats.last > stats.gap_max)
+        stats.gap_max = now - stats.last;
+    stats.last = now;
+    stats.frames++;
+    if (now - stats.start < 1000000)
+        return;
+    double secs = (double)(now - stats.start) / 1e6;
+    const SDL_DisplayMode *dm = window ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)) : NULL;
+    snprintf(stats.line[0], sizeof stats.line[0], "%3.0f fps  frame %4.1f ms  longest %5.1f ms",
+             stats.frames / secs, secs * 1000 / stats.frames, (double)stats.gap_max / 1000);
+    snprintf(stats.line[1], sizeof stats.line[1], "%dx%d %s  display %.0f Hz  present %4.1f (%4.1f) ms", w, h,
+             gpu ? "gpu" : "software", dm ? dm->refresh_rate : 0.0, (double)stats.present / stats.frames / 1000,
+             (double)stats.present_max / 1000);
+    stats.start = now;
+    stats.frames = 0;
+    stats.gap_max = stats.present = stats.present_max = 0;
+    stats.shown = settings_get(SET_SHOW_FPS, 0);
+}
+
+/* the lines over the frame, in screen pixels of a readable size */
+static void stats_draw(void)
+{
+    if (stats.shown < 0)
+        stats.shown = settings_get(SET_SHOW_FPS, 0);
+    if (!stats.shown || !stats.line[0][0])
+        return;
+    /* the text goes into the game's logical picture, which SDL scales into the window */
+    int ow, oh, lw, lh;
+    SDL_RendererLogicalPresentation mode;
+    SDL_GetCurrentRenderOutputSize(renderer, &ow, &oh);
+    SDL_GetRenderLogicalPresentation(renderer, &lw, &lh, &mode);
+    float f = mode != SDL_LOGICAL_PRESENTATION_DISABLED && lw > 0 && lh > 0
+                  ? SDL_min((float)ow / (float)lw, (float)oh / (float)lh) : 1.f;
+    float s = (oh >= 1400 ? 3.f : oh >= 700 ? 2.f : 1.f) / f;
+    SDL_SetRenderScale(renderer, s, s);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 160);
+    SDL_FRect box = {0, 0, 4 + 8.f * (float)SDL_max(strlen(stats.line[0]), strlen(stats.line[1])), 24};
+    SDL_RenderFillRect(renderer, &box);
+    SDL_SetRenderDrawColor(renderer, 255, 255, 160, 255);
+    SDL_RenderDebugText(renderer, 2, 2, stats.line[0]);
+    SDL_RenderDebugText(renderer, 2, 13, stats.line[1]);
+    SDL_SetRenderScale(renderer, 1, 1);
+}
+
+static void present(void)
+{
+    stats_draw();
+    uint64_t t0 = host_time_us();
+    SDL_RenderPresent(renderer);
+    uint64_t took = host_time_us() - t0;
+    stats.present += took;
+    if (took > stats.present_max)
+        stats.present_max = took;
+}
+
 void video_present_gpu(GpuTex *t, int w, int h)
 {
     last_gpu = t;
@@ -218,6 +288,7 @@ void video_present_gpu(GpuTex *t, int w, int h)
     last_h = h;
     last_saved = false;
     count_frame(w, h);
+    stats_frame(w, h, true);
     gpu_flush();
     if (renderer) {
         if (gpu_view_of != t) {
@@ -238,7 +309,7 @@ void video_present_gpu(GpuTex *t, int w, int h)
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
         SDL_RenderTexture(renderer, gpu_view, NULL, NULL);
-        SDL_RenderPresent(renderer);
+        present();
     }
     video_pump();
 }
@@ -280,6 +351,7 @@ void video_present_rgb565(uint32_t pixels, int pitch, int w, int h)
     last_h = h;
     last_saved = false;
     count_frame(w, h);
+    stats_frame(w, h, false);
     for (int y = 0; y < h; y++)
         memcpy(last_frame + (size_t)y * w, MEM + pixels + (uint32_t)(y * pitch), (size_t)w * 2);
     if (!renderer)
@@ -298,7 +370,7 @@ void video_present_rgb565(uint32_t pixels, int pitch, int w, int h)
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     SDL_RenderTexture(renderer, texture, NULL, NULL);
-    SDL_RenderPresent(renderer);
+    present();
     video_pump();
 }
 
@@ -530,7 +602,7 @@ static void show_last_frame(void)
     SDL_RenderClear(renderer);
     if (t)
         SDL_RenderTexture(renderer, t, NULL, NULL);
-    SDL_RenderPresent(renderer);
+    present();
 }
 
 /* the game pumps its queue every frame, so a test run ends there (or on the Patches page) */

@@ -182,7 +182,7 @@ GOG's offline installer, which it unpacks into the data folder, and
 translates the game, with a bar for each step. Afterwards the window is
 the game's own main menu, built from the pictures of your copy: Play,
 Settings (language, game language, graphics card or software, how much
-the log records, the update channel), Patches (below) and Tools (another
+the log records, showing the frame rate, the update channel), Patches (below) and Tools (another
 game folder, unpacking a GOG installer, translating again, opening the saved games, the data folder
 and the log, looking for updates).
 Back is the gem at the bottom right, as on the game's own pages. The

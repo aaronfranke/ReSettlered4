@@ -49,6 +49,8 @@ typedef enum {
     T_RENDER_GPU,
     T_RENDER_SOFTWARE,
     T_SET_LOG,              /* %s: T_LOG_NORMAL, T_LOG_DETAILED or T_LOG_EVERYTHING */
+    T_SET_FPS,              /* %s: T_ON or T_OFF */
+    T_ON,
     T_LOG_NORMAL,
     T_LOG_DETAILED,
     T_LOG_EVERYTHING,

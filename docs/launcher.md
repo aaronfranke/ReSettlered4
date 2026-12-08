@@ -145,7 +145,12 @@ Nothing derived from the game is distributed, as with the repository.
      software, the `software_render` patch), log as in ReSettlered II
      (normal; detailed, `-v` for the game: its own debug output and the
      runtime's repeating lines; everything, `-v -v`: every native call
-     too). The translation page shows the gcc step with its own title
+     too), Show frame rate (owner, 2026-12-08, as in ReSettlered II:
+     `show_fps`; `video.c` writes two lines into the game window's top
+     left corner in SDL's 8x8 font, once a second: frames per second,
+     the average and the longest gap between frames, the game's size,
+     graphics card or software, the display's refresh rate and what
+     presenting took; `--fps` keeps logging every five seconds). The translation page shows the gcc step with its own title
      ("Optimizing the game") and line ("GCC is optimizing the translated
      game: 12 of 37.", owner, 2026-12-07) and a bar counting the files. The game language (owner, 2026-12-07: its own
      setting, apart from the launcher's language) opens a scroll with

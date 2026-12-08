@@ -1151,6 +1151,10 @@ static void page_settings(void)
     snprintf(label, sizeof label, tr(T_SET_LOG), tr(logs[log]));
     if (sub_button(label))
         settings_set(SET_LOG, (log + 1) % 3);
+    bool fps = settings_get(SET_SHOW_FPS, 0);
+    snprintf(label, sizeof label, tr(T_SET_FPS), tr(fps ? T_ON : T_OFF));
+    if (sub_button(label))
+        settings_set(SET_SHOW_FPS, !fps);
     static const Text channels[] = {T_OFF, T_UPD_STABLE, T_UPD_NIGHTLY};
     int ch = update_channel();
     snprintf(label, sizeof label, tr(T_SET_UPDATES), tr(channels[ch]));

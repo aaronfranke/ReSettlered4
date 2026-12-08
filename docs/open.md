@@ -249,6 +249,10 @@ is the current one. Tick a box in the commit that finishes it.
 
 - [x] The program translates the player's copy; the launcher window in the
       look of Siedler IV
+- [x] Other projects on the launcher's main page: a window with
+      ReSettlered II and "Open on GitHub", as ReSettlered II has it for IV
+      (seen offscreen in both looks and languages; the link itself not
+      clicked in a test)
 - [x] Windows package, zip and installer (`make dist`); CI with the
       nightly pre-release and releases for `v*` tags
 - [ ] The installer's wizard pages looked at on screen

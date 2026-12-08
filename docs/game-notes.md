@@ -1190,7 +1190,9 @@ screen, measured on the game's own menus):
 - Main menu buttons: 161 by 30 at x 550, y 135 + 35 i; each button its
   own picture with its pressed one after it, drawn a pixel up and left
   (194/195 at the first row, 196/197 at the third, 198, 200, 202, 204,
-  206, 208 below). The labels are GDI text over them.
+  206, 208 below). The labels are GDI text over them. The launcher's main
+  page takes 194, 196, 198, 200 and 202 for its first five buttons and
+  208 for Quit.
 - Wooden bars of the other screens: 151 to 166 (271 by 30) and 167 to
   182 (251 by 30), in pairs as the buttons.
 - A parchment scroll: 214 (646 by 97) the top roll, rock below its row

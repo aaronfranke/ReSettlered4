@@ -111,4 +111,9 @@ const char *const launcher_de[T_COUNT] = {
     [T_DOWNGRADE_TEXT] = "Diese Version ist älter als die zuletzt gestartete (Stand %s, diese hier %s). "
         "Das ist kein Problem: Spielstände, Einstellungen und das Spiel bleiben, wie sie sind. Patches, "
         "die es in dieser Version noch nicht gibt, fehlen hier.",
+    [T_PROJECTS] = "Weitere Projekte",
+    [T_PROJECTS_TITLE] = "ReSettlered-Projekte",
+    [T_PROJECT_S2] = "Die Siedler II Gold Edition, auf dieselbe Weise wie ReSettlered IV in ein natives "
+        "Programm übersetzt.",
+    [T_PROJECT_OPEN] = "Auf GitHub öffnen",
 };

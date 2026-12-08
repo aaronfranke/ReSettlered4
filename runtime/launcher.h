@@ -99,6 +99,10 @@ typedef enum {
     T_UPDATE_SELF_BUILT,
     T_DOWNGRADE_TITLE,
     T_DOWNGRADE_TEXT,       /* %s, %s: when the last build and this one were made */
+    T_PROJECTS,             /* the main page's button to the other ReSettlered projects */
+    T_PROJECTS_TITLE,
+    T_PROJECT_S2,
+    T_PROJECT_OPEN,
     T_COUNT
 } Text;
 

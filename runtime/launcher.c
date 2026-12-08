@@ -50,7 +50,7 @@ static struct {
 
 static bool update_asked;         /* Check for updates was pressed: say what came of it */
 
-static bool language_open, game_language_open, reload_pictures;
+static bool language_open, game_language_open, projects_open, reload_pictures;
 
 /* The game's languages the runtime can show, by the index of
  * Txt/S4_Texts.dat<n> (docs/game-notes.md, Language), each in its own name */
@@ -117,9 +117,10 @@ static const char *language_name(int index)
 
 /* The game's menu pictures (s4pics.c); without them the pages draw their own
  * look. The windows' scroll and bars are drawn (drawn.c) until the game's are known. */
+#define MAIN_BUTTONS 6
 static struct {
     bool ok;
-    SDL_Texture *main, *sub, *button[5][2], *bar[2], *gem[2][2], *roll, *page, *rod;
+    SDL_Texture *main, *sub, *button[MAIN_BUTTONS][2], *bar[2], *gem[2][2], *roll, *page, *rod;
 } pics;
 
 static void load_pictures(void);
@@ -601,7 +602,7 @@ static void free_pictures(void)
         for (int k = 0; k < 2; k++)
             if (pics.gem[i][k])
                 SDL_DestroyTexture(pics.gem[i][k]);
-    for (int i = 0; i < 5; i++)
+    for (int i = 0; i < MAIN_BUTTONS; i++)
         for (int k = 0; k < 2; k++)
             if (pics.button[i][k])
                 SDL_DestroyTexture(pics.button[i][k]);
@@ -653,8 +654,8 @@ static void load_game_pictures(void)
     picture_free(&main_pic);
     picture_free(&sub_pic);
     /* the main menu's buttons, each with its pressed picture after it */
-    static const int buttons[5] = {194, 196, 198, 200, 208};
-    for (int i = 0; i < 5; i++)
+    static const int buttons[MAIN_BUTTONS] = {194, 196, 198, 200, 202, 208};
+    for (int i = 0; i < MAIN_BUTTONS; i++)
         for (int k = 0; k < 2; k++)
             ok = ok && (pics.button[i][k] = picture_texture(buttons[i] + k));
     /* the wooden bars of the game's other pages */
@@ -818,6 +819,42 @@ static void game_language_window(void)
         game_language_open = false;
 }
 
+/* The other games recompiled the way this one is, as in ReSettlered II's window of
+ * the same name. A project joins the list here. */
+static const struct {
+    const char *name;
+    Text about;
+    const char *url;
+} projects[] = {
+    {"ReSettlered II", T_PROJECT_S2, "https://github.com/fthomys/ReSettlered2"},
+};
+
+/* each project's name and button share a row, its text below */
+static void projects_window(void)
+{
+    ui_dim();
+    ui_block(false);
+    const int n = (int)(sizeof projects / sizeof projects[0]);
+    const float bh = 30, bw = 220, gap = 16;
+    float h = SCROLL_ROOM + ui_line_height(FONT_PAGE) + 10 + 20;
+    for (int i = 0; i < n; i++)
+        h += (i ? gap : 0) + bh + 6 + ui_paragraph_height(FONT_BODY, SCROLL_W, tr(projects[i].about));
+    ui_ink(true);
+    float y = scroll_title(scroll(h), tr(T_PROJECTS_TITLE));
+    for (int i = 0; i < n; i++) {
+        ui_text(FONT_BUTTON, SCROLL_X, y + (bh - ui_line_height(FONT_BUTTON)) / 2, UI_INK, projects[i].name);
+        if (ui_picture_button(SCROLL_X + SCROLL_W - bw, y, bw, bh, pics.bar[0], pics.bar[1], tr(T_PROJECT_OPEN)) &&
+            !SDL_OpenURL(projects[i].url))
+            show_error(tr(T_ERROR), SDL_GetError());
+        y += bh + 6;
+        y += ui_paragraph(FONT_BODY, SCROLL_X, y, SCROLL_W, UI_INK, tr(projects[i].about)) + gap;
+    }
+    ui_ink(false);
+    if (ui_picture_button((UI_W - 260) / 2, scroll_bottom - 46, 260, 30, pics.bar[0], pics.bar[1], tr(T_BACK)) ||
+        ui_key(SDLK_ESCAPE))
+        projects_open = false;
+}
+
 static void header(void)
 {
     ui_logo(46, 22, 104);
@@ -837,7 +874,7 @@ static float first_top(float h)
 /* a window above the first start replaces its scroll rather than stacking on it */
 static bool window_open(void)
 {
-    return modal.open || language_open || game_language_open;
+    return modal.open || language_open || game_language_open || projects_open;
 }
 
 static void page_welcome(bool *quit)
@@ -1061,24 +1098,28 @@ static void update_offer(float x, float y, float w, float bottom, bool game_look
 static void page_main_game(bool *quit)
 {
     ui_image(pics.main, 0, 0, UI_W, UI_H);
-    static const Text labels[5] = {T_PLAY, T_SETTINGS, T_PATCHES, T_TOOLS, T_QUIT};
-    static const int rows[5] = {0, 1, 2, 3, 9};
+    static const Text labels[MAIN_BUTTONS] = {T_PLAY, T_SETTINGS, T_PATCHES, T_TOOLS, T_PROJECTS, T_QUIT};
+    static const int rows[MAIN_BUTTONS] = {0, 1, 2, 3, 4, 9};
     bool b = busy();
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < MAIN_BUTTONS; i++) {
         bool hit = ui_picture_button(550, 135 + 35 * rows[i], 161, 30, pics.button[i][0], pics.button[i][1],
                                      tr(labels[i]));
-        hit = hit || (i == 0 && ui_key(SDLK_RETURN)) || (i == 4 && ui_key(SDLK_ESCAPE));
+        hit = hit || (i == 0 && ui_key(SDLK_RETURN)) || (i == 5 && ui_key(SDLK_ESCAPE));
         if (!hit || b)
             continue;
+        if (i == 4) {
+            projects_open = true;
+            continue;
+        }
         status[0] = 0;
         if (i == 0)
             play();
-        else if (i == 4)
+        else if (i == 5)
             *quit = true;
         else
             page = i == 1 ? PAGE_SETTINGS : i == 2 ? PAGE_PATCHES : PAGE_TOOLS;
     }
-    float sy = 135 + 35 * 4 + 12;
+    float sy = 135 + 35 * 5 + 12;
     show_status(548, sy, 168);
     if (status[0])
         sy += ui_paragraph_height(FONT_BODY, 168, status) + 8;
@@ -1116,12 +1157,14 @@ static void page_main(bool *quit)
         status[0] = 0;
         page = PAGE_TOOLS;
     }
+    if (ui_button(COL_X, COL_Y + 4 * COL_STEP, COL_W, COL_H, tr(T_PROJECTS), BUTTON_BRONZE) && !b)
+        projects_open = true;
     if ((ui_button(COL_X, COL_Y + 8 * COL_STEP, COL_W, COL_H, tr(T_QUIT), BUTTON_RED) || ui_key(SDLK_ESCAPE)) && !b)
         *quit = true;
     char line[1400];
     snprintf(line, sizeof line, tr(T_GAME_AT), game_path);
     ui_paragraph(FONT_SMALL, 56, 460, 440, UI_MUTED, line);
-    float sy = COL_Y + 4 * COL_STEP + 10;
+    float sy = COL_Y + 5 * COL_STEP + 10;
     show_status(COL_X - 20, sy, COL_W + 40);
     if (status[0])
         sy += ui_paragraph_height(FONT_BODY, COL_W + 40, status) + 8;
@@ -1533,6 +1576,8 @@ int launcher_run(int argc, char **argv)
             language_window();
         if (game_language_open && !modal.open)
             game_language_window();
+        if (projects_open && !modal.open)
+            projects_window();
         if (modal.open)
             draw_modal();
         again = ui_end();

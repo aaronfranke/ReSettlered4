@@ -66,6 +66,10 @@ headless, also from the packaged app. The CI's new `macos` job builds a
 DMG for arm64 and one for Intel (x86_64, untried on a real Mac); the package brings Homebrew's clang and ld64.lld for the hot module
 (`tools/clang-bundle.sh`); a real window with Metal is untried.
 
+The launcher's main page has Other projects below Tools: a window with
+ReSettlered II and a link to its GitHub page, the counterpart of
+ReSettlered II's button for IV (`projects[]` in `runtime/launcher.c`).
+
 The game's main menu has a ReSettlered IV button above Exit
 (`patches/s4/menu.c`) that opens ReSettlered IV's menu in the game's
 window: Settings (Show frame rate, VSync, applied at once) and the

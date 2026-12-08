@@ -138,9 +138,14 @@ Nothing derived from the game is distributed, as with the repository.
      the recompiler, whose last message the error window shows.
    - Main page, laid out like the game's main menu: one panel, the title
      at the top right, a column of buttons below it (Play, Settings,
-     Patches, Tools, and Quit at the foot), the logo large on the left
+     Patches, Tools, Other projects, and Quit at the foot), the logo large on the left
      where the game has its figures, the game folder and the version line
      at the foot.
+   - Other projects (owner, 2026-12-08, as ReSettlered II's "Discover other
+     ReSettlered projects"): a window with the other recompilations, each
+     with a line on what it is and "Open on GitHub"; for now that is
+     ReSettlered II. The list is `projects[]` in `launcher.c`, the texts
+     are in `launcher_de.c` and `launcher_en.c`.
    - Settings: language, game language, drawing (graphics card or
      software, the `software_render` patch), log as in ReSettlered II
      (normal; detailed, `-v` for the game: its own debug output and the
@@ -211,13 +216,13 @@ Nothing derived from the game is distributed, as with the repository.
      and puts the pictures together as the game does. The main page is
      the game's main menu: rock frame, panel with the figures, the game's
      logo, gems, leaves, vine and mushrooms, with Play, Settings,
-     Patches and Tools on the game's button pictures where its first four
+     Patches, Tools and Other projects on the game's button pictures where its first five
      buttons are and Quit where its Exit is, and the line with system,
      architecture, revision and the game edition where and as the game
      writes its copyright: small, yellow, with a black shadow. Settings, Patches and Tools are the game's
      empty panel with the title on its plate, the same size as the main
      page, with the game's wooden bars as buttons. The windows above a
-     page (translating, an error, the languages) are the game's
+     page (translating, an error, the languages, the other projects) are the game's
      parchment scroll: its roll, the sheet below its hanger and its rod,
      with dark ink text and wooden bars as buttons. When the pictures
      cannot be read, the pages keep the drawn look described above and

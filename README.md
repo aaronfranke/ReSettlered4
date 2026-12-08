@@ -60,7 +60,7 @@ page with the download.
 | ReSettlered IV's line (system, revision) on the game's main menu, above its copyright | works |
 | ReSettlered IV's menu from the game's main menu (a button above Exit): Settings (frame rate, VSync) and Patches | built, the owner tests |
 | Patches page in the launcher | works |
-| Launcher window (`make tcc`): game folder, translation, GCC step, Play, Settings, Patches, Tools | works on Windows; offscreen on Linux |
+| Launcher window (`make tcc`): game folder, translation, GCC step, Play, Settings, Patches, Tools, Other projects | works on Windows; offscreen on Linux |
 | GOG's offline installer as the source, unpacked by the launcher; a copy Heroic or Lutris installed offered | built; unpacked, translated and shown on macOS with the real installer, not yet on Windows and Linux |
 | Launcher updates from GitHub (releases or nightly) | built; tried on Windows against a stand-in, not yet with a real release or on Linux |
 | Packages: Windows installer and zip, macOS DMG, Linux AppImage and tar.gz, built by GitHub Actions | built for every push to `main` and every tag `v*`; the installer with GCC and the AppImage are not tried yet |
@@ -185,7 +185,8 @@ the game's own main menu, built from the pictures of your copy: Play,
 Settings (language, game language, graphics card or software, how much
 the log records, showing the frame rate, the update channel), Patches (below) and Tools (another
 game folder, unpacking a GOG installer, translating again, opening the saved games, the data folder
-and the log, looking for updates).
+and the log, looking for updates). Other projects opens a window with ReSettlered II and a link to
+its GitHub page.
 Back is the gem at the bottom right, as on the game's own pages. The
 window hides while the game runs and comes back when it ends; an error
 opens a window with the game's message.

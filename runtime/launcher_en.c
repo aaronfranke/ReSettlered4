@@ -89,7 +89,6 @@ const char *const launcher_en[T_COUNT] = {
     [T_AS_INSTALLED] = "As installed: %s",
     [T_UPDATE_AVAILABLE] = "ReSettlered IV %s is available.",
     [T_UPDATE_BUTTON] = "Update",
-    [T_UPDATE_PAGE] = "Release page",
     [T_UPDATE_TITLE] = "Updating ReSettlered IV",
     [T_UPDATE_TEXT] = "Downloading and installing version %s. ReSettlered IV restarts when it is done.",
     [T_UPDATE_FAILED] = "The update failed.",

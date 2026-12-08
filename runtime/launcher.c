@@ -981,22 +981,21 @@ static void update_offer(float x, float y, float w, float bottom, bool game_look
     char line[200];
     snprintf(line, sizeof line, tr(T_UPDATE_AVAILABLE), update_version());
     y += 4 + ui_paragraph(FONT_SMALL, x, y, w, game_look ? UI_GAME_YELLOW : UI_GOLD, line);
-    bool b = busy();
-    for (int i = update_possible() ? 0 : 1; i < 2 && y + 30 <= bottom; i++) {
-        const char *label = tr(i ? T_UPDATE_PAGE : T_UPDATE_BUTTON);
-        bool hit = game_look ? ui_picture_button(x + 2, y, 161, 30, pics.button[1][0], pics.button[1][1], label)
-                             : ui_button(x, y, w, 28, label, BUTTON_BRONZE);
-        y += 35;
-        if (!hit || b)
-            continue;
-        status[0] = 0;
-        if (i == 1) {
-            if (!SDL_OpenURL(update_page()))
-                show_error(tr(T_ERROR), SDL_GetError());
-        } else {
-            update_start();
-            page = PAGE_UPDATE;
-        }
+    if (y + 30 > bottom)
+        return;
+    const char *label = tr(T_UPDATE_BUTTON);
+    bool hit = game_look ? ui_picture_button(x + 2, y, 161, 30, pics.button[1][0], pics.button[1][1], label)
+                         : ui_button(x, y, w, 28, label, BUTTON_BRONZE);
+    if (!hit || busy())
+        return;
+    status[0] = 0;
+    /* one button (owner, 2026-12-08): a package that cannot replace itself (the Windows zip, a
+     * folder this user cannot write) gets the release's page with the download */
+    if (update_possible()) {
+        update_start();
+        page = PAGE_UPDATE;
+    } else if (!SDL_OpenURL(update_page())) {
+        show_error(tr(T_ERROR), SDL_GetError());
     }
 }
 

@@ -283,14 +283,15 @@ Nothing derived from the game is distributed, as with the repository.
      installed program and starts it again (`installer.iss`, the
      `Relaunch` check). Only a program the installer put there updates
      itself (`unins000.exe` beside it).
-   - Linux (owner, 2026-12-07: both): the main page always offers the
-     release's page; where the package's folder and the one above it can
-     be written, Update also downloads the tar.gz, unpacks it into
+   - One button, Update (owner, 2026-12-08: the release's page as a
+     second button told the player nothing; until then Linux offered
+     both). Linux: where the package's folder and the one above it can
+     be written, Update downloads the tar.gz, unpacks it into
      `.<folder>.update` beside the program's folder, swaps the folders
      (`<folder>.old` keeps the old version) and starts the new program.
      The next start removes both leftovers (`update_tidy`).
-   - A zip on Windows, or a Linux folder this user cannot write, gets the
-     release's page only.
+   - A zip on Windows, or a Linux folder this user cannot write: Update
+     opens the release's page with the download.
    - A build older than the one that ran last says so once ("Older
      version", with both dates; `last_build` in `settings.ini`), as in
      ReSettlered II.

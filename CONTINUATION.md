@@ -339,8 +339,9 @@ The runtime stops loudly at the first thing it cannot do
   in a running game; the next map only if that had failed.
 - **Updates** (owner, 2026-12-07): as in ReSettlered II
   (`runtime/update.c`, docs/launcher.md step 6); a package follows the
-  channel it came from (`version.txt`), Linux both swaps its tar.gz
-  folder and offers the release's page.
+  channel it came from (`version.txt`), one Update button (owner,
+  2026-12-08; it opens the release's page where the package cannot
+  replace itself).
 - **Strip below the side panel** (owner, 2026-12-07): the last box, the
   small view's, grows to the screen's bottom and the view with it; the
   tiled texture tried first looked bad.

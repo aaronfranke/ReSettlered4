@@ -40,7 +40,7 @@ Once installed, the launcher looks for a newer version at every start, on
 the channel the package came from (releases or nightly), and offers it on
 its main page; under Settings it can follow the other channel instead, or
 not look at all. The installer and the Linux tar.gz update themselves;
-the zip shows the release's page.
+for the zip, Update opens the release's page with the download.
 
 ## Status
 

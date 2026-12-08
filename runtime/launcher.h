@@ -82,7 +82,6 @@ typedef enum {
     T_AS_INSTALLED,         /* %s: the copy's own language */
     T_UPDATE_AVAILABLE,     /* %s: the version */
     T_UPDATE_BUTTON,
-    T_UPDATE_PAGE,
     T_UPDATE_TITLE,
     T_UPDATE_TEXT,          /* %s: the version */
     T_UPDATE_FAILED,

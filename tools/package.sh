@@ -7,8 +7,8 @@
 #   Windows  OUTDIR/ReSettlered4/ and OUTDIR/ReSettlered4-VERSION-windows-x86_64.zip
 #            (MSYS2 UCRT64); Inno Setup makes the installer from the folder
 #            (packaging/windows/installer.iss)
-#   Linux    OUTDIR/ReSettlered4-VERSION-linux-x86_64.AppImage and .tar.gz
-#            (appimagetool from $APPIMAGETOOL or the PATH)
+#   Linux    OUTDIR/ReSettlered4-VERSION-linux-ARCH.AppImage and .tar.gz (x86_64
+#            or arm64; appimagetool from $APPIMAGETOOL or the PATH)
 #   macOS    OUTDIR/ReSettlered4-VERSION-macos-ARCH.dmg (arm64 or x86_64), with
 #            ReSettlered4.app in it; clang and ld64.lld (Homebrew's llvm and lld)
 #            build the hot module there
@@ -150,6 +150,12 @@ windows)
     fi
     ;;
 linux)
+    # the release names arm64 as macOS does; appimagetool wants the kernel's name
+    case "$(uname -m)" in
+        x86_64) arch=x86_64 appimage_arch=x86_64 ;;
+        aarch64|arm64) arch=arm64 appimage_arch=aarch64 ;;
+        *) echo "package.sh: no Linux package for $(uname -m)" >&2; exit 1 ;;
+    esac
     stage=$(mktemp -d)
     trap 'rm -rf "$stage"' EXIT
     app=$stage/ReSettlered4.AppDir
@@ -175,8 +181,8 @@ linux)
     cp "$root/assets/icon-256.png" "$app/resettlered4.png"
     ln -s usr/bin/resettlered4 "$app/AppRun"
     # appimagetool is an AppImage itself; extracting it needs no FUSE
-    ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL:-appimagetool}" --no-appstream \
-        "$app" "$out/ReSettlered4-$version-linux-x86_64.AppImage"
+    ARCH=$appimage_arch APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL:-appimagetool}" --no-appstream \
+        "$app" "$out/ReSettlered4-$version-linux-$arch.AppImage"
 
     # The same program as a folder to unpack anywhere, for systems without
     # FUSE or players who want no AppImage; SDL3 sits in lib/ beside it.
@@ -191,7 +197,7 @@ linux)
     patchelf --set-rpath '$ORIGIN/lib' "$dir/resettlered4"
     cp "$root/packaging/linux/resettlered4.desktop" "$dir/"
     cp "$root/assets/icon-256.png" "$dir/resettlered4.png"
-    tar -C "$stage/tgz" -czf "$out/ReSettlered4-$version-linux-x86_64.tar.gz" ReSettlered4
+    tar -C "$stage/tgz" -czf "$out/ReSettlered4-$version-linux-$arch.tar.gz" ReSettlered4
     ;;
 macos)
     stage=$(mktemp -d)

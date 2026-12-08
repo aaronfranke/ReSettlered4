@@ -1,5 +1,5 @@
-# Builds the program for players on Windows, Linux and macOS (arm64 and
-# x86_64) and
+# Builds the program for players on Windows, Linux and macOS (Linux and
+# macOS for x86_64 and arm64) and
 # packs it with tools/package.sh: a Windows installer with a zip next to
 # it, a Linux AppImage and tar.gz, and a macOS DMG. Every push to main replaces the pre-release "nightly" with the
 # packages; a tag v* (v0.1.0) makes a GitHub release. No game files are
@@ -38,9 +38,18 @@ jobs:
 
   linux:
     needs: version
-    # the oldest runner: the program needs a glibc at least as old as the one
+    # the oldest runners: the program needs a glibc at least as old as the one
     # it was built with
-    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+            appimagetool: x86_64
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+            appimagetool: aarch64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
       - name: Packages
@@ -56,7 +65,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/sdl
-          key: sdl-${{ env.SDL_VERSION }}-ubuntu-22.04
+          key: sdl-${{ env.SDL_VERSION }}-ubuntu-22.04-${{ matrix.arch }}
       - name: SDL3
         if: steps.sdl-cache.outputs.cache-hit != 'true'
         run: |
@@ -75,18 +84,18 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           curl -fsSL -o appimagetool \
-            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.appimagetool }}.AppImage
           chmod +x appimagetool
           GCC=gcc-11 LD_LIBRARY_PATH="$HOME/sdl/lib" APPIMAGETOOL="$PWD/appimagetool" \
             tools/package.sh "$VERSION" dist
       - uses: actions/upload-artifact@v7
         with:
-          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-linux-x86_64.AppImage
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}.AppImage
           archive: false
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
-          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-linux-x86_64.tar.gz
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
           archive: false
           if-no-files-found: error
 

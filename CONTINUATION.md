@@ -66,6 +66,18 @@ headless, also from the packaged app. The CI's new `macos` job builds a
 DMG for arm64 and one for Intel (x86_64, untried on a real Mac); the package brings Homebrew's clang and ld64.lld for the hot module
 (`tools/clang-bundle.sh`); a real window with Metal is untried.
 
+Linux arm64 (2026-12-08): the CI's `linux` job is a matrix like
+`macos`, the second runner `ubuntu-22.04-arm`, and makes
+`ReSettlered4-…-linux-arm64.AppImage` and `.tar.gz`; the updater picks
+the file of its own architecture. Tested on the x86-64 laptop in an
+arm64 Ubuntu 22.04 container under qemu (docs/development.md): `make
+tcc` and `tools/package.sh` with GCC 11 and SDL3 from source, the
+AppImage starts, and the tar.gz in a bare container translated the game
+(50 s), built `hot.so` with its own GCC (41 s), compiled the rest with
+TinyCC (40 s), played both logo videos and drew the main menu in
+software, with "Linux arm64" in its line. Real ARM hardware, a
+graphics driver and the first CI run of the arm64 job are left.
+
 The launcher's main page has Other projects below Tools: a window with
 ReSettlered II and a link to its GitHub page, the counterpart of
 ReSettlered II's button for IV (`projects[]` in `runtime/launcher.c`).

@@ -61,7 +61,14 @@ versions and sources in `licenses/gcc/`, and compiles and links a small
 module with the bundled tools before archiving. On Linux, packaging uses
 `patchelf`, `appimagetool` (from `$APPIMAGETOOL` or `PATH`) and the
 Debian, Ubuntu or Fedora package database. Set
-`GCC=gcc-11` to select the same compiler as the Ubuntu CI job. On Windows,
+`GCC=gcc-11` to select the same compiler as the Ubuntu CI job. On arm64
+Linux the files are named `linux-arm64` and `appimagetool` must be the
+aarch64 one. Without an ARM machine, an x86-64 Linux with qemu-user in
+binfmt (`/proc/sys/fs/binfmt_misc/qemu-aarch64`) builds and runs the
+arm64 package in `podman run --arch arm64 ubuntu:22.04`, slowly; a
+test tool only, players run it natively. An AppImage (appimagetool's
+too) runs there only as a copy with bytes 8 to 10 set to zero: qemu's
+binfmt mask wants zeros where AppImages keep their `AI\x02` mark. On Windows,
 package in MSYS2 UCRT64 with `curl` and `zstd` available for licence
 notices taken from MSYS2 source archives.
 

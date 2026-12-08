@@ -53,12 +53,48 @@ The files linked there are the project memory carried between machines
   the game directory.
 - Look at screenshots before calling a visual change done. Report what was
   tested and what was not.
-- Keep `docs/`, `README.md`, this file, `CONTINUATION.md` and
-  `.claude/memory/` current in the same commit as the change. Always,
-  including `docs/coverage.md` (rerun the recompiler for its numbers when
-  the analysis or a config changes), every game address found or used
-  (`docs/game-notes.md`) and the checklist `docs/open.md` (tick what a
-  commit finishes, add what it leaves open).
+- Keep `docs/`, `README.md`, this file and `.claude/memory/` current in
+  the same commit as the change. Always, including `docs/coverage.md`
+  (rerun the recompiler for its numbers when the analysis or a config
+  changes), every game address found or used (`docs/game-notes.md`) and
+  the checklist `docs/roadmap.md` (tick what a commit finishes, add what
+  it leaves open).
+- `diag.txt` in the checkout's root is the owner's old log: keep it out of
+  git.
+
+## Docs
+
+- Everything public is in English: docs, comments, commits, the memory.
+- A page describes how things are now. When something changes, replace
+  the text where it stands; never append a dated note. History is in git:
+  no "owner's wish, date", no test logs, no story of how a bug was found.
+  Measurements with their dates go into `docs/tests/`.
+- Every fact lives on one page; other pages link to it.
+- Facts go into tables and lists; prose stays at a few sentences per
+  section. Rough sizes: `README.md` about 200 lines, a page in `docs/`
+  about 250 (`game-notes.md` excepted).
+- `README.md` is for players, built as ReSettlered II's: the header with
+  logo, badges, download buttons and links, then features, quick start,
+  common problems, where the files are, reporting problems. Building,
+  options and internals go into `docs/`.
+- `docs/roadmap.md` is the checklist: `[ ]` open, `[x]` done in one line,
+  the current section first.
+- `CHANGELOG.md` gets a section in the commit before each release tag:
+  what changed for players, from `git log <last tag>..HEAD`.
+- `CREDITS.md` lists third-party code and what the packages bring;
+  `PRIVACY.md` says when the program goes online and what it sends. Both
+  change with the code they describe.
+- `docs/game-notes.md` holds what is known about the game and is needed
+  again: addresses, structures, formats, how a system of the game works.
+  Not every change goes there: not what our patches do, not test runs,
+  not dates. A finding goes in once, in its section, and is corrected
+  there.
+- `.claude/memory/` stays short: one fact per file, only what the docs and
+  the code do not say (the owner's decisions with their reasons, how they
+  want the work done).
+- Every draft goes through the antislop check before it is shown or
+  committed: the copywriting checklist, every link resolves, every claim
+  matches the code.
 
 ## Commands
 

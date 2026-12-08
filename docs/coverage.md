@@ -20,9 +20,9 @@ recompiler sorts every byte of it into one of four kinds:
 | not reached | code no path reaches |
 
 Padding and data are no code and count for neither side: coverage is
-reached / (reached + not reached). Until 2026-12-07 it was reached /
-all bytes, which counted `S4_Main.exe`'s 94 KiB of padding and 28 KiB
-of data as missing and showed 90.3 % instead of 96.9 %.
+reached / (reached + not reached). Counted against all bytes,
+`S4_Main.exe`'s 94 KiB of padding and 28 KiB of data would show as
+missing (90.3 % instead of 96.9 %).
 
 What is not reached is code nothing calls or jumps to. A pointer in the
 data names three pieces of it in `S4_Main.exe`, 82 bytes together; the
@@ -39,8 +39,8 @@ copies go through a table the analysis does not see (four entries).
 kinds, a `gap` line for every stretch of 16 bytes or more that is not
 reached, and a `missed` line for every one a pointer in the data names.
 
-Numbers checked on 2026-12-08 with Capstone 5.0.9 after adding the
-selection outline hook.
+The numbers come from the recompiler with Capstone 5.0.9; rerun it when
+the analysis or a config changes.
 
 ## Translated modules
 

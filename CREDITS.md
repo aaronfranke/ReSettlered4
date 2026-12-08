@@ -1,0 +1,37 @@
+# Credits
+
+*Die Siedler IV* was made by Blue Byte and is published by Ubisoft.
+ReSettlered IV contains none of it: every player brings their own copy.
+
+## Code in this repository
+
+| Directory | What | License |
+|---|---|---|
+| `third_party/SDL3` | SDL 3.4.22 public headers, used when pkg-config has no sdl3 | zlib |
+| `third_party/capstone` | Capstone 5.0.9, the x86 part: the recompiler's disassembler | BSD 3-clause; the X86 tables from LLVM under `LICENSE_LLVM.TXT` |
+| `third_party/tinycc` | TinyCC 0.9.28rc (libtcc), compiles the game code in the launcher build | LGPL 2.1 or later; parts MIT (`RELICENSING`) |
+| `third_party/stb` | stb_truetype 1.28, renders the fonts | public domain (or MIT) |
+| `third_party/lzma` | the LZMA SDK's decoder (7-Zip 26.06), for the GOG installer's headers | public domain |
+| `third_party/tinf` | tinf 1.2.1, inflates the GOG installer's parts | zlib |
+| `third_party/liberation-fonts` | Liberation Sans, metric-compatible with Arial, for the game's text and the launcher | SIL Open Font License 1.1 |
+| `third_party/cinzel` | Cinzel Black, the title of the launcher window (Google Fonts, commit 45071f0) | SIL Open Font License 1.1 |
+| `third_party/unifrakturcook` | UnifrakturCook, the R of the logo in `tools/logo.py`; the program does not contain it | SIL Open Font License 1.1 |
+
+## In the packages
+
+- SDL3, built from its source release (zlib).
+- On Windows and Linux, GCC and binutils for the optimized module: from
+  MSYS2 UCRT64 on Windows, from Ubuntu 22.04 on Linux. The package's
+  `licenses/gcc/sources.txt` lists the exact sources.
+- On macOS, Homebrew's clang and ld64.lld with their libraries
+  (`tools/clang-bundle.sh`).
+
+## Our own
+
+- The logo and icons in `assets/`: ReSettlered II's gold R with a Roman
+  IV, drawn by `tools/logo.py`.
+
+## Ideas
+
+- [ReSettlered II](https://github.com/fthomys/ReSettlered2), the sister
+  project, whose recompiler, launcher and packages this one follows.

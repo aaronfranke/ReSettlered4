@@ -10,8 +10,8 @@ in the same change, in the file's "Sie" form, and the German page is
 looked at in a screenshot (German runs longer and must fit the scroll).
 
 **Why:** this project has no Crowdin; the global "edit only the English
-source" rule does not apply here. The owner asked for the German texts
-outright (2026-12-08, "komplett die deutschen Texte machen").
+source" rule does not apply here. The owner asked for the complete German
+texts outright (2026-12-08).
 
 **How to apply:** add `launcher_de.c` entries next to `launcher_en.c`
 ones; for a test set `launcher_language=1` in the scratch `settings.ini`.

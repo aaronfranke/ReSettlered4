@@ -1,0 +1,37 @@
+# Changelog
+
+What changed for players in each release, built from the commits between
+the release tags. The packages are on the
+[releases page](https://github.com/fthomys/ReSettlered4/releases).
+
+## v1.0.1 (2026-12-08)
+
+- Linux packages for ARM machines: an AppImage and a tar.gz named
+  `linux-aarch64`; the updater takes the file of its own architecture.
+- The launcher links to the other ReSettlered projects, for now
+  ReSettlered II.
+- The release notes say how to install on macOS and where the data folder
+  is.
+
+## v1.0.0 (2026-12-08)
+
+The first release: the launcher for Windows, Linux and macOS translates
+your own copy of Die Siedler IV Gold from GOG (`S4_Main.exe` 2.50.1516).
+
+- The game drawn by the graphics card through SDL_GPU, with the software
+  renderer as the fallback; objects stay on the card whenever the
+  landscape is.
+- The game's graphics panel rebuilt: every size of the monitor,
+  fullscreen, borderless or a window, changed at once in a running game;
+  above 1024 lines the side panel's small map grows to the bottom.
+- The game's language of your choice from your copy's languages.
+- Patches: grab the map with the right button, right-button dragging with
+  border scrolling on, skip the intro.
+- A ReSettlered IV button above Exit in the game's main menu, with the
+  patches, the frame rate display and VSync.
+- The launcher takes the game folder or GOG's offline installer, which it
+  unpacks itself, and offers a copy Heroic or Lutris installed.
+- A bundled compiler builds the parts of the game that run most (GCC on
+  Windows and Linux, clang on macOS), with the time left shown.
+- Packages: a Windows installer and zip, Linux AppImage and tar.gz, macOS
+  DMGs for Apple Silicon and Intel, with updates from GitHub.

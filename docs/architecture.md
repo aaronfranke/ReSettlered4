@@ -428,7 +428,7 @@ chosen where the code sets its own.
 
 ### Threads
 
-Cooperative guest threads (`thread.c`, the owner's decision): each guest
+Cooperative guest threads (`thread.c`): each guest
 thread runs on a host coroutine of the one host thread (`host.h`:
 Windows fibers, `ucontext` elsewhere), with its own CPU state, shadow
 stack (`rt_shadow` is a pointer the switch swaps), guest stack and TEB

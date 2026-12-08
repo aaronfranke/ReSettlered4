@@ -1,38 +1,50 @@
 ---
 name: project-overview
-description: What this project is, its scope, and the owner's standing decisions about how it is built
+description: What ReSettlered IV is, and the owner's standing decisions with their reasons
 metadata:
   type: project
 ---
 
-A static recompiler for Die Siedler IV Gold: the game's PE modules (`S4_Main.exe`, its own DLLs, the shipped Miles, Bink and VC6 runtime DLLs) are translated to C and linked with a native runtime that provides Win32, DirectX and the platform. Its method and repo layout follow ReSettlered II, the same owner's recompiler for Die Siedler II.
+A static recompiler for Die Siedler IV Gold (GOG): the game's PE modules
+(`S4_Main.exe`, its own DLLs, the shipped Miles, Bink and VC6 runtime
+DLLs) are translated to C and linked with a native runtime for Win32,
+DirectX and the platform. Its method and layout follow ReSettlered II
+(`../ReSettlered`). The state is in the repo: `README.md`,
+`docs/roadmap.md`, `docs/architecture.md`, `docs/launcher.md`,
+`docs/graphics.md`.
 
-Standing decisions by the owner:
-- Recompiler in C with Capstone; build with one Makefile (`make` recompiles and builds).
-- Miles (`mss32.dll`, `.asi`) and Bink (`binkw32.dll`) are translated like the game, not replaced; revisit only if translating them proves worse once sound work starts.
-- MSVCRT, MSVCP60 and MSVCIRT are translated too; only the OS DLLs (KERNEL32, USER32, GDI32, DDRAW, DSOUND, WINMM, ...) are native.
-- Runs on Windows, Linux and macOS (Windows and Linux first); Android only when the owner asks. Patches and mods must be possible, as in ReSettlered II.
-- Software renderer first: a switchable patch turns LandscapeHardware/ObjectHardware off so the game's own software path draws. Then, right after sound, the game's Direct3D 7 path on the graphics card (SDL_GPU, confirmed by the owner 2026-12-06; shaders precompiled for Vulkan, D3D12 and Metal and committed): the target is 120 to 144 fps at modern resolutions, which the per-pixel software renderer cannot reach. Since 2026-12-06 the card is the default (owner's decision), with an automatic fallback to the software path when SDL_GPU finds no usable card. Editor and multiplayer later.
-- ReSettlered II (`../ReSettlered`) is the model for patches and their behaviour (owner, 2026-12-06): camera, Patches page in the menu, defaults. First: `drag_board` (right button grabs the map, on by default).
-- Android much later, like ReSettlered II (`../ReSettlered/android`), but before multiplayer; keep the code from closing that door (owner, 2026-12-06).
-- Patches can change code inside a function: `MOD_HOOK(addr)` with the place and its allowed targets listed under `"hooks"` in the module config (2026-12-06; first use: the `drag_scroll` patch, owner decided both border and drag scrolling should work).
-- `skip_intro` is an opt-in launcher patch. It skips all three startup videos, the Ubisoft and Blue Byte logos included (owner, 2026-12-07: the first version kept the logos, which was wrong). See the startup screen sequence in `docs/game-notes.md`.
-- `no_render_mix` is always on, no patch (owner, 2026-12-07; first a patch on by default): objects on the card whenever the landscape is, because the game's own default for a fresh install is the slow mix. A faster readback for the mix comes later. The in-game graphics options window (the computer icon in the side panel) is to be redesigned together with modern resolutions (owner, 2026-12-07): rebuild the game's own panel (if that turns out bad, our own window drawn over the game instead); resolutions are the monitor's modes plus the old 800x600 to 1280x1024; display modes fullscreen, borderless window and window; one renderer switch (card or software, no mix) plus texture quality and filtering. Layout (owner, 2026-12-07): three resolution radios with arrows to page through the modes, then display mode, then renderer; resolution and display mode take effect with an Apply button. Steps in docs/open.md, Milestone 9. The feature is `modern_display`, always on and not on the Patches page (owner, 2026-12-07, later that day: switched off, the game broke on a modern screen; first it was the patch "Resolution and graphics settings"). A new size takes effect at once in a running game, through the game's own resolution change (owner, 2026-12-07: at once; the next map only if that had failed). Above 1024 lines the side panel's last box (the small view's) grows to the screen's bottom, its frame continued and the small view as much taller (owner, 2026-12-07; the tiled panel texture tried first looked bad to him). The panel's new words are translated by Claude into all the game's languages (owner, 2026-12-07). The launcher's Patches page pages with the game's gems instead of a Back button (owner, 2026-12-07).
-- Launcher updates as in ReSettlered II (owner, 2026-12-07): the default channel follows where the package came from (version.txt: v... releases, nightly-... nightly); on Linux, an AppImage replaces `$APPIMAGE` and a writable tar.gz folder swaps itself, otherwise the release page opens.
-- The game's main menu shows "ReSettlered IV - system - revision - for ..." one line above the game's copyright line, as the launcher shows it (owner, 2026-12-07); patches/s4/menu.c, always on as in ReSettlered II.
-- In the game's main menu only a Patches button (above Exit), no settings page (owner, 2026-12-07: "nur Patches, reicht"); it opens the launcher's Patches page in the game's window. A patch read only at the start shows a hint and a Restart now button (owner's choice). The Patches page is written in ink on the game's parchment, launcher and game alike (owner, 2026-12-07: the moss made it unreadable).
-- The menus (always 800x600 in the game) are scaled into the chosen size, so screen and window keep it from menu to map (owner, 2026-12-07: chose this over a centred 1:1 menu).
-- README.md has the structure of ReSettlered II's README (owner, 2026-12-07: "genau so"): intro, Download, Status with the supported executable, Build per system, Running with the launcher, data folder, sound, graphics, resolutions, language and patches, How it works, Adding a game version, Third-party code, License, AI disclosure. Keep it current in the same order.
-- Graphics settings are no patch (owner, 2026-12-07, replacing "one patch, off is the original"): `modern_display` (the rebuilt panel, sizes, display modes) and `no_render_mix` are always on, with no switch; what lets the game run on a modern screen is no patch. New graphics options belong to `modern_display`.
-- Launcher navigation (owner, 2026-12-07): Settings, Patches and Tools go back with the game's lilac gems at the bottom right, as in the game, not with a Back button; the Patches page turns its pages with them. The owner stressed this as important.
-- Text: GDI fonts are rendered from a bundled Liberation Sans (metric-compatible with Arial, SIL OFL) with stb_truetype, the same on every OS.
-- Sound comes through cooperative guest threads (coroutines switched at Sleep, waits, the message queue, timers), so Miles stays recompiled; DirectSound is a software device mixed on SDL audio (works since 2026-12-06: effects, music, Bink videos; the owner heard it on a real device).
-- Language: the copy's own (its Config/MiscData1.cfg), or any other language of the copy chosen in the launcher (owner, 2026-12-07: its own setting, apart from the launcher's language).
-- License: GPL 3 or later, as ReSettlered II (owner, 2026-12-07).
-- Compiling in releases (owner, 2026-12-07, replacing the background build): no compiler while playing. The launcher's visible translation step compiles the measured hot parts with a shipped gcc on about 75 % of the cores (a minute is fine), cached; the cold rest with TinyCC. gcc ships in the Windows and Linux packages (owner chose the package, 2026-12-07; never the system's). Order: mp3dec.asi slowness, profile and hot list, then packaging. Measured: TinyCC draws about 4x slower than gcc. Runtime and patches must keep compiling with both (`make tcc`). The final compiler choice waits for the hardware renderer; a hybrid (only hot code optimised) measured 51 of 75 fps at 13 s of gcc.
+The owner's standing decisions:
 
-**Why:** the original behaviour exactly, no rewritten logic, no emulation.
-**How to apply:** follow ReSettlered II's patterns where the platform allows; ask product questions as multiple choice with a recommendation. Technical choices: [[technical-decisions]].
-- Launcher and installer pulled forward (owner, 2026-12-06), like ReSettlered II's but in the look of Siedler IV: the game stays in its folder (no copy), the look is drawn by us first and uses the game's pictures later, the Patches page comes to the launcher first. The icon is ReSettlered II's R with IV (tools/logo.py). Later, optional: take the GOG offline installer and unpack it with innoextract. State in docs/launcher.md.
-- Linux packages for arm64 too, named `linux-aarch64` as `uname -m` says (owner, 2026-12-08, after first choosing `linux-arm64` for v1.0.1); CI runner `ubuntu-22.04-arm`.
-- GCC packaging uses the UCRT64 toolchain on Windows and GCC 11 on Ubuntu CI. `tools/package.sh` checks the bundled compiler and linker before archiving. `licenses/gcc/sources.txt` follows the installed versions. The local Aurora/Fedora tar.gz built and reused `hot.so` headlessly. Updated CI, Windows installation and the Linux graphics driver still need testing.
+- Recompiler in C with Capstone, one Makefile. Miles, Bink, MSVCRT,
+  MSVCP60 and MSVCIRT are translated like the game; only the OS DLLs are
+  native.
+- Windows and Linux first, then macOS; Android later, before multiplayer,
+  so nothing may close that door.
+- ReSettlered II is the model for patches and their behaviour. What the
+  game needs on a modern screen (`modern_display`, `no_render_mix`) is no
+  patch and has no switch: switched off, the game broke on a modern
+  screen.
+- The graphics card through SDL_GPU is the default (target 120 to 144 fps
+  at modern sizes, which the software renderer cannot reach), with the
+  software path as the fallback.
+- No compiler runs while the game is played. The launcher's visible step
+  builds the measured hot functions with the compiler in the package (a
+  minute is fine); TinyCC compiles the rest. The hot list is measured,
+  never guessed.
+- The launcher looks like the game's own menus; its pages go back with
+  the game's gems, not a Back button (the owner stressed this). The
+  Patches page is written on the game's parchment, since the moss made it
+  unreadable.
+- Inside the game only the ReSettlered IV button above Exit, leading to
+  Settings that apply at once and Patches.
+- The menus (800x600) are scaled into the chosen size rather than shown
+  1:1 in the middle.
+- The game's language is the copy's own unless the player chooses another
+  in the launcher, as a setting apart from the launcher's language. Claude
+  translates new in-game words into every language of the game.
+- Linux packages are named after `uname -m` (`linux-aarch64`).
+- License GPL 3 or later.
+
+**How to apply:** follow ReSettlered II's patterns where the platform
+allows; ask product questions as multiple choice with a recommendation.
+Technical choices: [[technical-decisions]].

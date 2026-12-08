@@ -1,293 +1,244 @@
 # Roadmap
 
-Milestones in order. Each ends with the game getting further than before
-and the docs saying how far. `docs/open.md` lists every point of them as
-a checklist.
+The milestones in order, as a checklist: `[x]` done, `[ ]` open. The
+owner decides the order. Tick a box in the commit that finishes it, and
+add what a commit leaves open. Measurements are in
+[tests/performance.md](tests/performance.md), the graphics work in
+[graphics.md](graphics.md), the launcher and the packages in
+[launcher.md](launcher.md).
 
-## 1. Headless start: done
+## 1 to 3. Start-up, exceptions, a window: done
 
-The recompiler translates `S4_Main.exe`, `MSVCRT.DLL` and `MSVCP60.DLL`.
-The runtime loads them, runs the DLL entry points and the executable's
-start-up, and stops at the first missing piece. Reached: `WinMain`'s
-single-instance check, version check, folder checks, and the attempt to
-read `Version.txt`, which throws a `CBBFileException` from
-`BB_Support.dll` (`docs/game-notes.md`, Start-up).
-
-## 2. Exceptions and the game's DLLs: done
-
-- The game's own DLLs are translated (`BB_Support`, `EventEngine`,
-  `GfxEngine`, `GuiEngine2`, `SoundEngine`, `VideoEngine`, `MapAccess`,
-  `EconomyAI`, `MapGenerator`, `S4_BBGCClient`), with `MSVCIRT`, Miles
-  and Bink: 16 modules, no untranslated instructions left.
-- SEH: `RaiseException` walks the `fs:[0]` chain, `RtlUnwind` unwinds,
-  and C++ `throw`/`catch` works through the translated MSVCRT.
-- Registry (`ADVAPI32`): the GOG install's keys, in memory.
-- MMX and the CPU check, the language selection, the configuration files.
-
-Reached: `WinMain` runs through its start-up (`docs/game-notes.md`,
-Start-up, steps 1 to 13) and creates its window.
-
-## 3. A window: done
-
-`USER32`'s window model, DirectDraw 7 in software with an SDL3 window, a
-Direct3D 7 device that passes GfxEngine's capability check, `GDI32`
-bitmaps, DCs and text (Liberation Sans for Arial), read-only file
-mappings, the Miles plugins and the game's other DLLs loaded on demand.
-
-Reached: the game runs its start-up, sound start,
-loads its graphics and shows the main menu, rendered frame after frame
-in its main loop (`docs/game-notes.md`, Start-up, steps 1 to 16).
+- [x] `S4_Main.exe`, the MSVC runtime, the game's own DLLs, Miles and
+      Bink translated: 16 modules, no untranslated instructions
+- [x] SEH and C++ exceptions through the translated MSVCRT; the GOG
+      install's registry keys in memory
+- [x] `USER32` windows, DirectDraw 7, a Direct3D 7 device, `GDI32` text;
+      the game reaches its main menu (`docs/game-notes.md`, Start-up)
 
 ## 4. Playable single player: in progress
 
-Done: mouse and keyboard reach the game's window; right-button scrolling
-as in the original; the patch infrastructure and the switchable
-software-rendering patch; a free game starts from the menus and is
-playable (tested by the owner). Later: patch hooks inside functions
-(`MOD_HOOK`, config `"hooks"`) and the `drag_scroll` patch, since the
-game turns right-button dragging off in fullscreen when border scrolling
-is on, and the runtime's window counts as fullscreen.
-
-Done since: saving and loading (fixed by two analysis fixes, see
-`docs/architecture.md`); the first missions of the peoples' campaigns,
-the Add On and the Mission CD start (tested with `--click`).
-
-Next, in this order:
-1. The "reinstall the game" message the owner saw on a campaign: gone
-   since the user folder takes what the game writes; the owner confirmed
-   it (2026-12-07).
-2. The other menu screens (options, statistics, the end of a game), a
-   campaign mission played to its end.
-3. Language: done differently (owner, 2026-12-07). The copy's
-   `Config/MiscData1.cfg` decides it (GOG ships English, which is why the
-   menu was English); the launcher's setting chooses another of the
-   copy's languages (`game_language`).
-4. Keyboard tested in a game (shortcuts, typing a name).
-
-Reached when: a free game and a campaign mission can be started, saved,
+Reached when a free game and a campaign mission can be started, saved,
 loaded and finished without a stop.
 
-## 5. The compiler decision (TinyCC or not)
+- [x] Mouse and keyboard reach the game's window; right-button scrolling
+- [x] Patch infrastructure; free games start and play
+- [x] Saving and loading; the first missions of the campaigns, the Add On
+      and the Mission CD start
+- [x] The game language: the copy's `Config/MiscData1.cfg` decides it,
+      the launcher's setting switches it (`game_language`)
+- [x] No "reinstall the game" message on campaigns, since the user
+      folder takes what the game writes
+- [x] Exit on the GOG copy, which has no demo page; the cursor is cleaned
+      up after the game window closes
+- [ ] The other menu screens (options, statistics, the end of a game)
+- [ ] A campaign mission played to its end
+- [ ] Keyboard in a game: shortcuts, typing a name
 
-Releases must not contain anything made from the game, so the player's
-machine has to translate and compile it, as ReSettlered II does with
-the recompiler and libtcc in its launcher. TinyCC compiles in seconds but
-does not optimise; Settlers IV draws everything with its own software
-renderer in translated code, at up to 1280x1024 and more.
+## 5. The compiler: current
 
-Measured (`make tcc`, December 2026): TinyCC compiles all of `gen/`
-(88 MB of C) in about 4 seconds at start, and the game runs the same
-with it. Drawing a frame of the free game "Aeneas" at 1280x1024
-(`IGfxEngine::RenderFrame`, 0x18c055c0) takes about 11.8 ms with gcc
-(`-O1`) and about 50 ms with TinyCC: 4.3 times slower, at most about 20
-frames per second on a fast desktop, before the simulation.
+Releases hold nothing made from the game, so the player's machine
+translates and compiles it. TinyCC alone is too slow for the game's
+renderer: a frame at 1280x1024 took 50 ms against gcc's 11.8 ms, and a
+full `-O1` build of `gen/` costs about 5.5 minutes of CPU time. So the
+launcher's translation step has the compiler in the package (gcc on
+Windows and Linux, clang on macOS) compile the hot functions (`"hot"` in
+the configs, `gen/hot/`) on three quarters of the cores, and TinyCC
+compiles the rest at every start. No compiler runs while the game is
+played. Without that compiler or without a hot list everything runs on
+TinyCC.
 
-Portability: ReSettlered II (the sister project, `../ReSettlered`,
-`docs/launcher.md`) ships the same scheme with libtcc on Linux, Windows,
-Android and macOS ARM64 (built by its CI for macOS arm64 and x86-64), and
-measured TinyCC at about half of clang `-O2`'s speed on an Apple M4. Two
-of its findings apply here: TinyCC does not inline `static inline`
-functions, so every `RD`/`WD` was a call (macros under `__TINYC__` since
-2026-12-07, below), and TinyCC's ARM64 assembler has no `.incbin`. On
-ARM there is no 80-bit `long double`; `fpreg` is `double` on every host
-(`runtime/cpu.h`, owner, 2026-12-07), where ReSettlered II keeps
-`long double` on x86-64 Linux.
+- [x] TinyCC's memory, stack and x87 helpers as macros; x87 registers as
+      `double` on every host
+- [x] Miles' MP3 decoder is not the bottleneck: 4 to 11 % of TinyCC's
+      time on the desktop; `MusicEnabled = 0` only mutes the music stream
+- [x] The hot list measured with `--profile`; the recompiler takes in the
+      functions they jump into
+- [x] The hot module built by the gcc beside the program
+      (`module_build_hot`), shown in the launcher's translation step;
+      gcc starts without console windows on Windows (`host_run_hidden`)
+- [x] GCC in the Windows and Linux packages, with its licence notices and
+      sources in `licenses/gcc/`; the CI links a small module before
+      packing
+- [x] `tools/hot-module.sh` links on Windows again
+- [x] Log levels as in ReSettlered II (launcher Settings, `-v`)
+- [ ] Run the updated Windows and Ubuntu 22.04 CI jobs
+- [ ] Installer test with `gcc/`: install, the first start builds
+      `%APPDATA%\ReSettlered4\gen\hot\hot.dll`, play, uninstall clean
+- [ ] Antivirus programs (Windows Defender first) on the freshly built
+      module in the data folder
+- [ ] The laptop again with the current build (Intel, Linux)
+- [ ] Software renderer: the mix stays about 15 % behind gcc; cause open
+      (a guess: the module reaches `cpu` through a register)
+- [ ] The hot list from more situations: a long game, campaigns, many
+      settlers, fights, the other menus (`--profile` on the TinyCC build
+      without the module, then `tools/hotlist.py 0.99 REPORTS...`)
+- [ ] Cache TinyCC's compile of the rest (about 5 s at every start)
+- [ ] Linux with a real graphics driver: package, launcher, `hot.so`.
+      WSL's software Vulkan (lavapipe) crashes at about 55 fps on the GPU
+      path, with gcc's build as well
 
-Measured further (`--profile`, `--fps`, same map, same machine): in the
-gcc build 83% of the game's time goes to `GfxEngine.dll`'s software
-renderer, two thirds of it to three functions (0x18c17350, 0x18c1d060,
-0x18c2f639); S4_Main takes under 5%. Frames per second at 1280x1024:
-gcc about 75, TinyCC about 14, and a hybrid with only GfxEngine's code
-(4.8 MB of 89 MB, about 13 s at `-O1`) compiled by gcc and the rest by
-TinyCC about 51. A hybrid that also takes the few dozen hot S4_Main
-functions from a list (0x426d90, 0x402dd0, 0x586160, 0x5194b0, ...)
-should come close to gcc at a similar compile time. A full `-O1` build of
-`gen/` costs about 5.5 minutes of CPU time (under a minute on 16
-threads, 1.5 to 2 minutes on 4 cores); the largest file alone 11 s.
+## 6. Sound, music and video
 
-Owner's first decision (replaced on 2026-12-07, below): the launcher
-starts the game at once with TinyCC, and an optimising compiler shipped
-with it (clang or gcc) builds the fast version in the background, once per game version, cached in the user
-folder; later starts use the fast version. So the runtime and the
-patches must keep compiling with both TinyCC and gcc/clang (the `make
-tcc` build checks that). The final choice waits for the hardware
-renderer (milestone 7): with it the expensive pixel work moves to the
-graphics card, and TinyCC or a small hybrid may be enough. Built with
-milestone 10.
-
-Measured with the hardware renderer (2026-12-06, headless, "Aeneas" at
-1280x1024): TinyCC alone about 20 frames per second, gcc about 120. The
-card took the pixel work, but TinyCC's code is still far too slow on its
-own; the hybrid or the background build stays necessary.
-
-Profiled on a laptop (2026-12-07, `docs/tests/performance.md`): on the
-GPU path at 800x600 TinyCC gives 25 to 30 fps and gcc 370 to 840. Half of
-TinyCC's time goes to Miles' MP3 decoder `mp3dec.asi` (2.4 % with gcc),
-37 % to GfxEngine; `MusicEnabled = 0` does not stop the decoding.
-
-Followed up on the desktop (2026-12-07, `docs/tests/performance.md`):
-the decoder takes 4 to 11 % of TinyCC's time there, on Windows and on
-Linux, so the laptop's 50 % is not reproduced; `MusicEnabled = 0` only
-mutes the music stream (`docs/game-notes.md`). The memory, stack and x87
-helpers are macros for TinyCC now: a free game at 1280x1024 runs at 44
-instead of 25 fps on Windows and 30 instead of 23 on Linux (gcc: 125).
-On Linux, `fpreg` as `double` instead of `long double` gives 37 fps
-together with the macros; the owner chose `double` for every host.
-
-The hot list (2026-12-07, `docs/tests/performance.md`): 175 functions
-from three profiles plus 64 they jump into, compiled by gcc into a
-module the TinyCC program loads (`gen/hot/`, docs/architecture.md,
-Start). Free game with scrolling at 1280x1024: TinyCC 45 to 51 fps, the
-mix 117 to 146, gcc 115 to 156; software renderer 14, 50 to 60 and 59 to
-70; gcc needs 6 to 7 s for the module. The owner chose to ship gcc in
-the package (2026-12-07; 23 MB zipped on Windows). The program builds
-the module in the launcher's translation step with a bar. The Windows
-and Linux packaging scripts now include `gcc/`. The Linux package was
-tested locally headless, including reuse of `hot.so` on restart.
-
-Owner's decision (2026-12-07), replacing the background build: no
-compiler runs while the game is played. At the first start and after an
-update, the launcher's visible step "the game is being translated" (progress
-bar and a line on what runs, as in ReSettlered II) translates the game and
-then compiles the hot parts with a shipped gcc at -O1 on about 75 % of the
-cores, so the PC stays responsive; the result is cached in the data folder.
-The cold rest is compiled with TinyCC (today at every start, 2 to 3 s;
-whether TinyCC's output can be cached too is to be checked). The hot parts
-are measured with the profiler, not guessed, and listed per game version in
-the config; without a list or without gcc everything runs on TinyCC as
-today. A wait of about a minute is acceptable. gcc ships with every desktop
-build, Windows and Linux (a normal Linux system has none): in the package,
-or downloaded by the launcher into the data folder after asking ("faster
-with this package, download it?"), never from the system's packages.
-Package size grows by an estimated 50 to 100 MB (not measured); the owner
-accepts it. Antivirus programs reacting to a freshly compiled module in the
-data folder must be tested. Android may start experimentally (as in
-ReSettlered II, which uses TinyCC only). Order: first why `mp3dec.asi`
-takes half of TinyCC's time, then the profile and the hot list with
-measurements (TinyCC alone, the mix, all gcc), then gcc in the package and
-the launcher's step. The packaging changes are ready for a CI run and an
-installer test on Windows (`docs/open.md`).
-
-## 6. Sound, music and video: done
-
-1. Cooperative guest threads (owner's decision): own CPU state and guest
-   stack per thread, switched where Windows would block or wait. Done
-   (`runtime/thread.c`).
-2. DirectSound on SDL audio (`runtime/win32/dsound.c`, `runtime/audio.c`).
-   Done: Miles mixes effects and music into it from its own thread.
-3. Music: `mp3dec.asi` through Miles. Done: the menu music matches
-   ffmpeg's decode of the same file (correlation 1.0000).
-4. Bink videos (`VideoEngine.dll`, `binkw32.dll`): done for the logos and
-   the intro; their sound matches ffmpeg's decode (correlation 0.9996).
-   Campaign videos not tried yet.
-
-The owner heard it on a real device, and the volume sliders work
-although the game finds no Windows mixer (`docs/game-notes.md`, Sound
-start); they react late.
+- [x] Cooperative guest threads, DirectSound on SDL audio, Miles, MP3
+      music, Bink videos with sound
+- [ ] The campaign videos
+- [ ] The volume sliders react late (a guess: Miles mixes far ahead into
+      its 0.78 s buffer)
 
 ## 7. Hardware renderer
 
-The game's own Direct3D 7 path (hardware landscape and objects, 4444
-textures, alpha blending) implemented natively on the graphics card,
-probably with SDL_GPU, switchable against the software path (the
-`software_render` patch then off by default). Owner's goal: 120 to 144
-frames per second at modern resolutions. The software renderer cannot
-get there: it costs per pixel (gcc about 75 fps at 1280x1024, so about
-45 to 50 at 1920x1080 and 25 at 2560x1440), while the game itself has no
-frame limit (it draws as many frames as fit between its simulation ticks,
-loop at 0x4c5731) and S4_Main takes under 5% of the time. To check: does
-the game draw settlers between ticks, or does a higher frame rate only
-smooth scrolling?
+The game's Direct3D 7 path runs on the graphics card through SDL_GPU
+(`runtime/gpu.c`) by default; the software renderer takes over when no
+card is usable or `software_render` is on.
 
-Done: texture and z-buffer surfaces with their own 16-bit formats, the
-device's state (viewport, render states, stage states, textures, scenes)
-and `Load`; with `software_render` off, GfxEngine finishes its hardware
-init and reaches its first `DrawPrimitive`. What it uses then is short
-(`docs/game-notes.md`, The hardware path in use): textured, transformed
-triangle lists, alpha blending, no z-buffer, and plain blits of the
-panels onto a back buffer it never locks.
-
-Done too: the backend (`runtime/gpu.c`, SDL_GPU). With `--set
-software_render=0` a free game on "Aeneas" is drawn by the graphics card
-(Direct3D 12 here), looks right in screenshots, and runs at about 120
-frames per second at 1280x1024 headless (the software path: about 70).
-Switching the engines in the in-game options works on both paths
-(tested headless: software, back to hardware, objects back to hardware;
-the mix of hardware landscape and software objects takes the surface
-back from the card every frame, about 30 fps). Tested since
-(2026-12-06): in a window with Direct3D 12 (about 95 fps at 1280x1024)
-and with Vulkan (about 100), scrolling (GfxEngine copies its scene onto
-itself, now done through a temporary texture), the zoom of the small
-view, the first Roman mission (about 250 fps headless). Not tested:
-Metal (needs a Mac). Owner's decision (2026-12-06): the card is the
-default, `software_render` off, with a fallback to the software path
-when SDL_GPU finds no usable card. Done.
+- [x] Direct3D 12 and Vulkan in a window, scrolling, the small view's
+      zoom, the first Roman mission
+- [x] The drag-selection outline drawn on the card, without downloading
+      the scene every frame
+- [ ] Drag-selection frame times on a physical graphics card, in a window
+- [ ] Metal (needs a Mac)
+- [ ] More maps and missions on the card
+- [ ] Does the game draw settlers between simulation ticks, or does a
+      higher frame rate only smooth scrolling?
 
 ## 8. A whole game
 
-All campaigns and the mission CD and add-on content, long games without
-a stop, performance on a full map, the editor if the owner wants it.
+- [ ] All campaigns, the Mission CD and the Add On played through
+- [ ] Long games without a stop; performance on a full map
+- [ ] The editor, if the owner wants it
 
 ## 9. ReSettlered features
 
-Like ReSettlered II: a Patches page in the main menu where every patch is
-switched, and comfort patches on top of the original, each off-able:
-- camera scrolling as in ReSettlered II's camera patch: grabbing the map
-  with the right button is done (`drag_board`); keyboard scrolling and
-  the middle button are not;
-- `skip_intro` skips all three startup videos (both logos and the
-  opening cinematic). Enable it on the launcher's Patches page;
-- `no_render_mix` (always on): objects on the card whenever the landscape is;
-  the game's own default for a fresh install is the mix, which reads
-  every frame back from the card (5 against about 370 fps on the laptop);
-- modern resolutions and window modes: the game offers only its five
-  16-bit modes up to 1280x1024 (GfxEngine's mode callback at 0x18c100a0
-  looks for exactly these), so 1920x1080 and more need a patch to the
-  mode lists; with the graphics card drawing, a larger picture costs
-  little;
-- more as the owner decides.
+- [x] `drag_scroll` and `drag_board` (grabbing the map with the right
+      button)
+- [x] `skip_intro`: none of the three startup videos (launcher's Patches
+      page, off by default)
+- [x] `no_render_mix` and `modern_display`, always on and not on the
+      Patches page; the owner tests
+- [x] ReSettlered IV's line above the copyright on the game's main menu
+      (`patches/s4/menu.c`)
+- [x] The Patches page in the launcher, on the game's parchment, in pages
+      turned with the gems
+- [x] The ReSettlered IV menu in the game: a button above Exit leads to
+      Settings (show frame rate, VSync on by default against tearing, both
+      applied at once) and Patches; a patch read only at start offers
+      Restart now (exit code 75). The owner tests it in a window
+- [x] The 800x600 menus scaled into the chosen size with SDL's pixel art
+      mode, so fullscreen does not switch modes between menu and map
+- [x] A build from uncommitted changes translates once after each build,
+      not at every start
+- [ ] The in-game graphics options rebuilt with modern resolutions
+      ([graphics.md](graphics.md)): the monitor's modes plus 800x600 to
+      1280x1024 as radios paged with arrows; fullscreen, borderless window
+      or window; one renderer switch (card or software) with texture
+      quality and filtering; Apply for resolution and display mode
+  - [x] 1. The size from `settings.ini` (`display_width`,
+        `display_height`) as GfxEngine's mode 3 (hook at 0x18c106c7)
+  - [x] 2. The display modes in `runtime/video.c` (`display_mode`), the
+        monitor's modes from SDL
+  - [ ] 2b. The three display modes on a real screen (`--set
+        display_mode=0`, `1`, `2`)
+  - [x] 3. The panel's layout: dialog 0x24 rewritten when the GUI set
+        loads (hook at 0x4c6333), six more controls
+  - [x] 4. The panel's logic: labels (`f_00565150`), refresh
+        (`f_00564dd0`), clicks (0x565446)
+  - [x] 4b. A new size at once in a running game, through the game's own
+        `RebuildRenderEnvironment`
+  - [x] 4c. The copy of the GUI set freed once GuiEngine has the next
+        map's
+  - [ ] 4d. The size change on a real screen, in each display mode, and
+        loading a saved game afterwards
+  - [x] 5. Above 1024 lines the small view's box grows to the screen's
+        bottom
+  - [ ] 5b. The grown box on a real screen; the magnifiers and the
+        crosshair with a taller view
+  - [x] 6. The panel's texts in every language of the game the runtime
+        shows
+  - [ ] 6b. Low and high texture quality are too wide in Polish and
+        Hungarian; translations by native speakers; Finnish and Russian
+        not seen
+  - [ ] 7. A look at the panel with each people played (Vikings, Mayas,
+        Trojans)
+- [ ] With all twelve rows of the menu column in use (menu state 15) the
+      Patches button has no row and stays hidden
+- [ ] The render mix itself faster: GfxEngine locks its 3D surface every
+      frame (0x18c04924) and the runtime reads it back from the card
+- [ ] The launcher's pages without the game's pictures (Back and Next
+      buttons) looked at
+- [ ] Scrolling with the keyboard and the middle button
+- [ ] Maybe a language choice inside the game, as a patch
+- [ ] More as the owner decides
 
 ## 10. Releases and ports
 
-Pulled forward by the owner (2026-12-06), before milestones 8 and 9; the
-plan, the decisions and the state are in `docs/launcher.md`. Done: the
-program translates the player's copy itself, and its launcher window in
-the look of Siedler IV (first start, main page, settings, patches,
-tools, the game as a child process), the Windows installer, zip,
-Linux AppImage and tar.gz (arm64 too since 2026-12-08), the CI with a nightly pre-release (2026-12-07), GCC
-bundling in the Windows and Linux package scripts, and GOG's offline
-installer as a source, unpacked by the launcher itself (2026-12-08).
+- [x] The program translates the player's copy; the launcher window in
+      the look of Siedler IV, with a window that links ReSettlered II
+- [x] Windows installer and zip, Linux AppImage and tar.gz for x86-64 and
+      aarch64 (`make dist`); CI with the nightly pre-release and releases
+      for `v*` tags
+- [x] Updates from the GitHub releases on the package's channel
+      (`runtime/update.c`): the installer on Windows, `$APPIMAGE` or the
+      tar.gz's folder replaced on Linux, the release's page otherwise.
+      Tested against a stand-in on Windows and Linux
+- [x] GOG's offline installer as a source (`runtime/inno.c`), and a copy
+      Heroic or Lutris installed (`runtime/elsewhere.c`)
+- [ ] The installer's wizard pages looked at on screen
+- [ ] The Linux AppImage and tar.gz with a real graphics driver
+- [ ] Linux aarch64 on real hardware (so far run headless under qemu)
+- [ ] Updates against the real releases, on Windows (installer) and on
+      Linux (AppImage and tar.gz)
+- [ ] The GOG installer and the found copy on Windows and Linux: the
+      system's file dialog, Heroic and Lutris for real
+- [ ] Other builds of GOG's installer (`.bin` parts, compressed chunks,
+      another Inno Setup version): each stops with the reason today
+- [ ] macOS
+  - [x] Builds on Apple Silicon; the TinyCC build reaches the main menu
+        headless, from the packaged app too
+  - [x] DMG with `ReSettlered4.app` for arm64 and x86_64, built by the
+        CI, with updates from one DMG to the next
+  - [ ] A real window: Metal through SDL_GPU, sound, input, a game played
+  - [ ] The packaged app on a Mac without the Xcode tools
+  - [ ] The first CI run of the macOS job, and an update between two DMGs
+  - [x] clang and ld64.lld from Homebrew in the package for the hot
+        module (`tools/clang-bundle.sh`), tried with Apple's own tools in
+        their place
+  - [ ] The bundled clang and lld themselves: the CI's smoke test, then a
+        Mac without Apple's tools (Gatekeeper on the tools inside the app)
+  - [ ] The Intel DMG on an Intel Mac
+- [ ] Android, experimental (TinyCC only, as in ReSettlered II), before
+      multiplayer
 
-The launcher (choose the game folder, translate and compile on the
-player's machine, start), Linux and macOS builds and their packaging,
-following ReSettlered II's `docs/launcher.md`. Compiling as decided in
-milestone 5 on 2026-12-07: the hot functions by the gcc in the package in
-the launcher's translation step, the rest by TinyCC at start.
+## 11. Multiplayer (optional, after Android)
 
-Much later: Android, as ReSettlered II does it (`../ReSettlered`,
-`android/`, `docs/android.md`: libtcc on arm64, `fpreg` as `double`).
-Android comes before multiplayer (owner, 2026-12-06).
-
-## 11. Multiplayer (later, optional, after Android)
-
-LAN games over the game's own Winsock code, if the owner wants them.
+- [ ] LAN games over the game's own Winsock code
+- [ ] A microphone for the voice chat (reports no device today)
 
 ## Known gaps
 
-- 9.7% of `S4_Main.exe`'s code bytes are not reached by the analysis,
-  and about half of `MapAccess.dll`'s (coverage per module in
-  `docs/coverage.md`). Some is data in `.text`, some unreferenced
-  functions; `gen/analysis.log` lists the gaps.
-- Code page 1252 is treated as Latin-1 (0x80 to 0x9f differ), except in
-  GDI text.
-- Microphone input (multiplayer voice chat) reports no device.
-- The volume sliders in the options work but react late (owner,
-  2026-12-06). Not looked into; a guess is that Miles mixes far ahead
-  into its 0.78 s secondary buffer, which a frame rate change would not
-  fix.
-- The Direct3D 7 path on the graphics card is tested headless on one
-  map only (milestone 7).
-- The FPU's precision control is not modelled; the game runs at 24 bits
-  (`docs/game-notes.md`, FPU mode).
-- On the software renderer the hot module's mix stays about 15 % behind
-  gcc throughout (`docs/tests/performance.md`, The hot list).
+- [ ] Coverage: 52 KiB of `S4_Main.exe`'s code not reached, 82 bytes of
+      it named by a pointer in the data; `MapAccess.dll` and
+      `SaveGameAccess.dll` about half, 8.4 KiB of functions in each that
+      nothing calls ([coverage.md](coverage.md))
+- [ ] Code page 1252 is treated as Latin-1 outside GDI text
+- [ ] Typed text (`WM_CHAR`) is 1252 only; Polish, Czech and Hungarian
+      need 1250
+- [ ] Korean, Chinese, Hebrew, Japanese and Thai need fonts and code
+      pages
+- [ ] The FPU's precision control is not modelled (the game runs at 24
+      bits, `docs/game-notes.md`, FPU mode)
+- [ ] A fresh user folder without `Config/GameSettings.cfg` in the game
+      folder gets hardware landscape with software objects, the slow mode
+- [ ] `Gfx\0.p24` is missing in the GOG copy (the game logs it and goes
+      on)
+
+## Open questions
+
+- [ ] Does the GOG `S4_Main.exe` still check for a CD, and where?
+- [ ] When does `SoundEngine` call `DirectSoundEnumerateA` (DSOUND #2)?
+- [ ] The formats of `gfx.lib`, `game.lib`, the `.gfx` and index files,
+      `.snd`, `.map`
+- [ ] Do loose files in `Config\`, `GameData\`, `Menu\` and `Script\`
+      override the copies in `game.lib`?
+- [ ] Readable names in the generated code (demangled exports, RTTI class
+      names, a names list per config): the owner to decide

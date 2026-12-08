@@ -4,6 +4,11 @@ Everything known about the game's files, executables and data. Every
 address here was read from the binary; nothing is guessed. Addresses are
 the GOG version's (`S4_Main.exe` 2.50.1516) unless a line says otherwise.
 
+A finding goes in once, in the section it belongs to, and is corrected
+there when it turns out wrong. Not here: what our patches do (the code and
+`docs/graphics.md`), test runs, dates and history (git). Measurements go
+into `docs/tests/`.
+
 ## The copy we have
 
 GOG "The Settlers 4 Gold", English, installed with GOG Galaxy.
@@ -41,7 +46,7 @@ Windows DirectPlay feature (`directplay.cmd`); neither matters to us.
 
 The launcher unpacks GOG's offline installer itself (`runtime/inno.c`,
 docs/launcher.md). Everything it relies on, read from
-`setup_the_settlers_4_gold_2.50.1516_v2_(30536).exe` (2026-12-08) and
+`setup_the_settlers_4_gold_2.50.1516_v2_(30536).exe` and
 checked against innoextract's sources:
 
 | Field | Value |
@@ -674,8 +679,8 @@ a campaign mission the game copies the graphics set of the campaign's
 people over the active one with `CopyFileA` (`Gfx\35.gfx`, `.gil`,
 `.p24`..`.p46`, `.pi2`, `.pi4` to `Gfx\1.*`); if that fails it says "It
 was not possible to start the game. You may have to reinstall THE
-SETTLERS IV." Since the copies go to the user folder, the message is
-gone (confirmed by the owner, 2026-12-07). The
+SETTLERS IV." Since the copies go to the user folder, the message does
+not come. The
 briefing music `Snd\Campaign\roman01.mp3` and similar.
 
 The game has an installation check: `CInstallationInfo` (vtable
@@ -803,7 +808,7 @@ The radios use pictures 0x144 and 0x143. The code behind it:
   when 0x4ecbc0 accepts the mode, +0xe8; then `f_004c6ce0` and event
   0x11, which starts GfxEngine again.
 
-Found while rebuilding the panel (`modern_display`, 2026-12-07):
+About the panel and its GUI set:
 
 - The set's picture numbers are not those of `Gfx\0.gfx` (picture 0x144
   there is 200x125); the in-game GUI takes its pictures from elsewhere,
@@ -850,14 +855,13 @@ Found while rebuilding the panel (`modern_display`, 2026-12-07):
   +0x6f6 to +0x6fa of the engine object only when the description's
   `dwRGBBitCount` (+0x54) is 16. Most refusals log through `f_18c0fc80`,
   which is an empty function in this build, so they are silent.
-- The runtime reported its display modes without a pixel format until
-  2026-12-07: the callback marked none, every resolution click was
-  refused, and the panel showed the other resolutions greyed out during a
-  game. With the 16-bit format the original panel switches a running
+- Display modes reported without a pixel format make the callback mark
+  none: every resolution click is refused, and the panel shows the other
+  resolutions greyed out during a game. With the 16-bit format the original panel switches a running
   game from 1280x1024 to 1024x768 (tested headless).
 
-Probe (2026-12-07, a throwaway hook at 0x18c106c7 that turned 1280x1024
-into 1920x1080, removed again): the runtime's `SetDisplayMode` took
+A probe (a throwaway hook at 0x18c106c7 that turned 1280x1024 into
+1920x1080): the runtime's `SetDisplayMode` took
 1920x1080, GfxEngine drew a free game over the whole width with the side
 panel on the left, at 131 to 147 fps on the laptop against 154 to 169 at
 1280x1024. Only below the side panel's last box (about y 1010 to 1080)
@@ -879,7 +883,7 @@ Software. All rights reserved." in English, "2002 Ubi Soft Entertainment.
 Alle Rechte vorbehalten." in German). Both controls are text controls of
 dialog 0 at the bottom of the 800x600 menu.
 
-The column of buttons (found for the Patches button, 2026-12-07): twelve
+The column of buttons: twelve
 controls of type 13, 161 by 30 at x 550, top to bottom 0x9e7 (y 135),
 0x9f4, 0x9e3, 0x9e4, 0x9e6, 0x9e8, 0x9e9, 0x9ea, 0x9e5, 0x9f5, 0x9f6, 0x9f7
 (y 520), 35 lines apart, each with its picture and the pressed one
@@ -919,8 +923,7 @@ handle. GfxEngine ignores the return value and continues to `SetCursor`.
 
 #### GUI sets, dialogs and GUI surfaces
 
-Found while filling the strip below the side panel (2026-12-07; first
-with the tab row's texture, then by growing the last box):
+About the side panel and its last box:
 
 - The side panel is a column of dialogs as wide as the panel (210) at
   the left edge, in the Romans' set: 0 (0,0 281x210, minimap and icons),
@@ -990,7 +993,7 @@ with the tab row's texture, then by growing the last box):
   else reads those two limits. `RenderFrame` draws the view through a
   viewport of that rectangle (`f_18c0e910` at 0x18c058ce), straight into
   the frame. Taller views were drawn correctly on the graphics card and
-  in software (2026-12-07, up to 2160 lines).
+  in software, up to 2160 lines.
 - The game's text table (`[0xa32a3c]`, thiscall method +4 with the text
   number) has "Graphics" only as the credits' heading for the artists
   (0x96, 0x2c7) and nothing for fullscreen, window or apply. The tooltip
@@ -1059,7 +1062,7 @@ must still pass the capability check (Graphics start).
 ### The hardware path in use
 
 Measured in a free game on "Aeneas" at 1280x1024 with `software_render`
-off, by logging every Direct3D call while drawing nothing (2026-12-06):
+off, by logging every Direct3D call while drawing nothing:
 
 - Hardware init asks `IDirectDraw7::GetAvailableVidMem` (0x18c0e663) and
   logs "Available vid mem for cache"; textures are 16-bit surfaces
@@ -1097,7 +1100,7 @@ off, by logging every Direct3D call while drawing nothing (2026-12-06):
   it while the result is `DDERR_WASSTILLDRAWING` 0x8876021c or
   `DDERR_SURFACEBUSY` 0x887601ae), called from 0x18c11db7 during `RenderFrame`. Every frame
   then takes the surface back from the card: about 30 fps at 1280x1024
-  instead of about 100 with both engines in hardware (2026-12-06).
+  instead of about 100 with both engines in hardware.
 
 `GuiEngine2.dll` draws text with GDI (`CreateFontA`, `DrawTextA`,
 `GetTextExtentPoint32A`) into GDI DCs taken from DirectDraw surfaces
@@ -1125,8 +1128,8 @@ endpoints. The hardware branch unlocks at 0x18c15a81 and continues at
 
 ## Menu pictures
 
-Found for the launcher window (2026-12-06), which draws its pages from
-these files of the player's copy (`runtime/s4pics.c`).
+The launcher window draws its pages from these files of the player's copy
+(`runtime/s4pics.c`).
 
 **The archives.** `gfx.lib` and `game.lib` in the game's root hold files
 the game opens when they are missing from their folder (it tries

@@ -11,8 +11,8 @@ input only through `--click`/`--drag`. SendInput tests (real pointer) only
 when the owner says the PC is free.
 
 **Why:** the owner was playing a game on the main monitor while a test
-window popped up and SendInput moved their pointer ("sorry ich zock grad...
-mach auf dem 2. monitor das window", 2026-12-06).
+window popped up and SendInput moved their pointer, and asked for test
+windows on the second monitor (2026-12-06).
 
 **How to apply:** default to headless runs; for anything needing a real
 window (Vulkan, window size, presentation), use the second monitor setup

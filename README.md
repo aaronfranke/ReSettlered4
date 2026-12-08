@@ -37,8 +37,7 @@
   <a href="CONTRIBUTING.md">Contributing</a> ·
   <a href="CREDITS.md">Credits</a> ·
   <a href="PRIVACY.md">Privacy</a> ·
-  <a href="https://github.com/fthomys/ReSettlered4/issues">Issues</a> ·
-  <a href="https://github.com/fthomys/ReSettlered2">ReSettlered II</a>
+  <a href="https://github.com/fthomys/ReSettlered4/issues">Issues</a>
 </p>
 
 > [!IMPORTANT]

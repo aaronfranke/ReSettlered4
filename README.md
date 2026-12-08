@@ -5,8 +5,8 @@
 <h1 align="center">ReSettlered IV</h1>
 
 <p align="center">
-  <b><em>Die Siedler IV Gold</em> (<em>The Settlers IV Gold</em>, Windows, the GOG version), recompiled to native code
-  for Windows, Linux and macOS. No Wine, no emulator: the game's own code runs as compiled C.</b>
+  <b><em>Die Siedler IV Gold</em> (<em>The Settlers IV Gold</em>, the GOG version) for Windows, Linux and macOS.
+  The game's own code is translated to C and runs without Wine or an emulator.</b>
 </p>
 
 <p align="center">
@@ -49,38 +49,40 @@
 
 ## Features
 
-### Runs on today's PCs
-- **Drawn by the graphics card** through SDL_GPU (Direct3D 12, Vulkan or
-  Metal), with the game's own software renderer as the fallback. A free
-  game at 1280x1024 runs at 117 to 146 frames a second
-  ([measured](docs/tests/performance.md)).
-- **Every size your monitor has**, in fullscreen, a borderless window or a
-  window, chosen in the game's own graphics panel and changed at once in a
-  running game. Above 1024 lines the side panel's small map grows to the
-  bottom of the screen.
-- **The game's language** of your choice, from every language your copy
-  has texts for.
+### Graphics
+- The graphics card draws the game through SDL_GPU (Direct3D 12, Vulkan
+  or Metal). Without a usable card the game's own software renderer takes
+  over. A free game at 1280x1024 runs at 117 to 146 frames a second
+  ([measurements](docs/tests/performance.md)).
+- The game's graphics panel offers every size your monitor has, as
+  fullscreen, borderless window or window, and changes it during a game.
+  Above 1024 lines the side panel's small map reaches down to the bottom
+  of the screen.
 
-### Patches you choose
-- **Grab the map** with the right button, as in ReSettlered II, also when
-  scrolling at the screen's border is on.
-- **Skip the intro**: no logos and no opening film, straight to the main
-  menu.
-- What is off plays as in the original. Switch them in the launcher or
-  with the ReSettlered IV button above Exit in the game's main menu, which
-  also has the frame rate display and VSync.
+### Language
+- The game runs in any language your copy has texts for, chosen in the
+  launcher.
 
-### The launcher
-- **Your game folder or GOG's offline installer.** The launcher unpacks the
-  installer itself, so Linux and macOS need no Windows; a copy Heroic or
-  Lutris installed is offered first. An installed game is only read.
-- **Translated on your machine.** A bundled compiler (GCC on Windows and
-  Linux, clang on macOS) then builds the parts that run most, with a bar
-  that shows how long it still takes.
-- **Updates from GitHub**, on the channel the package came from (releases
-  or nightly).
-- **In the look of the game's own menus**, built from the pictures of your
-  copy.
+### Patches
+- The right button grabs the map as in ReSettlered II, also with
+  scrolling at the screen's border on.
+- Skip intro starts the game in the main menu, without the logos and the
+  opening film.
+- With a patch off, that part plays as in the original. The switches are
+  in the launcher and behind the ReSettlered IV button above Exit in the
+  game's main menu, which also has the frame rate display and VSync.
+
+### Launcher
+- It takes the game folder or GOG's offline installer, which it unpacks
+  itself, so Linux and macOS need no Windows. A copy Heroic or Lutris
+  installed is offered first. An installed game is only read.
+- It translates the game on your computer, and a bundled compiler (GCC on
+  Windows and Linux, clang on macOS) builds the parts that run most
+  often. A bar shows how long that still takes.
+- It looks for updates on GitHub, on the channel the package came from
+  (releases or nightly).
+- Its pages are the game's own menus, put together from the pictures of
+  your copy.
 
 Not there yet: campaigns played through to their end, multiplayer and
 the map editor. Everything open is in the [roadmap](docs/roadmap.md).
@@ -121,13 +123,13 @@ Intel Mac yet.
 
 ## Common problems
 
-- **The launcher refuses the game folder.** Only the GOG version
-  2.50.1516 works; another version or a changed file is refused with a
-  message. The folder must hold `Exe/S4_Main.exe`.
-- **"The faster code could not be built."** The game runs on, only
-  slower. **Tools**, then translating again tries once more.
-- **The game is slow or the picture is wrong.** Under **Settings**,
-  **Drawing**, switch between graphics card and software.
+- If the launcher refuses the game folder, the copy is another version or
+  a file was changed; only the GOG version 2.50.1516 works. The folder
+  must hold `Exe/S4_Main.exe`.
+- "The faster code could not be built." means the game runs, only
+  slower. Translating again under **Tools** tries once more.
+- If the game is slow or the picture is wrong, switch between graphics
+  card and software under **Settings**, **Drawing**.
 
 If it is none of these, see [Reporting problems](#reporting-problems).
 

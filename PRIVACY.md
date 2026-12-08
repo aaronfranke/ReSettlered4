@@ -1,9 +1,8 @@
 # Privacy
 
-ReSettlered IV has no accounts, no telemetry and no analytics. It sends
-nothing about you or your games to the project. It goes online only in
-the cases below, and only to GitHub. The game's own online and network
-code has no connection: the runtime provides no network functions to it.
+ReSettlered IV collects no data about you or your games. It goes online
+only in the cases below, and only to GitHub. The game's own network code
+gets no connection, since the runtime gives it no network functions.
 
 | When | To | What happens |
 |---|---|---|

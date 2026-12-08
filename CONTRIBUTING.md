@@ -5,26 +5,25 @@ test and debug: [docs/development.md](docs/development.md).
 
 ## Rules
 
-- **No emulation.** No Wine, no DOSBox, no CPU interpreter as the way the
-  game runs. Game code is recompiled; Win32, DirectX and the hardware are
-  native C in `runtime/`. An interpreter or tracer is fine as a debugging
-  tool.
-- **No rewritten game logic.** Fixes and features are small patches on
+- Game code is recompiled; Win32, DirectX and the hardware are native C
+  in `runtime/`. Wine, DOSBox or a CPU interpreter never run the game; an
+  interpreter or tracer is fine as a debugging tool.
+- Game logic is not rewritten. Fixes and features are small patches on
   top, switchable, with the original behaviour kept available.
-- **No game files.** Never commit anything of the game or made from it:
+- Never commit anything of the game or made from it:
   `orig*/`, `gen/`, `build/`, the game's executables, DLLs and data, no
   extracted assets, no screenshots of its artwork, no maps or music.
-- **Never guess an address or a structure.** Find it in the binary, write
+- Never guess an address or a structure. Find it in the binary, write
   it into [docs/game-notes.md](docs/game-notes.md), then use it.
   Game-specific addresses go into `config/*.json` (one file per module and
   version, matched by sha256), never into `runtime/`. Addresses in docs and
   comments are the GOG version's.
-- **Missed code is loud.** A guest call or jump to an untranslated address
+- Missed code stops loudly: a guest call or jump to an untranslated address
   or a missing import stops with the address and the import's name, so the
   config grows by evidence.
-- **Portable code.** Windows and Linux first, then macOS; nothing may close
-  the door to Android.
-- **Tests use a scratch data folder** (`--user-dir`), never a player's
+- The code stays portable: Windows and Linux first, then macOS, and
+  nothing may close the door to Android.
+- Tests use a scratch data folder (`--user-dir`), never a player's
   real data, and never write into the game folder.
 
 ## Before a commit

@@ -6,7 +6,11 @@ game is not included: you need your own copy, the Gold Edition from GOG.
   choose "More info", then "Run anyway".
 - Linux: make the `.AppImage` executable (`chmod +x`) and start it, or
   unpack the `.tar.gz` and start `resettlered4` in it.
+- macOS 11 or newer: open the `-macos-arm64.dmg` (Apple Silicon) or the
+  `-macos-x86_64.dmg` (Intel) and drag ReSettlered4.app into
+  Applications. The app is not signed: open it once, then allow it under
+  System Settings, Privacy & Security ("Open Anyway").
 
 The first start asks for the folder the game is installed in. Saved games,
 settings and the log go to the data folder (`%APPDATA%\ReSettlered4`,
-`~/.local/share/ReSettlered4`).
+`~/.local/share/ReSettlered4`, `~/Library/Application Support/ReSettlered4`).

@@ -23,9 +23,12 @@ Nothing derived from the game is distributed, as with the repository.
 
 1. Install (Windows installer, later a DMG and an AppImage) and start
    ReSettlered IV.
-2. First start: choose the Siedler IV folder. The recompiler checks every
-   module against the configs' sha256, so another version or a modified
-   file is refused with a message.
+2. First start: choose the Siedler IV folder, or GOG's offline installer,
+   which the launcher unpacks into the data folder (step 8) so Linux and
+   macOS need no Windows; a copy Heroic or Lutris installed is offered
+   first. The recompiler checks every module against the configs'
+   sha256, so another version or a modified file is refused with a
+   message.
 3. The program translates the game into `gen/` in the data folder, lets
    the gcc it ships compile the hot functions into `gen/hot/` (owner,
    2026-12-07: gcc comes in the package), and starts it. The game stays where it is installed and is only read;
@@ -39,6 +42,13 @@ Nothing derived from the game is distributed, as with the repository.
   its 40 MB game into the data folder; Siedler IV has 729 MB, and the
   runtime already only reads the game folder. The launcher remembers the
   folder; if it disappears, the player chooses it again.
+- **GOG's offline installer as a source** (owner, 2026-12-08): read by
+  our own C code (`runtime/inno.c`), not by a shipped innoextract, so no
+  C++ comes into the build and nothing stands in Android's way; only
+  the Inno Setup version GOG's installer has, anything else stops with
+  its version. The game goes to `game/` in the data folder without a
+  question. At the first start the launcher looks for a copy Heroic or
+  Lutris installed and offers it.
 - **Look: drawn by us in the game's style first, the game's own pictures
   later** (owner, 2026-12-06). The menus of Siedler IV are moss green
   stone with gold vine frames, blue gems at the corners, brown rock
@@ -59,7 +69,7 @@ Nothing derived from the game is distributed, as with the repository.
   once per game version, cached in the data folder (roadmap 5). Not
   built yet.
 - **Packages like ReSettlered II's** (unsigned): an Inno Setup installer
-  and a zip for Windows, later a DMG for macOS and an AppImage for Linux,
+  and a zip for Windows, a DMG for macOS (since 2026-12-08), later an AppImage for Linux,
   built by GitHub Actions.
 
 ## Steps
@@ -118,10 +128,13 @@ Nothing derived from the game is distributed, as with the repository.
      and silver rings, brown planks with a light rim), on a calmer rock,
      so the first start looks like the windows afterwards (owner,
      2026-12-07). A window above the first start (languages, an error)
-     takes the place of its scroll. A folder without
-     `Exe/S4_Main.exe` is refused with a message; otherwise the folder
-     goes into `settings.ini` (`game_dir`) and the game is translated,
-     with a bar while it runs. A copy the configs do not know fails in
+     takes the place of its scroll. The scroll's buttons: Quit, Game
+     folder… and GOG installer… (step 8); when Heroic or Lutris has the
+     game, its folder takes the place of the paragraph on choosing one,
+     with Use this copy above the buttons (Return takes it). A folder
+     without `Exe/S4_Main.exe` is refused with a message; otherwise the
+     folder goes into `settings.ini` (`game_dir`) and the game is
+     translated, with a bar while it runs. A copy the configs do not know fails in
      the recompiler, whose last message the error window shows.
    - Main page, laid out like the game's main menu: one panel, the title
      at the top right, a column of buttons below it (Play, Settings,
@@ -161,8 +174,8 @@ Nothing derived from the game is distributed, as with the repository.
      pictures, Back and Next buttons.
      Skip intro is off by default and skips all three startup videos
      (the Ubisoft and Blue Byte logos and `S4.bik`). Tools:
-     another game folder, translating again, opening the saved games,
-     the data folder and the log.
+     another game folder, unpacking a GOG installer (step 8), translating
+     again, opening the saved games, the data folder and the log.
    - Play translates first when `gen/source.txt` is out of date, then
      starts this program again with the window's own options and `-g
      GAME --gen DATA/gen --launched`. The window hides meanwhile and reads
@@ -171,7 +184,7 @@ Nothing derived from the game is distributed, as with the repository.
      window's `resettlered4.log` (both open it in append mode) and shows
      no message box of its own.
    - Test scripts: `--script FILE` with `click X Y`, `key NAME`, `choose
-     PATH` (the answer to the next folder dialog), `shot FILE` (BMP) and
+     PATH` (the answer to the next folder or file dialog), `shot FILE` (BMP) and
      `quit`, timed in seconds; with `SDL_VIDEO_DRIVER=offscreen` no window
      appears, and the game the window starts inherits that. Tested so on
      Windows: first start, translation, every page, Play and the window
@@ -205,8 +218,13 @@ Nothing derived from the game is distributed, as with the repository.
    2026-12-07: with the nightly): every push to main builds the Windows
    installer and zip and the Linux tar.gz and replaces the pre-release
    "nightly" with them; a tag `v*` makes a release
-   (`packaging/release-notes.md`). macOS and Android are left out until
-   ReSettlered IV runs there. The first run (2026-12-07) passed in about
+   (`packaging/release-notes.md`). macOS (2026-12-08, owner): a DMG for
+   Apple Silicon (`macos-15` runner, SDL3 built for macOS 11), with
+   `ReSettlered4.app` (the program in `Contents/MacOS`, `tcc/` and
+   `version.txt` in `Contents/Resources`, SDL3 in `Contents/Frameworks`,
+   signed ad hoc) and no GCC; it updates itself from the release's DMG
+   as ReSettlered II does. Android is left out until ReSettlered IV runs
+   there. The first run (2026-12-07) passed in about
    2.5 minutes; the nightly's Windows zip starts on Windows 11 with a clean
    revision. `make dist` runs `tools/package.sh`, which stages the player
    program, SDL3, `tcc/`, `gcc/`, `README.txt` and `licenses/`. The
@@ -285,8 +303,34 @@ Nothing derived from the game is distributed, as with the repository.
    code 75 (`RT_EXIT_RESTART`) and the launcher starts it again, or
    without the launcher the program starts itself with its command
    line.
-8. **The GOG installer as a source** (owner's wish, 2026-12-06, optional
-   and later): besides an installed game folder, the launcher takes the
-   offline installer from GOG (`setup_settlers_4_gold_*.exe` in the
-   Downloads folder, say) and unpacks it itself with innoextract into the
-   data folder, so the game need not be installed first.
+8. **The GOG installer as a source** (built 2026-12-08; owner's wish of
+   2026-12-06): besides an installed game folder, the first start and
+   Tools ("Unpack a GOG installer…") take GOG's offline installer,
+   `setup_the_settlers_4_gold_2.50.1516_v2_(30536).exe`, in the system's
+   file dialog, which opens in the Downloads folder.
+   `runtime/inno.c` reads its Inno Setup headers (LZMA, with the LZMA
+   SDK's decoder in `third_party/lzma`), follows GOG's script calls to
+   the game's 513 files and their parts, inflates each part (tinf,
+   `third_party/tinf`), checks every part and file against the MD5 the
+   installer names, and writes them below `game/` in the data folder,
+   which becomes the game folder; the translation follows at once. The
+   page shows "Unpacking the game" with the megabytes and a bar. The
+   format and the evidence: docs/game-notes.md, GOG offline installer.
+   A file that is no Inno Setup installer, another Inno version, an
+   encrypted installer, `.bin` parts or a compressed chunk stop with
+   the reason in the error window; a failed unpack at the first start
+   goes back to the first scroll. `runtime/elsewhere.c` finds a copy
+   other launchers installed: Heroic's `gog_store/installed.json`
+   (`install_path`; under `%APPDATA%\heroic`, `~/Library/Application
+   Support/heroic`, `$XDG_CONFIG_HOME/heroic` and its Flatpak's
+   `~/.var/app/com.heroicgameslauncher.hgl/config/heroic`) and Lutris's
+   `lutris/games/*.yml` (`exe:`, relative ones from `prefix:`) under
+   `$XDG_CONFIG_HOME` and `$XDG_DATA_HOME`, each folder taken when it or
+   the one above holds `Exe/S4_Main.exe`. Tested on macOS (2026-12-08,
+   `SDL_VIDEO_DRIVER=dummy`): the first
+   scroll with and without a Heroic entry, GOG installer… with the real
+   installer (723 MB in about 14 s, all MD5s right, then the
+   translation and the main page from the unpacked copy's pictures),
+   S4_Main.exe chosen as an installer (the error window), and Tools.
+   Not tested: the system's file dialog, Windows and Linux, Lutris and
+   the real Heroic.

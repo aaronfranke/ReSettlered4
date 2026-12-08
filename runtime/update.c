@@ -8,16 +8,17 @@
  * own, made later than its own. A package carries its version in version.txt
  * (tools/package.sh); which channel it follows by default comes from there.
  *
- * The system's curl talks to GitHub (Windows 10 and 11 ship it, Linux systems nearly
- * always have it), so the program needs no TLS code. It runs as a background process,
+ * The system's curl talks to GitHub (Windows 10 and 11 and macOS ship it, Linux systems
+ * nearly always have it), so the program needs no TLS code. It runs as a background process,
  * which opens no console window on Windows and gives no exit code, so curl writes what
  * it fetched and its error message into files.
  *
  * Installing: on Windows the installer runs silently over the installed program and
  * starts it again; the launcher quits at once so the installer can replace its files.
  * On Linux the new tar.gz is unpacked next to the program's folder, the folders are
- * swapped and the new program is started; the next start removes the old folder. A
- * zip on Windows, or a folder this user cannot write, is not replaced: the launcher
+ * swapped and the new program is started; the next start removes the old folder. On
+ * macOS the app is copied out of the DMG next to the old one, the two swap places and
+ * the new one is started, as in ReSettlered II. A zip on Windows, or a folder this user cannot write, is not replaced: the launcher
  * offers the release's page instead. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,7 +39,12 @@
 
 #if defined(_WIN32)
 #define ASSET_SUFFIX "-windows-x86_64-setup.exe"
+#elif defined(__APPLE__) && defined(__aarch64__)
+#define ASSET_SUFFIX "-macos-arm64.dmg"
+#elif defined(__APPLE__)
+#define ASSET_SUFFIX "-macos-x86_64.dmg"
 #else
+#define LINUX_FOLDERS 1
 #define ASSET_SUFFIX "-linux-x86_64.tar.gz"
 #define PROGRAM "resettlered4"
 #define PACKAGE_FOLDER "ReSettlered4" /* the tar.gz's top folder */
@@ -59,7 +65,7 @@ static void fail(const char *fmt, const char *arg)
     SDL_SetAtomicInt(&state, UPD_FAILED);
 }
 
-#ifndef _WIN32
+#ifdef LINUX_FOLDERS
 /* the program's folder without its last separator */
 static void program_folder(char *out, size_t n)
 {
@@ -89,6 +95,29 @@ static const char *package_version(void)
     return v;
 }
 
+#ifdef __APPLE__
+/* the .app around this program, from .../X.app/Contents/Resources/ */
+static bool own_bundle(char *out, size_t n)
+{
+    const char *base = SDL_GetBasePath();
+    const char *end = strstr(base, ".app/Contents/Resources");
+    if (!end)
+        return false;
+    snprintf(out, n, "%.*s.app", (int)(end - base), base);
+    return strchr(out, '/') != NULL;
+}
+
+static SDL_EnumerationResult SDLCALL find_app(void *data, const char *d, const char *name)
+{
+    size_t len = strlen(name);
+    if (len > 4 && !strcmp(name + len - 4, ".app")) {
+        snprintf(data, 1400, "%s%s", d, name);
+        return SDL_ENUM_SUCCESS;
+    }
+    return SDL_ENUM_CONTINUE;
+}
+#endif
+
 bool update_packaged(void)
 {
     return SDL_getenv("S4R_UPDATE_URL") || package_version()[0];
@@ -112,6 +141,13 @@ bool update_possible(void)
     char path[1200];
     snprintf(path, sizeof path, "%sunins000.exe", SDL_GetBasePath());
     return SDL_GetPathInfo(path, NULL);
+#elif defined(__APPLE__)
+    /* the app from the DMG, in a folder this user can write (Applications for an admin) */
+    char bundle[1200];
+    if (!own_bundle(bundle, sizeof bundle))
+        return false;
+    *strrchr(bundle, '/') = 0;
+    return access(bundle, W_OK) == 0;
 #else
     char base[1200], parent[1200];
     program_folder(base, sizeof base);
@@ -242,7 +278,7 @@ static bool start_detached(const char *const *args)
     return true;
 }
 
-#ifndef _WIN32
+#ifdef LINUX_FOLDERS
 /* where an update unpacks, and the folder it moves the old version to */
 static void swap_folders(char *staging, size_t sn, char *old, size_t on)
 {
@@ -263,7 +299,7 @@ static void remove_tree(const char *path)
 
 void update_tidy(void)
 {
-#ifndef _WIN32
+#ifdef LINUX_FOLDERS
     if (!package_version()[0])
         return;
     char staging[1300], old[1300];
@@ -284,6 +320,44 @@ static bool install(void)
         fail("cannot start the installer: %s", SDL_GetError());
         return false;
     }
+    return true;
+#elif defined(__APPLE__)
+    char bundle[1200], mnt[1200], app[1400] = "", fresh[1300], old[1300];
+    if (!own_bundle(bundle, sizeof bundle)) {
+        fail("%s", "this program is not inside an app");
+        return false;
+    }
+    snprintf(mnt, sizeof mnt, "%smnt", dir);
+    snprintf(fresh, sizeof fresh, "%s.new", bundle);
+    snprintf(old, sizeof old, "%s.old", bundle);
+    SDL_CreateDirectory(mnt);
+    const char *attach[] = {"hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mnt, file,
+                            NULL};
+    const char *detach[] = {"hdiutil", "detach", "-quiet", mnt, NULL};
+    const char *rm_fresh[] = {"rm", "-rf", fresh, NULL}, *rm_old[] = {"rm", "-rf", old, NULL};
+    run(rm_fresh);
+    run(rm_old);
+    if (!run(attach) || !SDL_EnumerateDirectory(mnt, find_app, app) || !app[0]) {
+        run(detach);
+        fail("%s", "cannot open the downloaded DMG");
+        return false;
+    }
+    const char *copy[] = {"ditto", app, fresh, NULL};
+    bool copied = run(copy);
+    run(detach);
+    if (!copied || !SDL_GetPathInfo(fresh, NULL) || rename(bundle, old)) {
+        fail("cannot replace %s", bundle);
+        return false;
+    }
+    if (rename(fresh, bundle)) {
+        /* the old app steps back in, or the player is left without one */
+        rename(old, bundle);
+        fail("cannot replace %s", bundle);
+        return false;
+    }
+    run(rm_old);
+    const char *open[] = {"open", "-n", bundle, NULL};
+    start_detached(open);
     return true;
 #else
     char base[1200], staging[1300], old[1300], fresh[1400], program[1300];

@@ -251,8 +251,31 @@ is the current one. Tick a box in the commit that finishes it.
       against a stand-in
 - [ ] Updates against the real GitHub releases, on Windows (installer)
       and on Linux (tar.gz), by the owner
-- [ ] The GOG offline installer as a source, unpacked with innoextract
+- [x] The GOG offline installer as a source (owner, 2026-12-08: own C
+      reader, `runtime/inno.c`; into `game/` in the data folder; a copy
+      Heroic or Lutris installed offered at the first start,
+      `runtime/elsewhere.c`). Unpacked, translated and shown on macOS
+      with the real installer (docs/launcher.md step 8)
+- [ ] The GOG installer and the found copy on Windows and Linux: the
+      system's file dialog, Heroic and Lutris for real, by the owner
+- [ ] Other builds of GOG's installer (`.bin` parts, compressed chunks,
+      another Inno Setup version) when one turns up: each stops with the
+      reason today
 - [ ] macOS
+  - [x] Builds on Apple Silicon: `runtime/host_posix.c` defines
+        `_XOPEN_SOURCE` and `_DARWIN_C_SOURCE` there for the ucontext
+        coroutines (2026-12-08); the TinyCC build plays the intro and
+        reaches the main menu headless, also from the packaged app
+  - [x] DMG with `ReSettlered4.app` (`tools/package.sh`,
+        `packaging/macos/Info.plist`), built by the CI for arm64; updates
+        from the DMG as in ReSettlered II (`runtime/update.c`)
+  - [ ] A real window: Metal through SDL_GPU, sound, input, a game played
+  - [ ] The packaged app on a Mac without the Xcode tools (TinyCC there)
+  - [ ] The first CI run of the macOS job, and an update from one DMG to
+        the next
+  - [ ] GCC for the hot module (none in the package; about 45 against
+        120 fps on Windows without it)
+  - [ ] Intel Macs (x86_64), if wanted: one more matrix entry in the CI
 - [ ] Android, experimental (as in ReSettlered II: TinyCC only)
 
 ## Milestone 11: multiplayer (after Android, optional)

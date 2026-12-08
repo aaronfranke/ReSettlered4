@@ -5,7 +5,7 @@ machine or with another agent. Read `CLAUDE.md` first (the rules), then
 this file, then `docs/open.md` (the checklist of everything open),
 `docs/roadmap.md`, `docs/architecture.md` and `docs/game-notes.md`.
 
-## State (2026-12-07)
+## State (2026-12-08)
 
 ReSettlered IV runs Die Siedler IV Gold (GOG, `S4_Main.exe` 2.50.1516)
 natively. All 22 modules are translated; menus, free games, campaign
@@ -46,6 +46,21 @@ Windows. The launcher updates itself from the GitHub releases as
 ReSettlered II's does (tested on Windows against a stand-in; the owner
 tests the real thing). Open there: the display modes, the size change and the strip on
 a real screen, the low/high labels' width in Polish and Hungarian.
+
+The launcher's first start takes GOG's offline installer as well as an
+installed folder: `runtime/inno.c` reads its Inno Setup 5.6.2 headers
+and GOG's script calls, inflates the game's 513 files into `game/` in
+the data folder and checks each against the installer's MD5s
+(docs/game-notes.md, GOG offline installer). It also offers a copy
+Heroic or Lutris installed (`runtime/elsewhere.c`). Tested on macOS
+with the real installer, through to the translation and the main page;
+Windows, Linux, the file dialog and the real Heroic and Lutris are the
+owner's to try.
+
+macOS builds on Apple Silicon (`host_posix.c` needed `_XOPEN_SOURCE`
+for its coroutines): the TinyCC build reaches the game's main menu
+headless, also from the packaged app. The CI's new `macos` job builds a
+DMG for arm64; it has no GCC, and a real window with Metal is untried.
 
 The game's main menu has a Patches button above Exit (`patches/s4/menu.c`)
 that opens the launcher's Patches page in the game's window; a patch read
@@ -260,6 +275,7 @@ The runtime stops loudly at the first thing it cannot do
 | `runtime/profile.c` | `--profile` |
 | `runtime/win32/` | KERNEL32, USER32 (`window.c`, `user32.c`), GDI32, DirectDraw, Direct3D, DirectSound, the registry, SEH, COM |
 | `runtime/launcher.c`, `ui.c`, `drawn.c`, `s4pics.c` | the launcher window, its drawing, the game's menu pictures |
+| `runtime/inno.c`, `elsewhere.c` | GOG's offline installer unpacked; a copy Heroic or Lutris installed |
 | `runtime/mod.c`, `patches/s4/` | patches (`drag_scroll`, `drag_board`, `skip_intro`, `software_render`, `game_language`; always on: `no_render_mix`, `modern_display` and `menu`, the line and the Patches button on the main menu), addresses in `patches/s4/gog/addr.h` |
 | `runtime/update.c` | the launcher's updates from GitHub, as in ReSettlered II |
 | `tools/` | `package.sh`, `gcc-bundle.sh`, `hot-module.sh`, `hotlist.py`, `pescan.py`, `logo.py`, `shaders.py` |

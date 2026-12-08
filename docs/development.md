@@ -29,7 +29,8 @@ build and run on Linux (the owner's laptop, Fedora Aurora 45).
 
 Third-party code in `third_party/`: Capstone (the recompiler's
 disassembler), stb_truetype and Liberation Sans (the runtime's text),
-SDL3's public headers (the Linux fallback above).
+SDL3's public headers (the Linux fallback above), the LZMA SDK's decoder
+and tinf (the launcher unpacking GOG's offline installer).
 `tools/bin2c.c` builds the fonts into the program.
 
 Point `orig` in the checkout at the installed game. git ignores `orig*`.

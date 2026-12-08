@@ -37,6 +37,79 @@ check, are reported as missing. The install also
 registers a compatibility shim database (`goggame.sdb`) and enables the
 Windows DirectPlay feature (`directplay.cmd`); neither matters to us.
 
+## GOG offline installer
+
+The launcher unpacks GOG's offline installer itself (`runtime/inno.c`,
+docs/launcher.md). Everything it relies on, read from
+`setup_the_settlers_4_gold_2.50.1516_v2_(30536).exe` (2026-12-08) and
+checked against innoextract's sources:
+
+| Field | Value |
+|---|---|
+| Size | 662,508,360 bytes, one file, no `.bin` beside it |
+| sha256 | `6059bd300b47ad62e84d3c777d505a3325fad9f8836bebc252d63ca736450642` |
+| Setup data | `Inno Setup Setup Data (5.6.2) (u)`, the Unicode build: strings in UTF-16LE |
+| Offset table | resource RT_RCDATA 11111 at file offset 0x2e36c, 44 bytes: magic `rDlPtS` `cd e6 d7 7b 0b 2a`, revision 1, total size, loader offset, size and CRC, then the setup headers (661,874,133) and the data (192,512), and a CRC-32 over the first 40 bytes |
+| Header blocks | two, each a CRC-32 over the next 5 bytes, a size and a compressed flag, then pieces of 4096 bytes, each after its own CRC-32; the pieces together are LZMA1 with its 5 property bytes in front. 1,070,343 and 57,276 bytes unpacked |
+| Entries | 7 languages, 826 messages, 1 permission, 2 types, 1 component, no tasks, 2 directories, 802 files, 774 data entries |
+| Compression | LZMA2 (method 4) for compressed chunks, but no game file uses one |
+| Encryption | none |
+
+The first block, in this order (a string is a 32-bit length and that
+many bytes; a version range is 20 bytes, begin and end, each a Windows
+and an NT version of build u16, minor and major byte and a service pack
+of two bytes):
+
+- The header: 30 strings, 4 more (licence, info before, info after and
+  compiled script), 16 counts (languages, messages, permissions, types,
+  components, tasks, directories, files, data entries, icons, ini,
+  registry, delete, uninstall delete, run and uninstall run entries),
+  then 93 bytes: a version range, two colours (8), image alpha (1),
+  the password's SHA-1 and salt (28), extra disk space and slices per
+  disk (12), uninstall log mode, the dir-exists warning, privileges,
+  language dialog and detection, compression (1 each), architectures
+  (2), dir and group page (2), uninstall size (8) and 45 option flags in
+  6 bytes (bit 36: encrypted).
+- Each language: 10 strings, its id, four font sizes, right to left
+  (21 bytes). Message: 2 strings, a language (4). Permission: 1
+  string. Type: 4 strings, version range, flags, setup type, size (30).
+  Component: 5 strings, extra space, level, used, version range, flags,
+  size (42). Task (none here; after innoextract): 6 strings, level,
+  used, version range, flags (26). Directory: 7 strings, attributes, version range,
+  permission, flags (27).
+- Each file: source, destination, font, assembly, components, tasks,
+  languages, check, after install and before install (10 strings), a
+  version range, the data entry (4), attributes (4), external size (8),
+  permission (2), 32 flags (4) and the file type (1).
+
+The second block holds the data entries, 74 bytes each: first and last
+slice, the chunk's offset from the data's start, the offset in the
+chunk (8), size (8), chunk size (8), SHA-1, file time (8), file
+version (8) and flags (2: 0x10 call instruction filter, 0x40 encrypted,
+0x80 compressed). A chunk starts with `zlb` 0x1a.
+
+GOG's own scheme: 798 of the 802 file entries go to `{tmp}`, named
+after an MD5 (the others are `{app}\goggame-1207659254.ico`,
+`{app}\webcache.zip`, GOG's uninstaller in `{commonappdata}` and one
+external entry without a destination). The
+script calls in an entry's check, after-install and before-install
+strings name the real files:
+
+- `before_install('<the file's MD5>', '<path in the game folder>', <parts>)`
+  on a file's first entry;
+- `after_install('<the part's MD5>', <stored size>, <size>)` on every
+  part, in order. A part is 10,485,760 bytes but the last, a zlib stream
+  (header and Adler-32) the installer stores as it is;
+- `check_if_install('en-US#pl-PL#', '32#64#', '')`, the languages: 428
+  files for both, 85 for `en-US` only, none for `pl-PL` alone;
+- the same calls with `_dependency` for 158 redistributables
+  (`__redist\DirectX`, `__redist\ISI`), which ReSettlered IV leaves out.
+
+That gives 513 game files, 758,339,725 bytes. All of them match their
+MD5s, `Exe/S4_Main.exe` has the sha256 of its config, the other 21
+modules match theirs, and the recompiler translates the unpacked copy
+as it does the installed one (96.4 % of the code).
+
 ## Executables and DLLs
 
 All are 32-bit x86 PE files (machine 0x14c). Our own Blue Byte modules

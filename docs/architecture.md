@@ -356,7 +356,10 @@ in the launcher's translation step or in `module_prepare`. Started without `-g`,
 instead (`module_launcher`, `runtime/launcher.c` and `ui.c`, linked
 into it only; docs/launcher.md), which starts the game as a process of
 its own and draws its pages from the game's menu pictures
-(`runtime/s4pics.c`). `settings.c` keeps text values too (the launcher's `game_dir`)
+(`runtime/s4pics.c`). Its first start takes an installed folder, a copy
+Heroic or Lutris installed (`runtime/elsewhere.c`), or GOG's offline
+installer, which `runtime/inno.c` unpacks into the data folder with the
+LZMA SDK's decoder and tinf (`third_party/lzma`, `third_party/tinf`). `settings.c` keeps text values too (the launcher's `game_dir`)
 and writes `settings.ini` when the window changes a value; `patchlist.h`
 gives each patch a group for the window's pages. The log goes to
 `resettlered4.log` in the user folder, which `main.c` creates first. TinyCC

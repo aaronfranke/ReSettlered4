@@ -10,6 +10,7 @@
 
 #include "../recomp/recomp.h"
 #include "host.h"
+#include "inno.h"
 #include "launcher.h"
 #include "module.h"
 #include "patchlist.h"
@@ -30,6 +31,10 @@ typedef enum {
 static Page page;
 static bool first_start;
 static char data_dir[1100], game_path[2048], gen_path[1200];
+static char unpack_path[1200];    /* where a GOG installer is unpacked to */
+/* a copy another launcher installed, offered at the first start */
+static char found_path[2048];
+static const char *found_in;
 static int saved_argc;
 static char **saved_argv;
 static char status[512];          /* what the last action did, under the buttons */
@@ -236,17 +241,33 @@ static bool is_game(const char *dir)
 
 static struct {
     SDL_Thread *thread;
-    SDL_AtomicInt finished, compiling;
+    SDL_AtomicInt finished, compiling, unpacking, unpacked_mb, unpack_mb;
     bool ok, play_after, translate, hot_failed;
+    bool unpack, unpacked;      /* the installer in setup first, into unpack_path */
     Page back;
     char err[1400];
+    char setup[2048];
 } work;
 
-/* translates, then lets the shipped gcc build the hot module (module.h) */
+static void unpack_progress(uint64_t done, uint64_t total)
+{
+    SDL_SetAtomicInt(&work.unpacked_mb, (int)(done >> 20));
+    SDL_SetAtomicInt(&work.unpack_mb, (int)(total >> 20));
+}
+
+/* unpacks a GOG installer, translates, then lets the shipped gcc build the hot module (module.h) */
 static int SDLCALL worker(void *data)
 {
     (void)data;
-    work.ok = !work.translate || module_translate(game_path, gen_path, work.err, sizeof work.err);
+    const char *game = game_path;
+    if (work.unpack) {
+        SDL_SetAtomicInt(&work.unpacking, 1);
+        work.unpacked = inno_unpack(work.setup, unpack_path, unpack_progress, work.err, sizeof work.err);
+        SDL_SetAtomicInt(&work.unpacking, 0);
+        game = unpack_path;
+    }
+    work.ok = (!work.unpack || work.unpacked) &&
+              (!work.translate || module_translate(game, gen_path, work.err, sizeof work.err));
     if (work.ok && module_hot_wanted(gen_path)) {
         SDL_SetAtomicInt(&work.compiling, 1);
         work.hot_failed = !module_build_hot(gen_path, work.err, sizeof work.err);
@@ -265,7 +286,10 @@ static void start_work(bool retranslate, bool play_after, Page back)
     work.err[0] = 0;
     work.translate = retranslate;
     work.hot_failed = false;
+    work.unpacked = false;
     SDL_SetAtomicInt(&work.compiling, 0);
+    SDL_SetAtomicInt(&work.unpacked_mb, 0);
+    SDL_SetAtomicInt(&work.unpack_mb, 0);
     page = PAGE_TRANSLATE;
     SDL_SetAtomicInt(&work.finished, 0);
     work.thread = SDL_CreateThread(worker, "translate", NULL);
@@ -278,6 +302,24 @@ static void translate(bool play_after, Page back)
     start_work(true, play_after, back);
 }
 
+/* the game from GOG's offline installer into the data folder, then translated */
+static void unpack_installer(const char *setup)
+{
+    snprintf(work.setup, sizeof work.setup, "%s", setup);
+    rt_log("launcher: unpacking %s into %s", setup, unpack_path);
+    work.unpack = true;
+    start_work(true, false, PAGE_MAIN);
+}
+
+/* a new folder needs its own translation: now, not at Play */
+static void use_game_folder(const char *path)
+{
+    snprintf(game_path, sizeof game_path, "%s", path);
+    settings_set_str(SET_GAME_DIR, game_path);
+    rt_log("launcher: game folder %s", game_path);
+    load_pictures();
+}
+
 static void poll_work(void)
 {
     if (!work.thread || !SDL_GetAtomicInt(&work.finished))
@@ -285,6 +327,17 @@ static void poll_work(void)
     SDL_WaitThread(work.thread, NULL);
     work.thread = NULL;
     page = work.back;
+    bool unpack = work.unpack;
+    work.unpack = false;        /* start_work's other callers translate the game folder as it is */
+    if (unpack && work.unpacked) {
+        rt_log("launcher: unpacked the installer");
+        use_game_folder(unpack_path);
+    } else if (unpack) {
+        if (first_start)
+            page = PAGE_WELCOME;
+        show_error(tr(T_UNPACK_FAILED), work.err);
+        return;
+    }
     if (!work.ok) {
         show_error(tr(T_TRANSLATE_FAILED), work.err);
         return;
@@ -302,6 +355,7 @@ static void poll_work(void)
 static struct {
     SDL_Mutex *lock;
     bool open, answered, chosen;
+    bool installer;             /* a file, GOG's installer, not a folder */
     char path[2048];
 } dialog;
 
@@ -324,10 +378,11 @@ static void SDLCALL dialog_answer(void *data, const char *const *files, int filt
     SDL_UnlockMutex(dialog.lock);
 }
 
-static void open_dialog(void)
+static void open_dialog(bool installer)
 {
     SDL_LockMutex(dialog.lock);
     dialog.open = true;
+    dialog.installer = installer;
     dialog.answered = dialog.chosen = false;
     if (answer_pending) {
         snprintf(dialog.path, sizeof dialog.path, "%s", script_answer);
@@ -336,14 +391,23 @@ static void open_dialog(void)
     }
     bool answered = dialog.answered;
     SDL_UnlockMutex(dialog.lock);
-    if (!answered)
+    if (answered)
+        return;
+    if (installer) {
+        /* SDL keeps the filters until it answers */
+        static SDL_DialogFileFilter filter;
+        filter = (SDL_DialogFileFilter){tr(T_INSTALLER_FILES), "exe"};
+        SDL_ShowOpenFileDialog(dialog_answer, NULL, ui_window(), &filter, 1, SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS),
+                               false);
+    } else {
         SDL_ShowOpenFolderDialog(dialog_answer, NULL, ui_window(), game_path[0] ? game_path : NULL, false);
+    }
 }
 
 static void poll_dialog(void)
 {
     SDL_LockMutex(dialog.lock);
-    bool done = dialog.open && dialog.answered, chosen = dialog.chosen;
+    bool done = dialog.open && dialog.answered, chosen = dialog.chosen, installer = dialog.installer;
     char path[2048];
     snprintf(path, sizeof path, "%s", dialog.path);
     if (done)
@@ -352,22 +416,22 @@ static void poll_dialog(void)
     if (!done || !chosen)
         return;
     status[0] = 0;
+    if (installer) {
+        unpack_installer(path);
+        return;
+    }
     if (!is_game(path)) {
         char text[2300];
         snprintf(text, sizeof text, tr(T_NO_GAME), path);
         show_error(text, NULL);
         return;
     }
-    /* a new folder needs its own translation: now, not at Play */
-    snprintf(game_path, sizeof game_path, "%s", path);
-    settings_set_str(SET_GAME_DIR, game_path);
-    rt_log("launcher: game folder %s", game_path);
-    load_pictures();
+    use_game_folder(path);
     translate(false, PAGE_MAIN);
 }
 
 /* --script FILE: "SECONDS click X Y", "key NAME", "choose PATH" (answers the
- * next folder dialog), "shot FILE.bmp" or "quit", a step per line. */
+ * next folder or file dialog), "shot FILE.bmp" or "quit", a step per line. */
 
 typedef struct {
     double t;
@@ -789,27 +853,53 @@ static void page_welcome(bool *quit)
     header();
     if (window_open())
         return;
+    /* a copy another launcher installed takes the place of the folder paragraph, the sheet holds no more */
+    char found[2400] = "";
+    if (found_in)
+        snprintf(found, sizeof found, tr(T_FOUND_GAME), found_in, found_path);
+    const char *choice = found[0] ? found : tr(T_WELCOME_FOLDER);
     float gap = 10, h = SCROLL_ROOM + ui_line_height(FONT_PAGE) + 16 +
                         ui_paragraph_height(FONT_BODY, SCROLL_W, tr(T_WELCOME_TEXT)) + gap +
-                        ui_paragraph_height(FONT_BODY, SCROLL_W, tr(T_WELCOME_FOLDER)) + 30;
+                        ui_paragraph_height(FONT_BODY, SCROLL_W, choice) + 30 + (found[0] ? 40 : 0);
     ui_ink(true);
     float y = scroll_title(scroll_at(first_top(h), h), tr(T_WELCOME_TITLE));
     y += 6 + ui_paragraph(FONT_BODY, SCROLL_X, y, SCROLL_W, UI_INK, tr(T_WELCOME_TEXT));
-    ui_paragraph(FONT_BODY, SCROLL_X, y + gap, SCROLL_W, UI_INK, tr(T_WELCOME_FOLDER));
+    ui_paragraph(FONT_BODY, SCROLL_X, y + gap, SCROLL_W, UI_INK, choice);
     ui_ink(false);
     bool b = busy();
     float by = scroll_bottom - 46;
-    if ((ui_picture_button(SCROLL_X, by, 180, 30, pics.bar[0], pics.bar[1], tr(T_QUIT)) || ui_key(SDLK_ESCAPE)) && !b)
+    if (found[0] && (ui_picture_button(SCROLL_X + SCROLL_W - 260, by - 40, 260, 30, pics.bar[0], pics.bar[1],
+                                       tr(T_USE_FOUND)) || ui_key(SDLK_RETURN)) && !b) {
+        use_game_folder(found_path);
+        translate(false, PAGE_MAIN);
+    }
+    if ((ui_picture_button(SCROLL_X, by, 110, 30, pics.bar[0], pics.bar[1], tr(T_QUIT)) || ui_key(SDLK_ESCAPE)) && !b)
         *quit = true;
-    if ((ui_picture_button(SCROLL_X + SCROLL_W - 260, by, 260, 30, pics.bar[0], pics.bar[1], tr(T_CHOOSE_FOLDER)) ||
-         ui_key(SDLK_RETURN)) && !b)
-        open_dialog();
+    if ((ui_picture_button(SCROLL_X + 120, by, 175, 30, pics.bar[0], pics.bar[1], tr(T_CHOOSE_FOLDER)) ||
+         (!found[0] && ui_key(SDLK_RETURN))) && !b)
+        open_dialog(false);
+    if (ui_picture_button(SCROLL_X + SCROLL_W - 175, by, 175, 30, pics.bar[0], pics.bar[1], tr(T_CHOOSE_INSTALLER)) &&
+        !b)
+        open_dialog(true);
 }
 
 static void page_translate(void)
 {
-    float h = SCROLL_ROOM + ui_line_height(FONT_PAGE) + 16 +
-              ui_paragraph_height(FONT_BODY, SCROLL_W, tr(T_TRANSLATE_TEXT)) + 50, top;
+    int total = 0, done = module_hot_progress(&total);
+    bool unpacking = SDL_GetAtomicInt(&work.unpacking);
+    bool compiling = !unpacking && SDL_GetAtomicInt(&work.compiling) && total > 0;
+    char text[512];
+    if (unpacking)
+        snprintf(text, sizeof text, tr(T_UNPACK_TEXT), SDL_GetAtomicInt(&work.unpacked_mb),
+                 SDL_GetAtomicInt(&work.unpack_mb));
+    else if (compiling)
+        snprintf(text, sizeof text, tr(T_HOT_TEXT), done, total);
+    else
+        snprintf(text, sizeof text, "%s", tr(T_TRANSLATE_TEXT));
+    /* the scroll keeps its size from one step to the next where it can */
+    float th = SDL_max(ui_paragraph_height(FONT_BODY, SCROLL_W, tr(T_TRANSLATE_TEXT)),
+                       ui_paragraph_height(FONT_BODY, SCROLL_W, text));
+    float h = SCROLL_ROOM + ui_line_height(FONT_PAGE) + 16 + th + 50, top;
     if (first_start) {
         header();
         if (window_open())
@@ -822,17 +912,14 @@ static void page_translate(void)
         top = scroll(h);
     }
     ui_ink(true);
-    int total = 0, done = module_hot_progress(&total);
-    char text[512];
-    bool compiling = SDL_GetAtomicInt(&work.compiling) && total > 0;
-    float y = scroll_title(top, tr(compiling ? T_HOT_TITLE : T_TRANSLATE_TITLE));
-    if (compiling)
-        snprintf(text, sizeof text, tr(T_HOT_TEXT), done, total);
-    else
-        snprintf(text, sizeof text, "%s", tr(T_TRANSLATE_TEXT));
+    float y = scroll_title(top, tr(unpacking ? T_UNPACK_TITLE : compiling ? T_HOT_TITLE : T_TRANSLATE_TITLE));
     y += 6 + ui_paragraph(FONT_BODY, SCROLL_X, y, SCROLL_W, UI_INK, text);
     ui_ink(false);
-    ui_progress(SCROLL_X, y + 10, SCROLL_W, 24, compiling ? (float)done / (float)total : -1);
+    int mb = SDL_GetAtomicInt(&work.unpack_mb);
+    float part = unpacking && mb > 0 ? (float)SDL_GetAtomicInt(&work.unpacked_mb) / (float)mb
+                 : compiling      ? (float)done / (float)total
+                                  : -1;
+    ui_progress(SCROLL_X, y + 10, SCROLL_W, 24, part);
 }
 
 /* ---- updates (update.c) ---- */
@@ -1221,7 +1308,9 @@ static void page_tools(void)
 {
     sub_page(T_TOOLS, tr(T_TOOLS_TEXT));
     if (sub_button(tr(T_CHANGE_FOLDER)))
-        open_dialog();
+        open_dialog(false);
+    if (sub_button(tr(T_UNPACK_INSTALLER)))
+        open_dialog(true);
     if (sub_button(tr(T_RETRANSLATE)))
         translate(false, PAGE_TOOLS);
     char path[1400];
@@ -1281,6 +1370,7 @@ int launcher_run(int argc, char **argv)
         fatal("ReSettlered IV has no data folder: give --user-dir DIR");
     snprintf(data_dir, sizeof data_dir, "%s", opt.user_dir);
     snprintf(gen_path, sizeof gen_path, "%s/gen", data_dir);
+    snprintf(unpack_path, sizeof unpack_path, "%s/game", data_dir);
     settings_load();
     choose_language();
     const char *g = settings_get_str(SET_GAME_DIR);
@@ -1288,6 +1378,8 @@ int launcher_run(int argc, char **argv)
         snprintf(game_path, sizeof game_path, "%s", g);
     first_start = !g || !is_game(game_path);
     page = first_start ? PAGE_WELCOME : PAGE_MAIN;
+    if (first_start && elsewhere_find_game(found_path, sizeof found_path, &found_in))
+        rt_log("launcher: %s has the game in %s", found_in, found_path);
     dialog.lock = SDL_CreateMutex();
     if (!ui_open("ReSettlered IV"))
         fatal("cannot open the launcher window: %s", SDL_GetError());

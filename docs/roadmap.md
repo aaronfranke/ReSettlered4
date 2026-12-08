@@ -254,8 +254,9 @@ plan, the decisions and the state are in `docs/launcher.md`. Done: the
 program translates the player's copy itself, and its launcher window in
 the look of Siedler IV (first start, main page, settings, patches,
 tools, the game as a child process), the Windows installer, zip and
-Linux tar.gz, the CI with a nightly pre-release (2026-12-07), and GCC
-bundling in the Windows and Linux package scripts.
+Linux tar.gz, the CI with a nightly pre-release (2026-12-07), GCC
+bundling in the Windows and Linux package scripts, and GOG's offline
+installer as a source, unpacked by the launcher itself (2026-12-08).
 
 The launcher (choose the game folder, translate and compile on the
 player's machine, start), Linux and macOS builds and their packaging,

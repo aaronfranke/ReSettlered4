@@ -13,10 +13,20 @@ const char *const launcher_en[T_COUNT] = {
         "program on this computer. The game is not included. You need your own copy, "
         "the Gold Edition from GOG.",
     [T_WELCOME_FOLDER] = "Choose the folder The Settlers IV is installed in (the one "
-        "with the folder Exe in it). The game stays there and is only read. Saved "
-        "games and settings go to ReSettlered IV's data folder.",
-    [T_CHOOSE_FOLDER] = "Choose game folder…",
+        "with the folder Exe in it); it is only read. Or choose GOG's offline installer: "
+        "ReSettlered IV unpacks the game from it into its data folder, no Windows "
+        "needed. Saved games and settings go to the data folder.",
+    [T_CHOOSE_FOLDER] = "Game folder…",
     [T_NO_GAME] = "%s holds no Settlers IV: Exe/S4_Main.exe is missing.",
+    [T_CHOOSE_INSTALLER] = "GOG installer…",
+    [T_INSTALLER_FILES] = "GOG offline installer (.exe)",
+    [T_FOUND_GAME] = "%s has The Settlers IV installed in %s. Use this copy, or choose "
+        "another game folder or GOG's offline installer.",
+    [T_USE_FOUND] = "Use this copy",
+    [T_UNPACK_TITLE] = "Unpacking the game",
+    [T_UNPACK_TEXT] = "ReSettlered IV takes the game files out of GOG's installer and puts "
+        "them into its data folder: %d of %d MB.",
+    [T_UNPACK_FAILED] = "The installer could not be unpacked.",
     [T_TRANSLATE_TITLE] = "Translating the game",
     [T_TRANSLATE_TEXT] = "The game is translated into code for this computer. This takes "
         "a few seconds and happens again when ReSettlered IV or the game changes.",
@@ -62,6 +72,7 @@ const char *const launcher_en[T_COUNT] = {
         "the game starts in the main menu.",
     [T_TOOLS_TEXT] = "The game folder, the translation and ReSettlered IV's folders.",
     [T_CHANGE_FOLDER] = "Choose another game folder…",
+    [T_UNPACK_INSTALLER] = "Unpack a GOG installer…",
     [T_RETRANSLATE] = "Translate again",
     [T_OPEN_SAVES] = "Open saved games",
     [T_OPEN_DATA] = "Open data folder",

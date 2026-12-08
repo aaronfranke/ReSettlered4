@@ -24,14 +24,17 @@ made anew for every push:
 |---|---|
 | Windows 10 and 11, 64 bit | `ReSettlered4-…-windows-x86_64-setup.exe`, an installer that needs no administrator rights, or the same as `ReSettlered4-…-windows-x86_64.zip` to unpack anywhere |
 | Linux x86-64 | `ReSettlered4-…-linux-x86_64.tar.gz`: unpack it anywhere and start `resettlered4` |
-| macOS | not yet |
+| macOS 11 or newer, Apple Silicon | `ReSettlered4-…-macos-arm64.dmg`: drag ReSettlered4.app into Applications; it is not signed, so open it once, then allow it under System Settings, Privacy & Security ("Open Anyway") |
 | Android | later, as in ReSettlered II |
 
 They hold the launcher program and GCC, no game code. Its first start
-asks for the folder your Siedler IV is installed in, translates the game
-from there on your machine and lets the bundled GCC compile the parts
-that run most (see [The launcher build](#the-launcher-build)). The game
-stays where it is installed and is only read. The packages are not
+asks for the folder your Siedler IV is installed in, or for GOG's offline
+installer (`setup_the_settlers_4_gold_….exe`), which it unpacks into its
+data folder itself, so Linux and macOS need no Windows to install the
+game; a copy Heroic or Lutris installed is offered first. It then
+translates the game on your machine and lets the bundled GCC compile the
+parts that run most (see [The launcher build](#the-launcher-build)). An
+installed game stays where it is and is only read. The packages are not
 signed: Windows SmartScreen wants "More info", then "Run anyway".
 Once installed, the launcher looks for a newer version at every start, on
 the channel the package came from (releases or nightly), and offers it on
@@ -47,7 +50,7 @@ the zip shows the release's page.
 | Saving and loading | works |
 | Campaigns, Add On, Mission CD | the first missions start; none played to its end yet |
 | Keyboard, mouse | works; the game's shortcuts not tested yet |
-| Graphics card (the game's Direct3D 7 path on SDL_GPU: Direct3D 12, Vulkan, Metal) | works on Windows with Direct3D 12 and Vulkan; Metal needs a Mac |
+| Graphics card (the game's Direct3D 7 path on SDL_GPU: Direct3D 12, Vulkan, Metal) | works on Windows with Direct3D 12 and Vulkan; Metal not tried yet in a real window |
 | The game's software renderer | works; taken when no card is usable or `software_render` is on |
 | Sound effects, music, Bink videos | works; the campaign videos not tried yet |
 | Resolutions of the monitor, fullscreen, borderless, window | built: the rebuilt graphics panel changes the size in a running game; the display modes not yet seen on a real screen |
@@ -57,13 +60,14 @@ the zip shows the release's page.
 | Patches from the game's main menu (a button above Exit) | built, the owner tests |
 | Patches page in the launcher | works |
 | Launcher window (`make tcc`): game folder, translation, GCC step, Play, Settings, Patches, Tools | works on Windows; offscreen on Linux |
+| GOG's offline installer as the source, unpacked by the launcher; a copy Heroic or Lutris installed offered | built; unpacked, translated and shown on macOS with the real installer, not yet on Windows and Linux |
 | Launcher updates from GitHub (releases or nightly) | built; tried on Windows against a stand-in, not yet with a real release or on Linux |
 | Packages: Windows installer and zip, Linux tar.gz, built by GitHub Actions | built for every push to `main` and every tag `v*`; the installer with GCC not tried yet |
 | Multiplayer (LAN) | not yet |
 | Map editor | not supported |
 | Windows 11 (x86-64, built with MSYS2) | tested; the owner plays it |
 | Linux | both programs build and run (Fedora Aurora 45); a real graphics driver with the package not tried yet |
-| macOS | not yet |
+| macOS (Apple Silicon) | both programs build; the TinyCC build reaches the game's main menu headless, the DMG is built by the CI; a real window, Metal and play not tried yet, and no GCC step (TinyCC compiles all of the game) |
 
 Supported executable, version 2.50.1516 of the Gold edition:
 
@@ -130,8 +134,11 @@ build/resettlered4 -g orig
 
 ### macOS
 
-Not yet. The code keeps the door open (the graphics card path has Metal
-shaders), but nothing was built on a Mac so far.
+With the Xcode command line tools (`xcode-select --install`) and
+[Homebrew](https://brew.sh/) (`brew install sdl3 pkgconf`), `make tcc`
+builds `build/resettlered4-tcc` on Apple Silicon; `tools/package.sh`
+makes the DMG. The package has no GCC yet, so TinyCC compiles all of the
+game at every start.
 
 ## Running
 
@@ -170,12 +177,13 @@ build/resettlered4-tcc
 ```
 
 Started without `-g`, it opens the launcher window, in German or English.
-The first start asks for the folder Die Siedler IV is installed in and
+The first start asks for the folder Die Siedler IV is installed in, or
+GOG's offline installer, which it unpacks into the data folder, and
 translates the game, with a bar for each step. Afterwards the window is
 the game's own main menu, built from the pictures of your copy: Play,
 Settings (language, game language, graphics card or software, how much
 the log records, the update channel), Patches (below) and Tools (another
-game folder, translating again, opening the saved games, the data folder
+game folder, unpacking a GOG installer, translating again, opening the saved games, the data folder
 and the log, looking for updates).
 Back is the gem at the bottom right, as on the game's own pages. The
 window hides while the game runs and comes back when it ends; an error
@@ -303,6 +311,7 @@ what the game calls:
 | `host_win32.c`, `host_posix.c` | memory, coroutines, faults with the host's code address |
 | `module_static.c`, `module_tcc.c` | the translated game linked in (`make`), or translated and compiled at start (`make tcc`) |
 | `launcher.c`, `ui.c`, `drawn.c`, `s4pics.c` | the launcher window, its drawing, the game's menu pictures |
+| `inno.c`, `elsewhere.c` | GOG's offline installer unpacked; a copy Heroic or Lutris installed |
 | `mod.c` | patches |
 
 ## Adding a game version
@@ -321,6 +330,8 @@ the configs grow ([docs/development.md](docs/development.md#when-it-stops)).
 | `third_party/capstone` | Capstone 5.0.9, the x86 part: the recompiler's disassembler | BSD 3-clause; the X86 tables from LLVM under `LICENSE_LLVM.TXT` |
 | `third_party/tinycc` | TinyCC 0.9.28rc (libtcc), compiles the game code in the launcher build | LGPL 2.1 or later; parts MIT (`RELICENSING`) |
 | `third_party/stb` | stb_truetype 1.28, renders the fonts | public domain (or MIT) |
+| `third_party/lzma` | the LZMA SDK's decoder (7-Zip 26.06), the GOG installer's headers | public domain |
+| `third_party/tinf` | tinf 1.2.1, inflates the GOG installer's parts | zlib |
 | `third_party/liberation-fonts` | Liberation Sans, metric-compatible with Arial, for the game's text and the launcher | SIL Open Font License 1.1 |
 | `third_party/cinzel` | Cinzel Black, the title of the launcher window (weight 900 of Google Fonts' variable Cinzel, commit 45071f0) | SIL Open Font License 1.1 |
 | `third_party/unifrakturcook` | UnifrakturCook, the R of the logo in `tools/logo.py`; the program does not contain it | SIL Open Font License 1.1 |

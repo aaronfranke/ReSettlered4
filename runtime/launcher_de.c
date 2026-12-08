@@ -13,10 +13,21 @@ const char *const launcher_de[T_COUNT] = {
         "Programm auf diesem Rechner. Das Spiel ist nicht enthalten. Sie brauchen Ihre "
         "eigene Kopie, die Gold-Fassung von GOG.",
     [T_WELCOME_FOLDER] = "Wählen Sie den Ordner, in dem Die Siedler IV installiert ist "
-        "(mit dem Ordner Exe darin). Das Spiel bleibt dort und wird nur gelesen. "
-        "Spielstände und Einstellungen kommen in den Datenordner von ReSettlered IV.",
-    [T_CHOOSE_FOLDER] = "Spielordner wählen…",
+        "(mit dem Ordner Exe darin); er wird nur gelesen. Oder wählen Sie den "
+        "Offline-Installer von GOG: ReSettlered IV entpackt das Spiel daraus in seinen "
+        "Datenordner, ganz ohne Windows. Spielstände und Einstellungen kommen ebenfalls "
+        "dorthin.",
+    [T_CHOOSE_FOLDER] = "Spielordner…",
     [T_NO_GAME] = "In %s ist kein Die Siedler IV: Exe/S4_Main.exe fehlt.",
+    [T_CHOOSE_INSTALLER] = "GOG-Installer…",
+    [T_INSTALLER_FILES] = "Offline-Installer von GOG (.exe)",
+    [T_FOUND_GAME] = "%s hat Die Siedler IV in %s installiert. Nehmen Sie diese Kopie, "
+        "oder wählen Sie einen anderen Spielordner oder den Offline-Installer von GOG.",
+    [T_USE_FOUND] = "Diese Kopie nehmen",
+    [T_UNPACK_TITLE] = "Das Spiel wird entpackt",
+    [T_UNPACK_TEXT] = "ReSettlered IV holt die Spieldateien aus dem Installer von GOG und "
+        "legt sie in seinen Datenordner: %d von %d MB.",
+    [T_UNPACK_FAILED] = "Der Installer ließ sich nicht entpacken.",
     [T_TRANSLATE_TITLE] = "Das Spiel wird übersetzt",
     [T_TRANSLATE_TEXT] = "Das Spiel wird in Code für diesen Rechner übersetzt. Das dauert "
         "einige Sekunden und geschieht erneut, wenn sich ReSettlered IV oder das Spiel "
@@ -62,6 +73,7 @@ const char *const launcher_de[T_COUNT] = {
         "Das Spiel startet im Hauptmenü.",
     [T_TOOLS_TEXT] = "Spielordner, Übersetzung und die Ordner von ReSettlered IV.",
     [T_CHANGE_FOLDER] = "Anderen Spielordner wählen…",
+    [T_UNPACK_INSTALLER] = "GOG-Installer entpacken…",
     [T_RETRANSLATE] = "Neu übersetzen",
     [T_OPEN_SAVES] = "Spielstände öffnen",
     [T_OPEN_DATA] = "Datenordner öffnen",

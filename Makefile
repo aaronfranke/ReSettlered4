@@ -92,6 +92,8 @@ PATCH_SRCS := $(wildcard patches/s4/*.c)
 PATCH_CFLAGS := -Ipatches/s4/gog
 RT_SRCS += $(PATCH_SRCS)
 RT_OBJS := $(RT_SRCS:%.c=$(BUILD)/rt/%.o)
+# the decoders runtime/inno.c unpacks GOG's offline installer with
+RT_OBJS += $(patsubst %.c,$(BUILD)/%.o,third_party/lzma/LzmaDec.c $(wildcard third_party/tinf/*.c))
 RT_CFLAGS := -Iruntime -Icommon -Ithird_party/stb
 
 # Fonts built into the program: Liberation Sans stands in for Arial (GDI)

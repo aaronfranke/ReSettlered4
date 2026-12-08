@@ -21,6 +21,13 @@ typedef enum {
     T_WELCOME_FOLDER,
     T_CHOOSE_FOLDER,
     T_NO_GAME,              /* %s: the folder */
+    T_CHOOSE_INSTALLER,
+    T_INSTALLER_FILES,      /* the file dialog's filter */
+    T_FOUND_GAME,           /* %s: Heroic or Lutris, %s: the folder */
+    T_USE_FOUND,
+    T_UNPACK_TITLE,
+    T_UNPACK_TEXT,          /* %d of %d MB */
+    T_UNPACK_FAILED,
     T_TRANSLATE_TITLE,
     T_TRANSLATE_TEXT,
     T_TRANSLATE_FAILED,
@@ -58,6 +65,7 @@ typedef enum {
     T_PATCH_SKIP_INTRO_HINT,
     T_TOOLS_TEXT,
     T_CHANGE_FOLDER,
+    T_UNPACK_INSTALLER,
     T_RETRANSLATE,
     T_OPEN_SAVES,
     T_OPEN_DATA,
@@ -108,6 +116,9 @@ bool drawn_roll(Picture *p);
 bool drawn_sheet(Picture *p);
 bool drawn_rod(Picture *p);
 bool drawn_bar(Picture *p, bool pressed);
+
+/* elsewhere.c: a copy another launcher (Heroic, Lutris) installed, and which one */
+bool elsewhere_find_game(char *path, size_t n, const char **found_in);
 
 /* The window: returns the program's exit code once the player quits. */
 int launcher_run(int argc, char **argv);

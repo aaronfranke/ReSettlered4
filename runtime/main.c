@@ -196,6 +196,8 @@ int main(int argc, char **argv)
             log_path = argv[++i];
         else if (!strcmp(a, "-v"))
             opt.verbose++;
+        else if (!strncmp(a, "-psn_", 5))
+            ;                   /* older macOS Finders pass the process serial number */
         else
             usage();
     }

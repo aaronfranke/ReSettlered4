@@ -1,5 +1,11 @@
 /* host.h for Linux and macOS. */
 #define _GNU_SOURCE
+#ifdef __APPLE__
+/* ucontext.h refuses to build without _XOPEN_SOURCE (it also puts the machine context
+ * into ucontext_t); _DARWIN_C_SOURCE keeps the rest of the system's API visible */
+#define _XOPEN_SOURCE 700
+#define _DARWIN_C_SOURCE
+#endif
 #include <dlfcn.h>
 #if defined(__GLIBC__) || defined(__APPLE__)
 #include <execinfo.h>

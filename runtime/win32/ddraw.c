@@ -186,6 +186,14 @@ static uint32_t channel(uint16_t px, uint32_t mask)
     return (v * 255 + max / 2) / max;
 }
 
+static uint32_t surface_bgra(const Surface *s, uint16_t color)
+{
+    uint32_t r = channel(color, RD32(s->pf + 16));
+    uint32_t g = channel(color, RD32(s->pf + 20));
+    uint32_t b = channel(color, RD32(s->pf + 24));
+    return b | g << 8 | r << 16 | 0xff000000u;
+}
+
 /* 16-bit pixels to RGBA8 through a table per format and colour key: the
  * texture cache converts many pixels a frame */
 typedef struct {
@@ -891,9 +899,7 @@ static void surf_Blt(void)
         int x0 = dx0 < 0 ? 0 : dx0, y0 = dy0 < 0 ? 0 : dy0;
         int x1 = dx1 > d->w ? d->w : dx1, y1 = dy1 > d->h ? d->h : dy1;
         if (d->gpu_owned) {
-            uint32_t r = channel(c, RD32(d->pf + 16)), g = channel(c, RD32(d->pf + 20)),
-                     b = channel(c, RD32(d->pf + 24));
-            gpu_fill(d->gpu, x0, y0, x1, y1, b | g << 8 | r << 16 | 0xff000000u);    /* BGRA bytes */
+            gpu_fill(d->gpu, x0, y0, x1, y1, surface_bgra(d, c));
         } else {
             for (int y = y0; y < y1; y++)
                 for (int x = x0; x < x1; x++)
@@ -1013,6 +1019,32 @@ GpuTex *ddraw_gpu_target(uint32_t obj)
     Surface *s = surface_of(obj, "Direct3D render target");
     own_on_gpu(s);
     return s->gpu;
+}
+
+/* A lock would download the scene just to change its outline pixels. */
+bool ddraw_gpu_outline(uint32_t obj, uint32_t rect, uint16_t color)
+{
+    Surface *s = surface_of(obj, "DirectDraw outline");
+    if (!s->gpu_owned)
+        return false;
+
+    int ax = (int32_t)RD(rect), ay = (int32_t)RD(rect + 4);
+    int bx = (int32_t)RD(rect + 8), by = (int32_t)RD(rect + 12);
+    int x0 = ax < bx ? ax : bx, y0 = ay < by ? ay : by;
+    int x1 = ax > bx ? ax : bx, y1 = ay > by ? ay : by;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 >= s->w) x1 = s->w - 1;
+    if (y1 >= s->h) y1 = s->h - 1;
+    if (x0 > x1 || y0 > y1)
+        return true;
+
+    uint32_t bgra = surface_bgra(s, color);
+    gpu_fill(s->gpu, x0, y0, x1 + 1, y0 + 1, bgra);
+    gpu_fill(s->gpu, x0, y1, x1 + 1, y1 + 1, bgra);
+    gpu_fill(s->gpu, x0, y0, x0 + 1, y1 + 1, bgra);
+    gpu_fill(s->gpu, x1, y0, x1 + 1, y1 + 1, bgra);
+    return true;
 }
 
 /* from now on the surface's pixels live on the card */

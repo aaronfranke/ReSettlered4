@@ -39,7 +39,8 @@ copies go through a table the analysis does not see (four entries).
 kinds, a `gap` line for every stretch of 16 bytes or more that is not
 reached, and a `missed` line for every one a pointer in the data names.
 
-Numbers from 2026-12-07 with Capstone 5.0.9.
+Numbers checked on 2026-12-08 with Capstone 5.0.9 after adding the
+selection outline hook.
 
 ## Translated modules
 

@@ -94,6 +94,24 @@ first map (Single Player at 10 s, the map picture at 15 s, start at 21,
 
 The screenshots at 80 s show the same picture.
 
+### Selection rectangle (2026-12-08)
+
+One headless free game at 800x600 with TinyCC and Vulkan through
+lavapipe. A scripted left drag held the same rectangle twice, with
+`gpu_selection_outline` off first and on for the reverse drag.
+
+| Selection outline | fps while held |
+|---|---|
+| Original pixel path | 58 to 65 |
+| GPU fills | 107 to 110 |
+
+The map ran at about 112 fps outside the drags. The original path
+downloaded the full scene for each outline. With GPU fills the trace
+showed no scene downloads during the drag. Both screenshots showed
+the same 1,260 white outline pixels. After release the outline was
+gone and the units were selected. Windowed performance on a physical
+GPU remains to be measured.
+
 ## Desktop: the MP3 decoder and TinyCC's helpers
 
 ### Setup

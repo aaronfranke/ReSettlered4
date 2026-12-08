@@ -223,6 +223,9 @@ the game's own software renderer draws instead. The game's own default
 for a fresh install, landscape on the card and objects in software, reads
 every frame back from the card and is slow, so the runtime always keeps
 the objects on the card whenever the landscape is (`no_render_mix`).
+The selection outline also stays on the card. Set
+`gpu_selection_outline=0` in `settings.ini` to use the original pixel
+path for comparison.
 
 ### Modern resolutions
 

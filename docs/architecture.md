@@ -236,7 +236,9 @@ buffer, which takes the back buffer to the card too) are drawn as quads.
 A `Lock` or `GetDC` on such a surface downloads its pixels into guest
 memory and gives it back to the CPU; the next Direct3D use uploads only
 what the CPU changed (GfxEngine does this every frame with hardware
-landscape and software objects). A blit of such a surface onto itself
+landscape and software objects). The selection outline patch uses the
+same GPU fills as DirectDraw to avoid a scene download during a drag.
+A blit of such a surface onto itself
 (GfxEngine moves its scene while the map scrolls) goes through a
 temporary texture, since one pass cannot read and draw the same one.
 SDL_GPU picks Direct3D 12 on Windows; Vulkan (`SDL_GPU_DRIVER=vulkan`)
@@ -411,6 +413,7 @@ chosen where the code sets its own.
 | Patch | Key | Default | What |
 |---|---|---|---|
 | `render.c` | `software_render` | off | on, or without a card SDL_GPU can use (`render_on_gpu`), GfxEngine is started (`InitEngine`, `RebuildRenderEnvironment`) with the LandscapeHardware and ObjectHardware flags cleared, so the game draws with its own software renderer; the settings stay untouched |
+| `selection.c` | `gpu_selection_outline` | on | draws the selection outline on the scene surface while it is on the card (GfxEngine hook at 0x18c15915) |
 | `scroll.c` | `drag_scroll` | on | dragging with the right button scrolls also when scrolling at the screen border is on, which the game otherwise allows only outside fullscreen (a hook at 0x4c8287) |
 | `scroll.c` | `drag_board` | on | the right button grabs the map as in ReSettlered II: the map follows the pointer, which moves freely and stays where it was let go; the game's scroll mode still runs, so letting go is no right click (hooks at 0x4c82dc, 0x4c8378, 0x4c83cc, 0x4c8762) |
 | `objects.c` | `no_render_mix` | always on | with the landscape on the card the objects go there too (the objects bit of the render flags, hook at 0x4ec3ec); the game writes the flags back into its settings, so `GameSettings.cfg` and the options show it. Without it a fresh data folder would start in the game's own mix, which reads every frame back from the card |

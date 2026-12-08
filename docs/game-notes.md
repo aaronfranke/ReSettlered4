@@ -1092,6 +1092,25 @@ off, by logging every Direct3D call while drawing nothing (2026-12-06):
 (`GetGuiSurfaceDC`/`ReleaseGuiSurfaceDC` in `GfxEngine`). So GDI text
 rendering into a surface is needed early, for the menus.
 
+### Selection rectangle
+
+The map input handler passes its drag bounds at 0x7b65d0 and a white
+16-bit color to `IGfxEngine::DrawRectangle` at 0x4c81ec. That export
+(0x18c06dc0) stores the RECT pointer at 0x18c3905c and the color at
+0x18c39068. A null pointer clears the rectangle.
+
+The renderer in 0x18c11bb0 draws the outline at the end of the scene.
+At 0x18c15915 it has already checked that there is a rectangle, the
+render pass draws it, and hardware rendering is active. EAX holds the
+RECT pointer and ECX the renderer object. The surface wrapper is at
+ECX+0x3c. Its vtable slot +0x1c calls 0x18c04910, which takes the
+DirectDraw surface from wrapper+4 and calls `Lock` at 0x18c04924.
+The Vulkan trace during a drag confirms this call through 0x18c15927
+and a download of the whole 800x600 surface every frame. The pixel
+loops sort the two corners, clip them to the surface and include both
+endpoints. The hardware branch unlocks at 0x18c15a81 and continues at
+0x18c15a8c, where the normal end-of-scene work starts.
+
 ## Menu pictures
 
 Found for the launcher window (2026-12-06), which draws its pages from

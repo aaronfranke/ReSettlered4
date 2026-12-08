@@ -13,6 +13,7 @@ metadata:
 - Native functions call guest callbacks (window procedures, SEH handlers) with `guest_call()`; when it returns false an exception moved control to an outer guest frame and the native must return at once without touching the stack.
 - x87 registers (`fpreg`) are `double` on every host (owner, 2026-12-07), not the 80-bit `long double` of x86-64 Linux: the game sets 24-bit precision itself, Windows and Linux compute alike, and TinyCC's x87 code was slow (Linux 30 to 37 fps). ReSettlered II still differs here.
 - The game sees itself installed at `C:\Settlers4` (cwd starts at `C:\Settlers4\Exe`); `runtime/vfs.c` reads below that root from the user folder first, then the game folder, and writes only to the user folder.
+- GfxEngine locked the hardware scene once per frame to draw the selection outline. The `gpu_selection_outline` patch draws the four edges on that surface before the normal end-of-scene work. The original drawing path is available with `gpu_selection_outline=0`.
 
 **Why:** keeps generated code simple and fast, and every missing piece visible.
 **How to apply:** check CONTINUATION.md for the current state; related: [[project-overview]].

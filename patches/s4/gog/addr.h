@@ -8,6 +8,13 @@
 #define FN_GFX_INIT_ENGINE 18c05220
 #define FN_GFX_REBUILD_RENDER 18c05cd0
 
+/* Selection drawing before Lock: EAX points to the RECT, ECX to the renderer. */
+#define HOOK_SELECTION_OUTLINE 18c15915
+#define SELECTION_OUTLINE_DONE 0x18c15a8cu
+#define SELECTION_COLOR 0x18c39068u
+#define GFX_SCENE_WRAPPER 0x3cu
+#define GFX_WRAPPER_SURFACE 4u
+
 /* the right-button drag in the map's input handler: the test whether dragging may scroll
  * (BorderScroll off, or not fullscreen), and where dragging goes on (a config hook) */
 #define HOOK_DRAG_SCROLL_TEST 004c8287

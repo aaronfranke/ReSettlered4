@@ -218,6 +218,7 @@ bool ddraw_is_texture(uint32_t obj);
 struct GpuTex *ddraw_gpu_target(uint32_t obj);
 struct GpuTex *ddraw_gpu_texture(uint32_t obj);
 bool ddraw_load(uint32_t dst, int dx, int dy, uint32_t src, uint32_t rect);
+bool ddraw_gpu_outline(uint32_t obj, uint32_t rect, uint16_t color);
 /* post a message to the active top-level window (input from the host) */
 void window_post(uint32_t msg, uint32_t wp, uint32_t lp);
 /* host mouse input in display mode pixels; button 0 left, 1 right, 2 middle */

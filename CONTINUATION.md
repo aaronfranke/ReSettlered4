@@ -36,6 +36,9 @@ Graphics settings (`docs/graphics.md`), both always on and off the
 Patches page since the owner's decision of 2026-12-07: `no_render_mix`
 keeps a fresh data folder out of the slow mix of hardware landscape and
 software objects (5 against about 370 fps on the laptop).
+`gpu_selection_outline` keeps the map on the card while the player
+drags a selection box. Set it to 0 to compare with the original path.
+`docs/tests/performance.md` records the headless Vulkan comparison.
 `modern_display` rebuilds the in-game graphics panel: the monitor's sizes, fullscreen, borderless or window, one
 renderer switch. Apply changes the size at once in a running game, the
 game's own way; that needed the 16-bit pixel format in the runtime's

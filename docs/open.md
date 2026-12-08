@@ -86,6 +86,9 @@ is the current one. Tick a box in the commit that finishes it.
       the default, software as the fallback
 - [x] Tested with Direct3D 12 and Vulkan in a window, scrolling, the
       small view's zoom, the first Roman mission
+- [x] Draw the drag-selection outline on the card without downloading
+      the scene each frame
+- [ ] Check drag-selection frame times on a physical GPU in a game window
 - [ ] Metal (needs a Mac)
 - [ ] More maps and missions on the card
 - [ ] Does the game draw settlers between simulation ticks, or does a

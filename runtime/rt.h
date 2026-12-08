@@ -291,7 +291,8 @@ void video_gpu_freed(GpuTex *t);
 void video_pump(void);
 void video_show_cursor(bool show);
 /* the launcher's Patches page in the game's window until it is left (patches/s4/menu.c) */
-void video_patches_page(void);
+void video_game_menu(void);
+void video_apply_vsync(void);    /* the vsync setting on the game window, at once */
 /* SetCursorPos: the host pointer to a display mode pixel */
 void video_warp_mouse(int x, int y);
 /* --screenshot: the last frame as a BMP file (at exit and on a stop) */

@@ -26,6 +26,8 @@ typedef enum {
     PAGE_PATCHES,
     PAGE_TOOLS,
     PAGE_UPDATE,
+    PAGE_GAME_MENU,             /* ReSettlered IV's menu in the game: settings and patches */
+    PAGE_GAME_SETTINGS,         /* the settings that apply at once, in the game */
 } Page;
 
 static Page page;
@@ -1087,16 +1089,15 @@ static void page_main(bool *quit)
 
 static float sub_y;
 
-static void sub_page(Text title, const char *text)
+static void sub_page(const char *t, const char *text)
 {
     if (pics.ok) {
         ui_image(pics.sub, 0, 0, UI_W, UI_H);
-        const char *t = tr(title);
         ui_text(FONT_PAGE, (UI_W - ui_text_width(FONT_PAGE, t)) / 2, 45, UI_TEXT, t);
         sub_y = 112 + ui_paragraph(FONT_BODY, 90, 112, UI_W - 180, UI_TEXT, text) + 18;
         return;
     }
-    float y = ui_frame(SUB_X, SUB_Y, SUB_W, SUB_H, tr(title));
+    float y = ui_frame(SUB_X, SUB_Y, SUB_W, SUB_H, t);
     sub_y = y + 6 + ui_paragraph(FONT_BODY, SUB_X + 40, y, SUB_W - 80, UI_TEXT, text) + 14;
 }
 
@@ -1115,8 +1116,9 @@ static bool gem(int side)
     return ui_picture_button(side ? 679 : 512, 516, 43, 65, pics.gem[side][0], pics.gem[side][1], "") && !busy();
 }
 
-/* back to the main page: the left gem, as on the game's own pages (owner, 2026-12-07) */
-static void back_button(void)
+/* back to the main page (in the game: to ReSettlered IV's menu, or out of it): the left gem,
+ * as on the game's own pages (owner, 2026-12-07) */
+static void back_button(Page to)
 {
     bool hit;
     if (pics.ok) {
@@ -1128,13 +1130,31 @@ static void back_button(void)
     }
     if ((hit || ui_key(SDLK_ESCAPE)) && !busy()) {
         status[0] = 0;
-        page = PAGE_MAIN;
+        page = to;
+    }
+}
+
+/* Show frame rate and VSync, on the launcher's Settings page and on the game's own one; the
+ * game reads both while it runs (video.c) */
+static void live_settings(bool in_the_game)
+{
+    char label[160];
+    bool fps = settings_get(SET_SHOW_FPS, 0);
+    snprintf(label, sizeof label, tr(T_SET_FPS), tr(fps ? T_ON : T_OFF));
+    if (sub_button(label))
+        settings_set(SET_SHOW_FPS, !fps);
+    bool vsync = settings_get(SET_VSYNC, 1);
+    snprintf(label, sizeof label, tr(T_SET_VSYNC), tr(vsync ? T_ON : T_OFF));
+    if (sub_button(label)) {
+        settings_set(SET_VSYNC, !vsync);
+        if (in_the_game)
+            video_apply_vsync();
     }
 }
 
 static void page_settings(void)
 {
-    sub_page(T_SETTINGS, tr(T_SETTINGS_TEXT));
+    sub_page(tr(T_SETTINGS), tr(T_SETTINGS_TEXT));
     char label[160];
     if (sub_button(tr(T_SET_LANGUAGE)))
         language_open = true;
@@ -1151,10 +1171,7 @@ static void page_settings(void)
     snprintf(label, sizeof label, tr(T_SET_LOG), tr(logs[log]));
     if (sub_button(label))
         settings_set(SET_LOG, (log + 1) % 3);
-    bool fps = settings_get(SET_SHOW_FPS, 0);
-    snprintf(label, sizeof label, tr(T_SET_FPS), tr(fps ? T_ON : T_OFF));
-    if (sub_button(label))
-        settings_set(SET_SHOW_FPS, !fps);
+    live_settings(false);
     static const Text channels[] = {T_OFF, T_UPD_STABLE, T_UPD_NIGHTLY};
     int ch = update_channel();
     snprintf(label, sizeof label, tr(T_SET_UPDATES), tr(channels[ch]));
@@ -1164,7 +1181,7 @@ static void page_settings(void)
         if (update_packaged())
             update_check(ch, data_dir);
     }
-    back_button();
+    back_button(PAGE_MAIN);
 }
 
 /* the technical patches are under Settings; the patches in pages, turned with the gems of
@@ -1179,7 +1196,7 @@ static void leave_patches(void)
 {
     status[0] = 0;
     patches_page = 0;
-    page = PAGE_MAIN;
+    page = in_game ? PAGE_GAME_MENU : PAGE_MAIN;
 }
 
 static const struct {
@@ -1287,7 +1304,7 @@ static void page_patches(void)
         snprintf(count, sizeof count, "%d / %d", patches_page + 1, pages);
         ui_text(FONT_SMALL, 617 - ui_text_width(FONT_SMALL, count) / 2, 540, UI_TEXT, count);
     } else {
-        sub_page(T_PATCHES, intro);
+        sub_page(tr(T_PATCHES), intro);
         float x = SUB_X + 50, w = SUB_W - 100, y = sub_y;
         ui_gold(FONT_PAGE, x, y, tr(T_GROUP_COMFORT));
         y += ui_line_height(FONT_PAGE) + 10;
@@ -1315,9 +1332,29 @@ static void page_patches(void)
     }
 }
 
+/* ReSettlered IV's menu, from the button on the game's main menu (owner, 2026-12-08) */
+static void page_game_menu(void)
+{
+    sub_page("ReSettlered IV", tr(T_GAME_MENU_TEXT));
+    if (sub_button(tr(T_SETTINGS)))
+        page = PAGE_GAME_SETTINGS;
+    if (sub_button(tr(T_PATCHES))) {
+        patches_page = 0;
+        page = PAGE_PATCHES;
+    }
+    back_button(PAGE_MAIN);
+}
+
+static void page_game_settings(void)
+{
+    sub_page(tr(T_SETTINGS), tr(T_GAME_SETTINGS_TEXT));
+    live_settings(true);
+    back_button(PAGE_GAME_MENU);
+}
+
 static void page_tools(void)
 {
-    sub_page(T_TOOLS, tr(T_TOOLS_TEXT));
+    sub_page(tr(T_TOOLS), tr(T_TOOLS_TEXT));
     if (sub_button(tr(T_CHANGE_FOLDER)))
         open_dialog(false);
     if (sub_button(tr(T_UNPACK_INSTALLER)))
@@ -1346,7 +1383,7 @@ static void page_tools(void)
             say("%s", tr(T_UPDATE_SELF_BUILT));
         }
     }
-    back_button();
+    back_button(PAGE_MAIN);
 }
 
 static void draw_modal(void)
@@ -1439,6 +1476,8 @@ int launcher_run(int argc, char **argv)
         case PAGE_PATCHES: page_patches(); break;
         case PAGE_TOOLS: page_tools(); break;
         case PAGE_UPDATE: page_update(); break;
+        case PAGE_GAME_MENU:
+        case PAGE_GAME_SETTINGS: page = PAGE_MAIN; break;   /* only in the game's window */
         }
         if (language_open && !modal.open)
             language_window();
@@ -1458,9 +1497,10 @@ int launcher_run(int argc, char **argv)
     return 0;
 }
 
-/* The Patches page in the game's window (from the main menu, patches/s4/menu.c), drawn and
- * clicked until it is left; wait lets the game's other threads run between frames. */
-void launcher_patches_page(SDL_Window *w, SDL_Renderer *r, void (*wait)(void))
+/* ReSettlered IV's menu in the game's window (from the main menu, patches/s4/menu.c), with its
+ * Settings and Patches pages, drawn and clicked until it is left; wait lets the game's other
+ * threads run between frames. */
+void launcher_game_menu(SDL_Window *w, SDL_Renderer *r, void (*wait)(void))
 {
     if (!in_game) {
         in_game = true;
@@ -1471,29 +1511,35 @@ void launcher_patches_page(SDL_Window *w, SDL_Renderer *r, void (*wait)(void))
     snprintf(game_path, sizeof game_path, "%s", opt.game_dir);
     choose_language();
     if (!ui_attach(w, r)) {
-        rt_log("the Patches page: no fonts on the game's renderer");
+        rt_log("the ReSettlered IV menu: no fonts on the game's renderer");
         ui_detach();
         return;
     }
     load_pictures();
-    page = PAGE_PATCHES;
+    page = PAGE_GAME_MENU;
     patches_page = 0;
     status[0] = 0;
-    while (page == PAGE_PATCHES) {
+    /* PAGE_MAIN: back in the game */
+    while (page != PAGE_MAIN) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 /* the game decides what closing means once the page is gone */
                 SDL_PushEvent(&e);
-                leave_patches();
+                page = PAGE_MAIN;
                 break;
             }
             ui_event(&e);
         }
-        if (page != PAGE_PATCHES)
+        if (page == PAGE_MAIN)
             break;
         ui_begin();
-        page_patches();
+        if (page == PAGE_PATCHES)
+            page_patches();
+        else if (page == PAGE_GAME_SETTINGS)
+            page_game_settings();
+        else
+            page_game_menu();
         ui_end();
         wait();
     }

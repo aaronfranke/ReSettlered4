@@ -219,6 +219,10 @@ is the current one. Tick a box in the commit that finishes it.
       itself. Tested headless and offscreen: the button above Exit, Exit
       with its wood, a click opens the page. Open: the owner's test on a
       real screen, the restart
+- [x] ReSettlered IV's menu in the game (owner, 2026-12-08): the button
+      says ReSettlered IV and leads to Settings (Show frame rate, VSync,
+      applied at once) and Patches; VSync on by default against tearing.
+      Built; not tried in a window yet, the owner tests
 - [ ] With all twelve rows of the column in use (menu state 15) there is
       no row for Patches and the button stays hidden
 - [x] The Patches page on the game's parchment, in ink (owner, 2026-12-07:

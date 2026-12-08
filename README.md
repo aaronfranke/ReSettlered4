@@ -57,7 +57,7 @@ the zip shows the release's page.
 | The side panel above 1024 lines | its last box, with the small view, grows to the screen's bottom |
 | Game language (all languages of the copy the runtime can show) | works; chosen in the launcher |
 | ReSettlered IV's line (system, revision) on the game's main menu, above its copyright | works |
-| Patches from the game's main menu (a button above Exit) | built, the owner tests |
+| ReSettlered IV's menu from the game's main menu (a button above Exit): Settings (frame rate, VSync) and Patches | built, the owner tests |
 | Patches page in the launcher | works |
 | Launcher window (`make tcc`): game folder, translation, GCC step, Play, Settings, Patches, Tools | works on Windows; offscreen on Linux |
 | GOG's offline installer as the source, unpacked by the launcher; a copy Heroic or Lutris installed offered | built; unpacked, translated and shown on macOS with the real installer, not yet on Windows and Linux |
@@ -254,8 +254,10 @@ rebuilt graphics panel speaks every one of these languages too.
 
 The launcher's Patches page lists every change to the game that a player
 switches, written on the game's parchment and turned with its gems. The
-game's main menu has the same page behind its Patches button, above Exit;
-there a change applies at once, and one that needs a restart offers it.
+game's main menu has a ReSettlered IV button above Exit, which leads to
+the same page and to the settings that apply at once (Show frame rate,
+VSync); there a change applies at once, and one that needs a restart
+offers it.
 What is not ticked plays as in the original.
 The list is in `runtime/patchlist.h`; `--set KEY=0` or `1` overrides it
 for one start.

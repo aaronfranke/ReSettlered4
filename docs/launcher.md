@@ -301,10 +301,16 @@ Nothing derived from the game is distributed, as with the repository.
      downloading and starting the stand-in installer with the arguments
      above, the launcher quitting.
 7. **The game's pictures** behind the pages, and the Patches page inside
-   the game (built 2026-12-07; owner: only Patches, no settings page in
-   the game). A Patches button above Exit in the game's main menu
-   (`patches/s4/menu.c`) calls `video_patches_page`, which hands the
-   game's window and renderer to `launcher_patches_page`: `ui_attach`
+   the game (built 2026-12-07; owner then: only Patches, no settings page
+   in the game). Since 2026-12-08 (owner) the button above Exit in the
+   game's main menu (`patches/s4/menu.c`) says ReSettlered IV and opens
+   ReSettlered IV's menu: Settings, with what applies at once (Show
+   frame rate and VSync, the same buttons as on the launcher's Settings
+   page; VSync is the `vsync` setting, on unless switched off, applied
+   with `video_apply_vsync`), and Patches, the page described here; the
+   gem leads back from each page to the menu and from the menu to the
+   game. The button calls `video_game_menu`, which hands the game's
+   window and renderer to `launcher_game_menu`: `ui_attach`
    draws on them without the logical presentation, the page runs its
    own loop and lets the game's other threads run between frames, and
    the game's last frame comes back when the page is left with the gem

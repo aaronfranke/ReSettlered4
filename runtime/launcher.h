@@ -50,6 +50,9 @@ typedef enum {
     T_RENDER_SOFTWARE,
     T_SET_LOG,              /* %s: T_LOG_NORMAL, T_LOG_DETAILED or T_LOG_EVERYTHING */
     T_SET_FPS,              /* %s: T_ON or T_OFF */
+    T_SET_VSYNC,            /* %s: T_ON or T_OFF */
+    T_GAME_MENU_TEXT,       /* ReSettlered IV's menu in the game */
+    T_GAME_SETTINGS_TEXT,
     T_ON,
     T_LOG_NORMAL,
     T_LOG_DETAILED,
@@ -124,9 +127,9 @@ bool elsewhere_find_game(char *path, size_t n, const char **found_in);
 
 /* The window: returns the program's exit code once the player quits. */
 int launcher_run(int argc, char **argv);
-/* the Patches page in the game's own window (video_patches_page) */
+/* ReSettlered IV's menu in the game's own window, settings and patches (video_game_menu) */
 struct SDL_Window;
 struct SDL_Renderer;
-void launcher_patches_page(struct SDL_Window *w, struct SDL_Renderer *r, void (*wait)(void));
+void launcher_game_menu(struct SDL_Window *w, struct SDL_Renderer *r, void (*wait)(void));
 
 #endif

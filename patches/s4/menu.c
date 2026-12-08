@@ -1,7 +1,8 @@
 /* The game's main menu, as ReSettlered II's patches/s2/name.c and options.c do it (owner,
  * 2026-12-07): "ReSettlered IV - Windows x86_64 - <revision> - for The Settlers IV Gold Edition"
- * one line above the copyright line, as the launcher shows it, and a Patches button above Exit
- * that opens the launcher's Patches page in the game's window. Both are controls added to
+ * one line above the copyright line, as the launcher shows it, and a ReSettlered IV button above
+ * Exit that opens ReSettlered IV's menu in the game's window: settings that apply at once and
+ * the Patches page (owner, 2026-12-08; until then the button was Patches). Both are controls added to
  * dialog 0 of a copy of the menus' GUI set, so they get the game's font, pictures and click
  * sound. Always on. */
 #include <stdio.h>
@@ -142,7 +143,7 @@ static void place_patches(uint32_t menu)
             last = r;
     }
     bool room = last >= 0 && last + 1 < ROWS;
-    gui(IMP_GUI_SET_TEXT, patches_id, guest_text(&patches_text, 16, "Patches"));
+    gui(IMP_GUI_SET_TEXT, patches_id, guest_text(&patches_text, 16, "ReSettlered IV"));
     gui(IMP_GUI_VISIBILITY, patches_id, room);
     if (!room)
         return;
@@ -171,7 +172,7 @@ MOD_REPLACE(FN_MAIN_MENU)
     cpu.last_ret = last_ret;
 }
 
-/* a click on Patches: the game's click, then the page until it is left */
+/* a click on ReSettlered IV: the game's click, then its menu until it is left */
 MOD_REPLACE(FN_MENU_EVENT)
 {
     if (!patches_id || RD(GUI_SET) != to_set || ARG(0) != MENU_EVENT_CLICK || (ARG(1) & 0xffff) != patches_id) {
@@ -181,7 +182,7 @@ MOD_REPLACE(FN_MENU_EVENT)
     PUSH32(MENU_SOUND_CLICK);
     guest_call(FN_MENU_SOUND);
     ESP += 4;
-    video_patches_page();
+    video_game_menu();
     MOD_RETURN(0, 1);
 }
 

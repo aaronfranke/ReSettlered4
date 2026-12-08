@@ -55,6 +55,8 @@ enum { DISPLAY_FULLSCREEN, DISPLAY_BORDERLESS, DISPLAY_WINDOW };
 
 /* the frame rate and frame times in the game window's top left corner (video.c) */
 #define SET_SHOW_FPS "show_fps"
+/* the game window waits for the display's refresh, against tearing; on unless switched off (video.c) */
+#define SET_VSYNC "vsync"
 
 static inline int patch_get(PatchId p) { return settings_get(patch_defs[p].key, patch_defs[p].fallback); }
 static inline bool patch_on(PatchId p) { return patch_get(p) != 0; }

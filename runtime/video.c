@@ -184,6 +184,7 @@ void video_set_mode(int w, int h)
         }
         if (!renderer)
             fatal("SDL renderer: %s", SDL_GetError());
+        video_apply_vsync();
         video_show_cursor(cursor_shown);
         /* WM_CHAR for typed text (player names, chat) */
         SDL_StartTextInput(window);
@@ -605,7 +606,7 @@ static void show_last_frame(void)
     present();
 }
 
-/* the game pumps its queue every frame, so a test run ends there (or on the Patches page) */
+/* the game pumps its queue every frame, so a test run ends there (or in the ReSettlered IV menu) */
 static void end_test_run(void)
 {
     if (opt.exit_after_ms && SDL_GetTicks() >= opt.exit_after_ms) {
@@ -621,20 +622,27 @@ static void page_wait(void)
     thread_wait(host_time_us() + 16000, NULL, NULL);
 }
 
-void video_patches_page(void)
+void video_game_menu(void)
 {
     if (!window) {
-        rt_log("the Patches page needs a window");
+        rt_log("the ReSettlered IV menu needs a window");
         return;
     }
-    rt_log("the Patches page opens");
+    rt_log("the ReSettlered IV menu opens");
     SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
     SDL_ShowCursor();
-    launcher_patches_page(window, renderer, page_wait);
+    launcher_game_menu(window, renderer, page_wait);
     video_show_cursor(cursor_shown);
     SDL_SetRenderLogicalPresentation(renderer, mode_w, mode_h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     show_last_frame();
-    rt_log("the Patches page closed");
+    rt_log("the ReSettlered IV menu closed");
+}
+
+void video_apply_vsync(void)
+{
+    int on = settings_get(SET_VSYNC, 1) != 0;
+    if (renderer && !SDL_SetRenderVSync(renderer, on))
+        rt_log("vsync %s: %s", on ? "on" : "off", SDL_GetError());
 }
 
 void video_show_cursor(bool show)

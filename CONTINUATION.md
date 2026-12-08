@@ -63,9 +63,11 @@ headless, also from the packaged app. The CI's new `macos` job builds a
 DMG for arm64 and one for Intel (x86_64, untried on a real Mac); the package brings Homebrew's clang and ld64.lld for the hot module
 (`tools/clang-bundle.sh`); a real window with Metal is untried.
 
-The game's main menu has a Patches button above Exit (`patches/s4/menu.c`)
-that opens the launcher's Patches page in the game's window; a patch read
-only at the start offers a restart. The Patches page is written on the
+The game's main menu has a ReSettlered IV button above Exit
+(`patches/s4/menu.c`) that opens ReSettlered IV's menu in the game's
+window: Settings (Show frame rate, VSync, applied at once) and the
+launcher's Patches page; a patch read only at the start offers a restart.
+VSync is on by default (`vsync`), against tearing. The Patches page is written on the
 game's parchment. The 800x600 menus are scaled into the chosen size. A
 build from uncommitted changes translates once per build, no longer at
 every start. Built and seen headless and offscreen; the owner tests on a
@@ -277,7 +279,7 @@ The runtime stops loudly at the first thing it cannot do
 | `runtime/win32/` | KERNEL32, USER32 (`window.c`, `user32.c`), GDI32, DirectDraw, Direct3D, DirectSound, the registry, SEH, COM |
 | `runtime/launcher.c`, `ui.c`, `drawn.c`, `s4pics.c` | the launcher window, its drawing, the game's menu pictures |
 | `runtime/inno.c`, `elsewhere.c` | GOG's offline installer unpacked; a copy Heroic or Lutris installed |
-| `runtime/mod.c`, `patches/s4/` | patches (`drag_scroll`, `drag_board`, `skip_intro`, `software_render`, `game_language`; always on: `no_render_mix`, `modern_display` and `menu`, the line and the Patches button on the main menu), addresses in `patches/s4/gog/addr.h` |
+| `runtime/mod.c`, `patches/s4/` | patches (`drag_scroll`, `drag_board`, `skip_intro`, `software_render`, `game_language`; always on: `no_render_mix`, `modern_display` and `menu`, the line and the ReSettlered IV button on the main menu), addresses in `patches/s4/gog/addr.h` |
 | `runtime/update.c` | the launcher's updates from GitHub, as in ReSettlered II |
 | `tools/` | `package.sh`, `gcc-bundle.sh`, `hot-module.sh`, `hotlist.py`, `pescan.py`, `logo.py`, `shaders.py` |
 | `packaging/`, `.github/workflows/build.yml` | installer, README and licences for players; CI |

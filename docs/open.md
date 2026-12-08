@@ -274,8 +274,13 @@ is the current one. Tick a box in the commit that finishes it.
   - [ ] The packaged app on a Mac without the Xcode tools (TinyCC there)
   - [ ] The first CI run of the macOS job, and an update from one DMG to
         the next
-  - [ ] GCC for the hot module (none in the package; about 45 against
-        120 fps on Windows without it)
+  - [x] A compiler for the hot module (owner, 2026-12-08: clang in the
+        package): Homebrew's clang and ld64.lld in `clang/`
+        (`tools/clang-bundle.sh`), linked with `-undefined dynamic_lookup`
+        and a `libSystem.tbd` stub the program writes. Built, loaded and
+        run with Apple's clang and ld in its place on the owner's Mac
+  - [ ] The bundled clang and lld themselves: the CI's smoke test, then a
+        Mac without Apple's tools (Gatekeeper on the tools inside the app)
   - [ ] The Intel DMG run on an Intel Mac (never tried; TinyCC's x86-64
         Mach-O target)
 - [ ] Android, experimental (as in ReSettlered II: TinyCC only)

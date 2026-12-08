@@ -52,11 +52,14 @@ static const struct {
 #undef G
 #undef V
 
-/* what the hot module takes from the C library (ucrtbase.dll on Windows): runtime/tcclibc's */
+#ifdef _WIN32
+/* what the hot module takes from the C library (ucrtbase.dll on Windows): runtime/tcclibc's;
+ * elsewhere the process's C library supplies them when the module is loaded */
 static const char *const crt_imports[] = {
     "memcpy", "memmove", "memset", "memcmp", "fabs", "floor", "ceil", "trunc", "nearbyint", "sqrt", "sin", "cos",
     "tan", "atan2", "exp2", "log2", "remainder", "frexp", "ldexp", "scalbn", "ilogb",
 };
+#endif
 
 static void on_error(void *opaque, const char *msg)
 {
@@ -299,11 +302,19 @@ static GuestFn hot_fn(const HotModule *hot, uint32_t addr)
 #endif
 
 /* the gcc shipped next to the program (tools/gcc-bundle.sh) */
-static bool gcc_here(char *bin, size_t n)
+/* the compiler the package brings for the hot module: gcc, on macOS clang with ld64.lld
+ * (tools/gcc-bundle.sh, tools/clang-bundle.sh) */
+#ifdef __APPLE__
+#define CC_NAME "clang"
+#else
+#define CC_NAME "gcc"
+#endif
+
+static bool compiler_here(char *bin, size_t n)
 {
-    snprintf(bin, n, "%sgcc/bin/", SDL_GetBasePath());
+    snprintf(bin, n, "%s" CC_NAME "/bin/", SDL_GetBasePath());
     char path[1200];
-    snprintf(path, sizeof path, "%sgcc" EXE_SUFFIX, bin);
+    snprintf(path, sizeof path, "%s" CC_NAME EXE_SUFFIX, bin);
     return exists(path);
 }
 
@@ -311,7 +322,7 @@ bool module_hot_wanted(const char *gen)
 {
     char bin[1100], path[2048];
     snprintf(path, sizeof path, "%s/hot/link.c", gen);
-    if (!gcc_here(bin, sizeof bin) || !exists(path) || stamped(gen, "failed.txt"))
+    if (!compiler_here(bin, sizeof bin) || !exists(path) || stamped(gen, "failed.txt"))
         return false;
     snprintf(path, sizeof path, "%s/%s", gen, HOT_FILE);
     return !exists(path) || !stamped(gen, "built.txt");
@@ -392,7 +403,7 @@ static int SDLCALL compile_files(void *data)
     HotJob *j = data;
     for (int i; !SDL_GetAtomicInt(&j->failed) && (i = SDL_AddAtomicInt(&j->next, 1)) < j->nfiles;) {
         char gcc[1200], b[1200], inc[1200], rt[1200], hot[2048], src[2048], obj[2048];
-        snprintf(gcc, sizeof gcc, "%sgcc" EXE_SUFFIX, j->bin);
+        snprintf(gcc, sizeof gcc, "%s" CC_NAME EXE_SUFFIX, j->bin);
         snprintf(b, sizeof b, "-B%s", j->bin);
         snprintf(inc, sizeof inc, "%s/include", j->tcc);
         snprintf(rt, sizeof rt, "-I%s/runtime", j->tcc);
@@ -406,6 +417,10 @@ static int SDLCALL compile_files(void *data)
                               "-fwrapv", "-w", "-DS4R_HOT_MODULE", gen_inc, hot, rt,
 #ifndef _WIN32
                               "-fPIC",
+#endif
+#ifdef __APPLE__
+                              /* no SDK: every Mac compiles alike, with or without Apple's tools */
+                              "-isysroot", j->tcc,
 #endif
                               "-c", "-o", obj, src, NULL};
         char err[1024];
@@ -452,8 +467,8 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
 {
     uint64_t t0 = host_time_us();
     char bin[1100], tcc[1100], dir[2048], obj[2048], out[2048], tmp[2100];
-    if (!gcc_here(bin, sizeof bin)) {
-        snprintf(err, errsz, "no gcc in %sgcc", SDL_GetBasePath());
+    if (!compiler_here(bin, sizeof bin)) {
+        snprintf(err, errsz, "no " CC_NAME " in %s" CC_NAME, SDL_GetBasePath());
         return false;
     }
     snprintf(tcc, sizeof tcc, "%stcc", SDL_GetBasePath());
@@ -496,15 +511,32 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
     const char **args = calloc((size_t)j.nfiles + 16, sizeof *args);
     char **objs = calloc((size_t)j.nfiles, sizeof *objs);
     char gcc[1200], b[1200];
-    snprintf(gcc, sizeof gcc, "%sgcc" EXE_SUFFIX, bin);
+    snprintf(gcc, sizeof gcc, "%s" CC_NAME EXE_SUFFIX, bin);
     snprintf(b, sizeof b, "-B%s", bin);
     int na = 0;
     args[na++] = gcc;
     args[na++] = b;
     args[na++] = "-nostdlib";
     args[na++] = "-shared";
+#ifdef __APPLE__
+    /* the program's functions are found when the module is loaded, as on Linux */
+    args[na++] = "-fuse-ld=lld";
+    args[na++] = "-Wl,-undefined,dynamic_lookup";
+    args[na++] = "-isysroot";
+    args[na++] = tcc;
+    /* a dylib must link libSystem, and a Mac without Apple's tools has no SDK to name
+     * it: a text stub does, its functions come with dynamic_lookup */
+    char system_lib[2100], system_dir[2100];
+    snprintf(system_lib, sizeof system_lib, "%s/libSystem.tbd", obj);
+    snprintf(system_dir, sizeof system_dir, "-L%s", obj);
+    write_text(system_lib, "--- !tapi-tbd\ntbd-version: 4\ntargets: [ x86_64-macos, arm64-macos ]\n"
+                           "install-name: '/usr/lib/libSystem.B.dylib'\ncurrent-version: 1351\n...\n");
+    args[na++] = system_dir;
+    args[na++] = "-lSystem";
+#else
     /* the bundle has no LTO plugin */
     args[na++] = "-fno-use-linker-plugin";
+#endif
 #ifdef _WIN32
     args[na++] = "-Wl,-e,DllMainCRTStartup";
 #endif
@@ -560,7 +592,7 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
     free(stamp);
     SDL_SetAtomicInt(&hot_done, hot_total);
     if (ok)
-        rt_log("gcc compiled the hot functions into %s on %d cores in %llu ms", out, jobs,
+        rt_log(CC_NAME " compiled the hot functions into %s on %d cores in %llu ms", out, jobs,
                (unsigned long long)((host_time_us() - t0) / 1000));
     else
         rt_log("the hot module was not built, TinyCC compiles everything: %s", err);

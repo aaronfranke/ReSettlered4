@@ -94,7 +94,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Packages
-        run: brew install pkgconf ninja
+        # llvm and lld: the clang the package brings for the hot module (tools/clang-bundle.sh)
+        run: brew install pkgconf ninja llvm lld
       - id: sdl-cache
         uses: actions/cache@v6
         with:

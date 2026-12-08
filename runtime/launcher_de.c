@@ -34,7 +34,7 @@ const char *const launcher_de[T_COUNT] = {
         "ändert.",
     [T_TRANSLATE_FAILED] = "Das Spiel ließ sich nicht übersetzen.",
     [T_HOT_TITLE] = "Das Spiel wird optimiert",
-    [T_HOT_TEXT] = "GCC optimiert das übersetzte Spiel: %d von %d.",
+    [T_HOT_TEXT] = "%s optimiert das übersetzte Spiel: %d von %d.",
     [T_HOT_FAILED] = "Der schnellere Code ließ sich nicht bauen. Das Spiel läuft, nur langsamer.",
     [T_TRANSLATED] = "Das Spiel ist neu übersetzt.",
     [T_PLAY] = "Spielen",

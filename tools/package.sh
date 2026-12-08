@@ -9,7 +9,8 @@
 #            (packaging/windows/installer.iss)
 #   Linux    OUTDIR/ReSettlered4-VERSION-linux-x86_64.tar.gz
 #   macOS    OUTDIR/ReSettlered4-VERSION-macos-ARCH.dmg (arm64 or x86_64), with
-#            ReSettlered4.app in it; no GCC yet, TinyCC compiles all of the game
+#            ReSettlered4.app in it; clang and ld64.lld (Homebrew's llvm and lld)
+#            build the hot module there
 #
 # Only the program for players goes in: it holds no code of the game and
 # translates the player's copy on their machine. Never pack the program of
@@ -92,6 +93,23 @@ bundle_gcc() (
         -o "hot.$suffix" hot.o "${link_flags[@]}"
 )
 
+# the hot module's compiler on macOS (tools/clang-bundle.sh), tried on a module that calls
+# into the program as the real one does
+bundle_clang() (
+    local dir=$1 bin=$1/clang/bin smoke
+    "$root/tools/clang-bundle.sh" "$dir/clang" "$dir/licenses/clang"
+    smoke=$(mktemp -d)
+    trap 'rm -rf "$smoke"' EXIT
+    cd "$smoke"
+    printf 'extern int rt_smoke(void);\nint hot_smoke(void) { return rt_smoke() + 42; }\n' > hot.c
+    "$bin/clang" -isysroot "$dir/tcc" -nostdinc -O1 -fPIC -c hot.c -o hot.o
+    # the libSystem stub module_tcc.c writes
+    printf -- "--- !tapi-tbd\ntbd-version: 4\ntargets: [ x86_64-macos, arm64-macos ]\n%s\n%s\n...\n" \
+        "install-name: '/usr/lib/libSystem.B.dylib'" "current-version: 1351" > libSystem.tbd
+    "$bin/clang" -isysroot "$dir/tcc" -nostdlib -shared -fuse-ld=lld -Wl,-undefined,dynamic_lookup \
+        -L. -lSystem -o hot.so hot.o
+)
+
 case $system in
 windows)
     dir=$out/ReSettlered4
@@ -158,6 +176,7 @@ macos)
     resources "$app/Contents/Resources"
     licenses "$app/Contents/Resources"
     cp "$root/assets/icon.icns" "$app/Contents/Resources/ReSettlered4.icns"
+    bundle_clang "$app/Contents/Resources"
     short=${version#v}
     [[ $short =~ ^[0-9]+(\.[0-9]+)*$ ]] || short=0.0.0
     sed -e "s/@VERSION@/$version/" -e "s/@SHORT_VERSION@/$short/" \

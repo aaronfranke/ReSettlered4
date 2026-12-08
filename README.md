@@ -67,7 +67,7 @@ the zip shows the release's page.
 | Map editor | not supported |
 | Windows 11 (x86-64, built with MSYS2) | tested; the owner plays it |
 | Linux | both programs build and run (Fedora Aurora 45); a real graphics driver with the package not tried yet |
-| macOS (Apple Silicon; Intel built by the CI, untried) | both programs build; the TinyCC build reaches the game's main menu headless, the DMGs are built by the CI; a real window, Metal and play not tried yet, and no GCC step (TinyCC compiles all of the game) |
+| macOS (Apple Silicon; Intel built by the CI, untried) | both programs build; the TinyCC build reaches the game's main menu headless, the DMGs are built by the CI and bring clang for the optimizing step (Homebrew's llvm and lld) in place of GCC; a real window, Metal and play not tried yet |
 
 Supported executable, version 2.50.1516 of the Gold edition:
 
@@ -135,10 +135,10 @@ build/resettlered4 -g orig
 ### macOS
 
 With the Xcode command line tools (`xcode-select --install`) and
-[Homebrew](https://brew.sh/) (`brew install sdl3 pkgconf`), `make tcc`
+[Homebrew](https://brew.sh/) (`brew install sdl3 pkgconf llvm lld`), `make tcc`
 builds `build/resettlered4-tcc` on Apple Silicon; `tools/package.sh`
-makes the DMG. The package has no GCC yet, so TinyCC compiles all of the
-game at every start.
+makes the DMG, with Homebrew's clang and ld64.lld for the hot module
+(`tools/clang-bundle.sh`) where the other systems bring GCC.
 
 ## Running
 

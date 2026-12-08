@@ -32,7 +32,7 @@ typedef enum {
     T_TRANSLATE_TEXT,
     T_TRANSLATE_FAILED,
     T_HOT_TITLE,
-    T_HOT_TEXT,             /* %d of %d files */
+    T_HOT_TEXT,             /* %s: GCC or Clang, %d of %d files */
     T_HOT_FAILED,
     T_TRANSLATED,
     T_PLAY,

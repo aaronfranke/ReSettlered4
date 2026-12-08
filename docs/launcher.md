@@ -223,7 +223,13 @@ Nothing derived from the game is distributed, as with the repository.
    and `macos-15-intel`, SDL3 built for macOS 11), with
    `ReSettlered4.app` (the program in `Contents/MacOS`, `tcc/` and
    `version.txt` in `Contents/Resources`, SDL3 in `Contents/Frameworks`,
-   signed ad hoc) and no GCC; it updates itself from the release's DMG
+   signed ad hoc) and `clang/` in place of `gcc/`: Homebrew's clang and
+   ld64.lld with their libraries (`tools/clang-bundle.sh`), which link
+   the hot module with `-undefined dynamic_lookup` against a
+   `libSystem.tbd` stub that `module_build_hot` writes, as a Mac without
+   Apple's tools has no SDK; `-isysroot` points at `tcc/` so clang never
+   looks for one. The page then says "Clang is optimizing". It updates
+   itself from the release's DMG
    as ReSettlered II does. Android is left out until ReSettlered IV runs
    there. The first run (2026-12-07) passed in about
    2.5 minutes; the nightly's Windows zip starts on Windows 11 with a clean

@@ -883,6 +883,13 @@ static void page_welcome(bool *quit)
         open_dialog(true);
 }
 
+/* the compiler the package brings for the hot module (module_tcc.c) */
+#ifdef __APPLE__
+#define HOT_COMPILER "Clang"
+#else
+#define HOT_COMPILER "GCC"
+#endif
+
 static void page_translate(void)
 {
     int total = 0, done = module_hot_progress(&total);
@@ -893,7 +900,7 @@ static void page_translate(void)
         snprintf(text, sizeof text, tr(T_UNPACK_TEXT), SDL_GetAtomicInt(&work.unpacked_mb),
                  SDL_GetAtomicInt(&work.unpack_mb));
     else if (compiling)
-        snprintf(text, sizeof text, tr(T_HOT_TEXT), done, total);
+        snprintf(text, sizeof text, tr(T_HOT_TEXT), HOT_COMPILER, done, total);
     else
         snprintf(text, sizeof text, "%s", tr(T_TRANSLATE_TEXT));
     /* the scroll keeps its size from one step to the next where it can */

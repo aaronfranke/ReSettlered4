@@ -60,7 +60,8 @@ owner's to try.
 macOS builds on Apple Silicon (`host_posix.c` needed `_XOPEN_SOURCE`
 for its coroutines): the TinyCC build reaches the game's main menu
 headless, also from the packaged app. The CI's new `macos` job builds a
-DMG for arm64 and one for Intel (x86_64, untried on a real Mac); it has no GCC, and a real window with Metal is untried.
+DMG for arm64 and one for Intel (x86_64, untried on a real Mac); the package brings Homebrew's clang and ld64.lld for the hot module
+(`tools/clang-bundle.sh`); a real window with Metal is untried.
 
 The game's main menu has a Patches button above Exit (`patches/s4/menu.c`)
 that opens the launcher's Patches page in the game's window; a patch read

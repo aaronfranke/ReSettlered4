@@ -218,8 +218,9 @@ Nothing derived from the game is distributed, as with the repository.
    2026-12-07: with the nightly): every push to main builds the Windows
    installer and zip and the Linux tar.gz and replaces the pre-release
    "nightly" with them; a tag `v*` makes a release
-   (`packaging/release-notes.md`). macOS (2026-12-08, owner): a DMG for
-   Apple Silicon (`macos-15` runner, SDL3 built for macOS 11), with
+   (`packaging/release-notes.md`). macOS (2026-12-08, owner): a DMG each
+   for Apple Silicon and Intel (owner, 2026-12-08; runners `macos-15`
+   and `macos-15-intel`, SDL3 built for macOS 11), with
    `ReSettlered4.app` (the program in `Contents/MacOS`, `tcc/` and
    `version.txt` in `Contents/Resources`, SDL3 in `Contents/Frameworks`,
    signed ad hoc) and no GCC; it updates itself from the release's DMG

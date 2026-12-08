@@ -267,7 +267,8 @@ is the current one. Tick a box in the commit that finishes it.
         coroutines (2026-12-08); the TinyCC build plays the intro and
         reaches the main menu headless, also from the packaged app
   - [x] DMG with `ReSettlered4.app` (`tools/package.sh`,
-        `packaging/macos/Info.plist`), built by the CI for arm64; updates
+        `packaging/macos/Info.plist`), built by the CI for arm64 and,
+        on `macos-15-intel`, x86_64 (owner, 2026-12-08); updates
         from the DMG as in ReSettlered II (`runtime/update.c`)
   - [ ] A real window: Metal through SDL_GPU, sound, input, a game played
   - [ ] The packaged app on a Mac without the Xcode tools (TinyCC there)
@@ -275,7 +276,8 @@ is the current one. Tick a box in the commit that finishes it.
         the next
   - [ ] GCC for the hot module (none in the package; about 45 against
         120 fps on Windows without it)
-  - [ ] Intel Macs (x86_64), if wanted: one more matrix entry in the CI
+  - [ ] The Intel DMG run on an Intel Mac (never tried; TinyCC's x86-64
+        Mach-O target)
 - [ ] Android, experimental (as in ReSettlered II: TinyCC only)
 
 ## Milestone 11: multiplayer (after Android, optional)

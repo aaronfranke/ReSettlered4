@@ -24,7 +24,7 @@ made anew for every push:
 |---|---|
 | Windows 10 and 11, 64 bit | `ReSettlered4-…-windows-x86_64-setup.exe`, an installer that needs no administrator rights, or the same as `ReSettlered4-…-windows-x86_64.zip` to unpack anywhere |
 | Linux x86-64 | `ReSettlered4-…-linux-x86_64.tar.gz`: unpack it anywhere and start `resettlered4` |
-| macOS 11 or newer, Apple Silicon | `ReSettlered4-…-macos-arm64.dmg`: drag ReSettlered4.app into Applications; it is not signed, so open it once, then allow it under System Settings, Privacy & Security ("Open Anyway") |
+| macOS 11 or newer | `ReSettlered4-…-macos-arm64.dmg` (Apple Silicon) or `ReSettlered4-…-macos-x86_64.dmg` (Intel): drag ReSettlered4.app into Applications; it is not signed, so open it once, then allow it under System Settings, Privacy & Security ("Open Anyway") |
 | Android | later, as in ReSettlered II |
 
 They hold the launcher program and GCC, no game code. Its first start
@@ -67,7 +67,7 @@ the zip shows the release's page.
 | Map editor | not supported |
 | Windows 11 (x86-64, built with MSYS2) | tested; the owner plays it |
 | Linux | both programs build and run (Fedora Aurora 45); a real graphics driver with the package not tried yet |
-| macOS (Apple Silicon) | both programs build; the TinyCC build reaches the game's main menu headless, the DMG is built by the CI; a real window, Metal and play not tried yet, and no GCC step (TinyCC compiles all of the game) |
+| macOS (Apple Silicon; Intel built by the CI, untried) | both programs build; the TinyCC build reaches the game's main menu headless, the DMGs are built by the CI; a real window, Metal and play not tried yet, and no GCC step (TinyCC compiles all of the game) |
 
 Supported executable, version 2.50.1516 of the Gold edition:
 

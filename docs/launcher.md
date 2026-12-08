@@ -262,7 +262,7 @@ Nothing derived from the game is distributed, as with the repository.
 6. **Updates** (built 2026-12-07; tested on Windows against a stand-in,
    not yet against GitHub or on Linux): `runtime/update.c`, after
    ReSettlered II's. A look at every start of the launcher, a line and
-   buttons on the main page, a page with the download's progress, and
+   buttons on the main page, a page with the download's progress (owner, 2026-12-08: MB loaded of all, percent, MB/s and the time left, from a rate smoothed over half seconds), and
    the launcher quits once the new version takes over. Settings has
    "Updates: stable / nightly / off", Tools "Check for updates".
    - The channel (owner, 2026-12-07): unless the player chose one, a

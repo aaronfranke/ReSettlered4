@@ -962,14 +962,46 @@ static void page_update(void)
     if (pics.ok)
         ui_image(pics.main, 0, 0, UI_W, UI_H);
     ui_dim();
-    char text[400];
+    char text[400], amount[160] = "";
     snprintf(text, sizeof text, tr(T_UPDATE_TEXT), update_version());
-    float h = SCROLL_ROOM + ui_line_height(FONT_PAGE) + 16 + ui_paragraph_height(FONT_BODY, SCROLL_W, text) + 50;
+    long long done, total;
+    float part = -1;
+    if (update_downloaded(&done, &total)) {
+        /* the rate over the last half seconds, smoothed so the time left does not jump */
+        static uint64_t since;
+        static long long since_bytes;
+        static double rate;
+        uint64_t now = host_time_us();
+        if (!since || done < since_bytes) {
+            since = now, since_bytes = done, rate = 0;
+        } else if (now - since >= 500000) {
+            double r = (double)(done - since_bytes) / ((double)(now - since) / 1e6);
+            rate = rate > 0 ? 0.7 * rate + 0.3 * r : r;
+            since = now, since_bytes = done;
+        }
+        part = (float)done / (float)total;
+        int n = snprintf(amount, sizeof amount, tr(T_UPDATE_AMOUNT), done / 1048576.0, total / 1048576.0,
+                         (int)(100 * part));
+        if (rate > 0 && n > 0) {
+            long long left = (long long)((double)(total - done) / rate);
+            char clock[24];
+            snprintf(clock, sizeof clock, "%lld:%02lld", left / 60, left % 60);
+            snprintf(amount + n, sizeof amount - (size_t)n, tr(T_UPDATE_RATE), rate / 1048576.0, clock);
+        }
+        if (texts == launcher_de)
+            for (char *c = amount; *c; c++)
+                *c = *c == '.' ? ',' : *c;
+    }
+    float h = SCROLL_ROOM + ui_line_height(FONT_PAGE) + 16 + ui_paragraph_height(FONT_BODY, SCROLL_W, text) + 50 +
+              ui_line_height(FONT_BODY) + 8;
     ui_ink(true);
     float y = scroll_title(scroll(h), tr(T_UPDATE_TITLE));
     y += 6 + ui_paragraph(FONT_BODY, SCROLL_X, y, SCROLL_W, UI_INK, text);
     ui_ink(false);
-    ui_progress(SCROLL_X, y + 10, SCROLL_W, 24, update_progress());
+    ui_progress(SCROLL_X, y + 10, SCROLL_W, 24, part);
+    ui_ink(true);
+    ui_paragraph(FONT_BODY, SCROLL_X, y + 42, SCROLL_W, UI_INK, amount);
+    ui_ink(false);
 }
 
 /* On the main page under the buttons: the newer version, Update where this package can

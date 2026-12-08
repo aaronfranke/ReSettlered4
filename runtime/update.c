@@ -447,10 +447,12 @@ const char *update_version(void) { return version; }
 const char *update_page(void) { return page; }
 const char *update_error(void) { return err; }
 
-float update_progress(void)
+bool update_downloaded(long long *done, long long *total)
 {
     SDL_PathInfo info;
     if (SDL_GetAtomicInt(&state) != UPD_DOWNLOADING || size <= 0 || !SDL_GetPathInfo(file, &info))
-        return -1;
-    return (float)info.size / (float)size;
+        return false;
+    *done = (long long)info.size;
+    *total = size;
+    return true;
 }

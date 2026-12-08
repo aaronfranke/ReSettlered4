@@ -36,7 +36,8 @@ UpdateState update_state(void);
 const char *update_version(void);   /* the version on offer */
 const char *update_page(void);      /* its release's page on GitHub */
 const char *update_error(void);     /* after UPD_FAILED */
-float update_progress(void);        /* of the download, 0 to 1, or -1 */
+/* bytes of the download so far and in all; false before it starts or without a known size */
+bool update_downloaded(long long *done, long long *total);
 /* Downloads the version on offer and installs it; ends in UPD_RESTART or UPD_FAILED. */
 void update_start(void);
 /* Linux: removes the folder of the version an update replaced. */

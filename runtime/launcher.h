@@ -84,6 +84,8 @@ typedef enum {
     T_UPDATE_BUTTON,
     T_UPDATE_TITLE,
     T_UPDATE_TEXT,          /* %s: the version */
+    T_UPDATE_AMOUNT,        /* %.1f of %.1f MB, %d percent */
+    T_UPDATE_RATE,          /* %.1f MB a second, %s: minutes:seconds left */
     T_UPDATE_FAILED,
     T_SET_UPDATES,          /* %s: T_UPD_STABLE, T_UPD_NIGHTLY or T_OFF */
     T_UPD_STABLE,

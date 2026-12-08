@@ -17,7 +17,7 @@ static uint32_t nslots;
 
 static const NativeExport *const tables[] = {kernel32_exports, winmm_exports, version_exports, advapi32_exports,
                                              seh_exports, user32_exports, window_exports, ddraw_exports, d3d_exports, gdi32_exports, dsound_exports, oleaut32_exports,
-                                             dbghelp_exports};
+                                             dbghelp_exports, shell32_exports};
 
 static char *dll_key(const char *dll)
 {

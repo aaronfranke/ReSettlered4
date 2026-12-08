@@ -47,7 +47,7 @@ page with the download.
 
 | Part | State |
 |---|---|
-| Startup, menus, free games | works |
+| Startup, menus, free games, Exit from the main menu | works |
 | Saving and loading | works |
 | Campaigns, Add On, Mission CD | the first missions start; none played to its end yet |
 | Keyboard, mouse | works; the game's shortcuts not tested yet |

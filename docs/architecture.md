@@ -218,6 +218,10 @@ OLEAUT32 (`oleaut32.c`) has BSTRs and VARIANTs for MapAccess and
 SaveGameAccess. Imports by ordinal get the name Windows exports at that
 ordinal (`native.c`), so `oleaut32!#2` is `SysAllocString`.
 
+`ShellExecuteA` resolves local HTML and PDF documents through the game
+filesystem and opens them through SDL. If the document is missing,
+the guest gets the shell's file-not-found result.
+
 COM objects (`com.c`) live in guest memory: a vtable pointer and the
 index of the host object. Every vtable slot is a native address named
 `Interface::Method`, so a method nobody implemented stops with its name.

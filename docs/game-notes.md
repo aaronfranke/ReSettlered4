@@ -905,6 +905,18 @@ drawn as the background, in control order, over anything at its place.
 hidden button there; moved onto a hidden one, Exit showed its label
 without its wood until hovered.
 
+On Exit, the shutdown routine builds a path from the game directory
+and `DEMO.HTM` (0x653420) and calls ShowHtml at 0x4dcc37. ShowHtml
+(0x4ed430) passes the `open` verb, no parameters and no working
+directory to `ShellExecuteA` at 0x4ed531. The tested GOG copy lacks
+that file. ShowHtml checks the shell result against 32 and shutdown
+continues when the shell reports a missing file.
+
+Closing the window can destroy the HWND before GfxEngine cleans up
+its DirectDraw state. In that case the attempt to restore the class
+cursor with `SetClassLongA(GCL_HCURSOR)` at 0x18c0f0c4 has a stale
+handle. GfxEngine ignores the return value and continues to `SetCursor`.
+
 #### GUI sets, dialogs and GUI surfaces
 
 Found while filling the strip below the side panel (2026-12-07; first

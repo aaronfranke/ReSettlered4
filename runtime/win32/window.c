@@ -120,8 +120,7 @@ static Window *need_win(uint32_t hwnd, const char *fn)
     return w;
 }
 
-/* Windows fails the call for an unknown handle (ERROR_INVALID_WINDOW_HANDLE):
- * after a graphics option the game passes stack garbage (game-notes, Graphics options). */
+/* A mode change can pass a bad handle, and cleanup can pass a stale one. */
 static Window *query_win(uint32_t hwnd, const char *fn)
 {
     Window *w = win(hwnd);
@@ -469,7 +468,11 @@ static void u_GetClassLongA(void)
 
 static void u_SetClassLongA(void)
 {
-    Window *w = need_win(ARG(0), "SetClassLongA");
+    Window *w = query_win(ARG(0), "SetClassLongA");
+    if (!w) {
+        RET_STD(3, 0);
+        return;
+    }
     int32_t i = (int32_t)ARG(1);
     uint32_t *f = class_field(w->cls, i);
     if (!f || i == GCL_CBWNDEXTRA || i == GCL_CBCLSEXTRA)

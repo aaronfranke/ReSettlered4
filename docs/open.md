@@ -69,6 +69,8 @@ is the current one. Tick a box in the commit that finishes it.
       launcher's setting switches it (`game_language`)
 - [x] The "reinstall the game" message on a campaign: fixed by the user
       folder, confirmed by the owner (2026-12-07)
+- [x] Exit on the GOG copy with no demo page and handle cursor cleanup
+      after the game window closes
 - [ ] The other menu screens (options, statistics, the end of a game)
 - [ ] A campaign mission played to its end
 - [ ] Keyboard in a game: shortcuts, typing a name

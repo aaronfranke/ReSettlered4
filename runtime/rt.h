@@ -205,6 +205,8 @@ extern const NativeExport d3d_exports[];
 extern const NativeExport gdi32_exports[];
 extern const NativeExport dsound_exports[];
 extern const NativeExport oleaut32_exports[];
+extern const NativeExport shell32_exports[];
+bool shell_open_path(const char *path);
 /* a device-dependent bitmap from a DIB in guest memory (BITMAPINFOHEADER,
  * colors, bits), as LoadBitmapA makes of a resource */
 uint32_t gdi_bitmap_from_dib(uint32_t bitmapinfo);

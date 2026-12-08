@@ -212,22 +212,7 @@ static void check_downgrade(void)
 
 static void open_path(const char *path)
 {
-    char url[1400] = "file://";
-    size_t n = strlen(url);
-#ifdef _WIN32
-    url[n++] = '/';
-#endif
-    for (const char *p = path; *p && n + 4 < sizeof url; p++) {
-        if (*p == '\\')
-            url[n++] = '/';
-        else if (*p == ' ') {
-            memcpy(url + n, "%20", 3);
-            n += 3;
-        } else
-            url[n++] = *p;
-    }
-    url[n] = 0;
-    if (!SDL_OpenURL(url))
+    if (!shell_open_path(path))
         show_error(tr(T_ERROR), SDL_GetError());
 }
 

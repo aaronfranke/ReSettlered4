@@ -76,6 +76,13 @@ build from uncommitted changes translates once per build, no longer at
 every start. Built and seen headless and offscreen; the owner tests on a
 real screen.
 
+On Exit the GOG game asks the shell to open a demo page absent from
+that copy. The runtime now returns the missing-file result and the
+game exits normally. If the window has already closed, GfxEngine's
+attempt to restore the class cursor gets an invalid-window result.
+Tested headless on Linux with Exit from the main menu and with
+`WM_CLOSE` during a free game. Both runs returned exit code 0.
+
 ## Git
 
 The last confirmed green CI run was for `e4cb52d`. The work of

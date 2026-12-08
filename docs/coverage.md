@@ -85,6 +85,7 @@ other function or COM method stops with its name.
 | `USER32` | `runtime/win32/window.c`, `user32.c` | windows, message queue, timers, mouse and keyboard, cursors, resources |
 | `GDI32` | `runtime/win32/gdi32.c` | bitmaps, DCs, fonts and text (Liberation Sans for Arial) |
 | `ADVAPI32` | `runtime/win32/advapi32.c` | registry (in memory) |
+| `SHELL32` | `runtime/win32/shell32.c` | `ShellExecuteA` for opening local HTML and PDF documents |
 | `WINMM` | `runtime/win32/winmm.c` | timer; no mixer, no microphone |
 | `OLEAUT32`, `VERSION`, `DBGHELP` | `oleaut32.c`, `version.c`, `dbghelp.c` | the few functions called |
 | DirectDraw 7 | `runtime/win32/ddraw.c` | surfaces in software (RGB565), flips, blits, color keys, clipper |

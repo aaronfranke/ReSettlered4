@@ -97,7 +97,8 @@ card is usable or `software_render` is on.
 - [x] The drag-selection outline drawn on the card, without downloading
       the scene every frame
 - [ ] Drag-selection frame times on a physical graphics card, in a window
-- [ ] Metal (needs a Mac)
+- [ ] Metal confirmed as the drawing path on a Mac (the game runs there; the
+      frame rate display names graphics card or software)
 - [ ] More maps and missions on the card
 - [ ] Does the game draw settlers between simulation ticks, or does a
       higher frame rate only smooth scrolling?
@@ -196,10 +197,10 @@ card is usable or `software_render` is on.
   - [x] Builds on Apple Silicon; the TinyCC build reaches the main menu
         headless, from the packaged app too
   - [x] DMG with `ReSettlered4.app` for arm64 and x86_64, built by the
-        CI, with updates from one DMG to the next
-  - [ ] A real window: Metal through SDL_GPU, sound, input, a game played
+        CI since v1.0.0, with updates from one DMG to the next
+  - [x] The game played on Apple Silicon
   - [ ] The packaged app on a Mac without the Xcode tools
-  - [ ] The first CI run of the macOS job, and an update between two DMGs
+  - [ ] An update from one DMG to the next, for real
   - [x] clang and ld64.lld from Homebrew in the package for the hot
         module (`tools/clang-bundle.sh`), tried with Apple's own tools in
         their place

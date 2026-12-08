@@ -17,7 +17,7 @@
   <br>
   <img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%2F11-FBC433?labelColor=341804">
   <img alt="Platform: Linux on x86-64 and arm64" src="https://img.shields.io/badge/platform-Linux%20x86--64%20%2F%20arm64-FBC433?labelColor=341804&logo=linux&logoColor=white">
-  <img alt="Platform: macOS, not played yet" src="https://img.shields.io/badge/platform-macOS%2C%20not%20played%20yet-FBC433?labelColor=341804&logo=apple&logoColor=white">
+  <img alt="Platform: macOS on Apple Silicon" src="https://img.shields.io/badge/platform-macOS%20arm64-FBC433?labelColor=341804&logo=apple&logoColor=white">
   <br>
   <a href="https://github.com/fthomys/ReSettlered4/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/fthomys/ReSettlered4?label=last%20commit&labelColor=341804&color=FBC433"></a>
   <a href="https://github.com/fthomys/ReSettlered4/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/fthomys/ReSettlered4?label=open%20issues&labelColor=341804&color=FBC433"></a>
@@ -82,9 +82,8 @@
 - **In the look of the game's own menus**, built from the pictures of your
   copy.
 
-Not there yet: campaigns played through to their end, multiplayer, the
-map editor, and macOS in a real window. Everything open is in the
-[roadmap](docs/roadmap.md).
+Not there yet: campaigns played through to their end, multiplayer and
+the map editor. Everything open is in the [roadmap](docs/roadmap.md).
 
 ## Quick start
 
@@ -117,8 +116,8 @@ opens the release's page.
 3. Choose your game folder or GOG's offline installer, then press
    **Play**.
 
-macOS has reached the game's main menu but has not been played in a real
-window yet.
+The game runs on Apple Silicon. The Intel DMG has not been tried on an
+Intel Mac yet.
 
 ## Common problems
 

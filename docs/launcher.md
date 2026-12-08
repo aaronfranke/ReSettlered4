@@ -152,7 +152,11 @@ Nothing derived from the game is distributed, as with the repository.
      graphics card or software, the display's refresh rate and what
      presenting took; `--fps` keeps logging every five seconds). The translation page shows the gcc step with its own title
      ("Optimizing the game") and line ("GCC is optimizing the translated
-     game: 12 of 37.", owner, 2026-12-07) and a bar counting the files. The game language (owner, 2026-12-07: its own
+     game: 12 of 37.", owner, 2026-12-07) and a bar counting the files. Every step on that page (unpacking, translating, optimizing)
+     shows how long it has taken and, from the share done, about how long it
+     still takes (owner, 2026-12-08); the translating bar counts the modules, from
+     the translator's "translating N modules" and one line per module, which it
+     flushes and `module_translate` reads as they come. The game language (owner, 2026-12-07: its own
      setting, apart from the launcher's language) opens a scroll with
      "As installed" (the copy's own `Config/MiscData1.cfg`) and, in three
      columns, every language the copy has texts for (`Txt/S4_Texts.dat<n>`

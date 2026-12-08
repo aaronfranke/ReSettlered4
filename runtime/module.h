@@ -70,6 +70,9 @@ bool module_translated(const char *game, const char *gen_dir);
  * program's exit code, or -1 in the build with make, which has none */
 int module_launcher(int argc, char **argv);
 bool module_translate(const char *game, const char *gen_dir, char *err, size_t errsz);
+/* modules translated so far, and of how many (0 until the translator says), while
+ * module_translate runs on another thread */
+int module_translate_progress(int *total);
 /* The hot module (gen/hot/): wanted when gcc ships with the program and gen_dir has no current
  * module and no failed build of the same code; built on three quarters of the cores. */
 bool module_hot_wanted(const char *gen_dir);

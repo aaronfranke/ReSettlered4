@@ -152,6 +152,14 @@ bool module_translated(const char *game, const char *gen_dir)
     return fresh;
 }
 
+static SDL_AtomicInt translate_done, translate_total;
+
+int module_translate_progress(int *total)
+{
+    *total = SDL_GetAtomicInt(&translate_total);
+    return SDL_GetAtomicInt(&translate_done);
+}
+
 bool module_translate(const char *game, const char *gen_dir, char *err, size_t errsz)
 {
     char path[2048], stamp[256];
@@ -175,21 +183,47 @@ bool module_translate(const char *game, const char *gen_dir, char *err, size_t e
         snprintf(err, errsz, "cannot start %s to translate the game: %s", self, SDL_GetError());
         return false;
     }
-    size_t n;
-    int code = -1;
-    char *out = SDL_ReadProcess(proc, &n, &code);
-    SDL_DestroyProcess(proc);
-    /* every line goes to the log; the last one says what went wrong */
-    const char *last = "";
-    for (char *line = out ? strtok(out, "\r\n") : NULL; line; line = strtok(NULL, "\r\n")) {
-        rt_log("translate: %s", line);
-        last = line;
+    /* every line goes to the log as it comes, each module's line moves the bar, and the
+     * last line says what went wrong */
+    SDL_SetAtomicInt(&translate_done, 0);
+    SDL_SetAtomicInt(&translate_total, 0);
+    SDL_IOStream *pipe = SDL_GetProcessOutput(proc);
+    char buf[4096], line[1024], last[1024] = "";
+    size_t len = 0, got;
+    while (pipe) {
+        /* SDL's pipe does not block: nothing yet is not the end */
+        if (!(got = SDL_ReadIO(pipe, buf, sizeof buf))) {
+            if (SDL_GetIOStatus(pipe) != SDL_IO_STATUS_NOT_READY)
+                break;
+            SDL_Delay(10);
+            continue;
+        }
+        for (size_t i = 0; i < got; i++) {
+            if (buf[i] != '\n' && buf[i] != '\r') {
+                if (len + 1 < sizeof line)
+                    line[len++] = buf[i];
+                continue;
+            }
+            if (!len)
+                continue;
+            line[len] = 0;
+            len = 0;
+            rt_log("translate: %s", line);
+            snprintf(last, sizeof last, "%s", line);
+            unsigned mods;
+            if (sscanf(line, "translating %u modules", &mods) == 1)
+                SDL_SetAtomicInt(&translate_total, (int)mods);
+            else if (strstr(line, " functions, ") && strstr(line, " jump tables"))
+                SDL_AddAtomicInt(&translate_done, 1);
+        }
     }
-    if (code != 0)
+    int code = -1;
+    SDL_WaitProcess(proc, true, &code);
+    SDL_DestroyProcess(proc);
+    if (code != 0) {
         snprintf(err, errsz, "translating the game in %s failed: %s", game, last[0] ? last : "no message");
-    SDL_free(out);
-    if (code != 0)
         return false;
+    }
     FILE *f = fopen(path, "wb");
     if (f) {
         fputs(stamp, f);

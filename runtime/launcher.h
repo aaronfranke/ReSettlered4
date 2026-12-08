@@ -34,6 +34,8 @@ typedef enum {
     T_HOT_TITLE,
     T_HOT_TEXT,             /* %s: GCC or Clang, %d of %d files */
     T_HOT_FAILED,
+    T_TIME_SPENT,           /* %s: minutes:seconds the step has taken */
+    T_TIME_LEFT,            /* %s: taken so far, %s: about how much is left */
     T_TRANSLATED,
     T_PLAY,
     T_SETTINGS,

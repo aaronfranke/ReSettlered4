@@ -344,6 +344,9 @@ void recomp_run(const char *game_dir, const char *out_dir, const char *config_di
     U32Vec all_hooks = {0};     /* patch hook sites, over all modules */
     int total_unimpl = 0;
     uint64_t all_reached = 0, all_missed = 0;
+    /* the launcher reads these lines as they come for its bar (module_translate) */
+    printf("translating %zu modules\n", nmods);
+    fflush(stdout);
     for (size_t i = 0; i < nmods; i++) {
         Module *m = &mods[i];
         U32Vec extra = {0}, noret = {0};
@@ -382,6 +385,7 @@ void recomp_run(const char *game_dir, const char *out_dir, const char *config_di
                m->name, m->prog.nentries, m->an.insns.n,
                cov.reached + cov.missed ? 100.0 * (double)cov.reached / (double)(cov.reached + cov.missed) : 0.0,
                (double)cov.missed / 1024.0, m->an.tables.n);
+        fflush(stdout);
         for (size_t k = 0; k < m->prog.nentries; k++) {
             if (map_has(&all_funcs, m->prog.sorted_entries[k]))
                 rc_fatal("function 0x%08x is in two modules", m->prog.sorted_entries[k]);

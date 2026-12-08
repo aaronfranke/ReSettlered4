@@ -251,6 +251,10 @@ static struct {
     char setup[2048];
 } work;
 
+/* which step the translate page shows (0 unpacking, 1 translating, 2 optimizing) and since when */
+static int step_shown = -1;
+static uint64_t step_since;
+
 static void unpack_progress(uint64_t done, uint64_t total)
 {
     SDL_SetAtomicInt(&work.unpacked_mb, (int)(done >> 20));
@@ -290,6 +294,7 @@ static void start_work(bool retranslate, bool play_after, Page back)
     work.hot_failed = false;
     work.unpacked = false;
     SDL_SetAtomicInt(&work.compiling, 0);
+    step_shown = -1;
     SDL_SetAtomicInt(&work.unpacked_mb, 0);
     SDL_SetAtomicInt(&work.unpack_mb, 0);
     page = PAGE_TRANSLATE;
@@ -892,9 +897,32 @@ static void page_welcome(bool *quit)
 #define HOT_COMPILER "GCC"
 #endif
 
+static void clock_text(char *out, size_t n, long long seconds)
+{
+    snprintf(out, n, "%lld:%02lld", seconds / 60, seconds % 60);
+}
+
+/* how long the step has taken and, from the share done, about how long it still takes */
+static void time_line(char *out, size_t n, int step, float part)
+{
+    uint64_t now = host_time_us();
+    if (step != step_shown)
+        step_shown = step, step_since = now;
+    long long spent = (long long)((now - step_since) / 1000000);
+    char a[24], b[24];
+    clock_text(a, sizeof a, spent);
+    if (part > 0.05f && part < 1 && spent > 0) {
+        clock_text(b, sizeof b, (long long)((double)spent * (1 - part) / part + 0.5));
+        snprintf(out, n, tr(T_TIME_LEFT), a, b);
+    } else {
+        snprintf(out, n, tr(T_TIME_SPENT), a);
+    }
+}
+
 static void page_translate(void)
 {
     int total = 0, done = module_hot_progress(&total);
+    int modules = 0, translated = module_translate_progress(&modules);
     bool unpacking = SDL_GetAtomicInt(&work.unpacking);
     bool compiling = !unpacking && SDL_GetAtomicInt(&work.compiling) && total > 0;
     char text[512];
@@ -908,7 +936,7 @@ static void page_translate(void)
     /* the scroll keeps its size from one step to the next where it can */
     float th = SDL_max(ui_paragraph_height(FONT_BODY, SCROLL_W, tr(T_TRANSLATE_TEXT)),
                        ui_paragraph_height(FONT_BODY, SCROLL_W, text));
-    float h = SCROLL_ROOM + ui_line_height(FONT_PAGE) + 16 + th + 50, top;
+    float h = SCROLL_ROOM + ui_line_height(FONT_PAGE) + 16 + th + 50 + ui_line_height(FONT_BODY) + 8, top;
     if (first_start) {
         header();
         if (window_open())
@@ -927,8 +955,14 @@ static void page_translate(void)
     int mb = SDL_GetAtomicInt(&work.unpack_mb);
     float part = unpacking && mb > 0 ? (float)SDL_GetAtomicInt(&work.unpacked_mb) / (float)mb
                  : compiling      ? (float)done / (float)total
+                 : modules > 0    ? (float)translated / (float)modules
                                   : -1;
     ui_progress(SCROLL_X, y + 10, SCROLL_W, 24, part);
+    char when[96];
+    time_line(when, sizeof when, unpacking ? 0 : compiling ? 2 : 1, part);
+    ui_ink(true);
+    ui_paragraph(FONT_BODY, SCROLL_X, y + 42, SCROLL_W, UI_INK, when);
+    ui_ink(false);
 }
 
 /* ---- updates (update.c) ---- */

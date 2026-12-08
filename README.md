@@ -5,7 +5,7 @@
 <h1 align="center">ReSettlered IV</h1>
 
 <p align="center">
-  <b><em>Die Siedler IV Gold</em> (<em>The Settlers IV Gold</em>, the GOG version) for Windows, Linux and macOS.
+  <b><em>The Settlers IV Gold</em> (<em>Die Siedler IV Gold</em>, the GOG version) for Windows, Linux and macOS.
   The game's own code is translated to C and runs without Wine or an emulator.</b>
 </p>
 
@@ -41,8 +41,8 @@
 </p>
 
 > [!IMPORTANT]
-> **No game files are included.** You need your own copy of *Die Siedler IV
-> Gold* from GOG (`S4_Main.exe` 2.50.1516), installed or as GOG's offline
+> **No game files are included.** You need your own copy of *The Settlers
+> IV Gold* from GOG (`S4_Main.exe` 2.50.1516), installed or as GOG's offline
 > installer. The packages hold only the launcher and a compiler; the
 > launcher translates the game on your machine.
 

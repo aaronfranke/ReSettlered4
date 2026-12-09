@@ -4,6 +4,13 @@ What changed for players in each release, built from the commits between
 the release tags. The packages are on the
 [releases page](https://github.com/fthomys/ReSettlered4/releases).
 
+## v1.0.2 (2026-12-09)
+
+- Discord Rich Presence shows the main menu or the game type, map and
+  time played. Disable it in Settings in the launcher or in the game.
+- The game has been tested on Apple Silicon. The README lists the DMGs
+  for Apple Silicon and Intel Macs.
+
 ## v1.0.1 (2026-12-08)
 
 - Linux packages for ARM machines: an AppImage and a tar.gz named

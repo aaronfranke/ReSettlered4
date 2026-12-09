@@ -1,7 +1,7 @@
 # Builds the program for players on Windows, Linux and macOS (Linux and
 # macOS for x86_64 and arm64) and
 # packs it with tools/package.sh: a Windows installer with a zip next to
-# it, a Linux AppImage and tar.gz, and a macOS DMG. Every push to main replaces the pre-release "nightly" with the
+# it, a Linux AppImage and tar.gz, and a macOS DMG and zip. Every push to main replaces the pre-release "nightly" with the
 # packages; a tag v* (v0.1.0) makes a GitHub release. No game files are
 # involved: the program translates the player's copy on their machine.
 name: Build
@@ -139,6 +139,11 @@ jobs:
         with:
           path: dist/ReSettlered4-${{ needs.version.outputs.version }}-macos-${{ matrix.arch }}.dmg
           archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ReSettlered4-${{ needs.version.outputs.version }}-macos-${{ matrix.arch }}.zip
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-macos-${{ matrix.arch }}.zip
           if-no-files-found: error
 
   windows:

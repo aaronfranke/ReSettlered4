@@ -6,7 +6,7 @@ gets no connection, since the runtime gives it no network functions.
 
 | When | To | What happens |
 |---|---|---|
-| Every start of the launcher, unless **Settings**, **Updates** is off | `api.github.com` | asks for the newest release of the chosen channel (releases or nightly); only installed packages do this, not a program built from the source |
+| The standalone launcher starts with updates enabled | `api.github.com` | checks the package's chosen channel for a new release |
 | You press **Update** | `github.com` (release downloads) | downloads the new package |
 | You press a button that opens a web page (another ReSettlered project, a release's page) | your browser | opens the page |
 
@@ -27,6 +27,7 @@ main menu. Turning it off in the game clears the activity right away.
 
 ## Your files
 
-Saved games, settings and logs stay in the data folder on your computer
-([where](README.md#where-your-saves-logs-and-settings-are)). Nothing
-uploads them. A bug report carries only what you attach to it yourself.
+ReSettlered IV writes saved games, settings and logs to its local data
+folder. When you report a bug, you choose what to attach. When you use
+RecompLauncher, its save sync and reporting features can use files from
+the [managed data folder](docs/launcher.md#recomplauncher).

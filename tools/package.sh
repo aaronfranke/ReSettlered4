@@ -9,7 +9,7 @@
 #            (packaging/windows/installer.iss)
 #   Linux    OUTDIR/ReSettlered4-VERSION-linux-ARCH.AppImage and .tar.gz (x86_64
 #            or aarch64; appimagetool from $APPIMAGETOOL or the PATH)
-#   macOS    OUTDIR/ReSettlered4-VERSION-macos-ARCH.dmg (arm64 or x86_64), with
+#   macOS    OUTDIR/ReSettlered4-VERSION-macos-ARCH.dmg and .zip (arm64 or x86_64), with
 #            ReSettlered4.app in it; clang and ld64.lld (Homebrew's llvm and lld)
 #            build the hot module there
 #
@@ -117,6 +117,7 @@ windows)
     rm -rf "$dir"
     mkdir -p "$dir"
     cp "$exe" "$dir/ReSettlered4.exe"
+    cp "$root/recomplauncher.json" "$dir/"
     # SDL3 and what it needs of MSYS2 (libiconv), from the import tables; the
     # DLLs Windows has itself are not in MSYS2's bin
     bin=${MINGW_PREFIX:-/ucrt64}/bin
@@ -158,46 +159,25 @@ linux)
     esac
     stage=$(mktemp -d)
     trap 'rm -rf "$stage"' EXIT
-    app=$stage/ReSettlered4.AppDir
-    mkdir -p "$app/usr/bin" "$app/usr/lib" "$app/usr/share/applications" \
-        "$app/usr/share/icons/hicolor/256x256/apps" "$app/usr/share/doc/resettlered4"
-    cp "$exe" "$app/usr/bin/resettlered4"
-    resources "$app/usr/bin"
-    bundle_gcc "$app/usr/bin"
-    # the licences go with the others into the documentation
-    mkdir -p "$app/usr/share/doc/resettlered4/licenses"
-    mv "$app/usr/bin/licenses/gcc" "$app/usr/share/doc/resettlered4/licenses/gcc"
-    rmdir "$app/usr/bin/licenses"
-    licenses "$app/usr/share/doc/resettlered4"
-    readme "$app/usr/share/doc/resettlered4/README.txt"
-    # SDL3 comes along, found through the program's run path
+    app=$stage/ReSettlered4
+    mkdir -p "$app/lib"
+    cp "$exe" "$app/resettlered4"
+    cp "$root/recomplauncher.json" "$app/"
+    resources "$app"
+    licenses "$app"
+    bundle_gcc "$app"
+    readme "$app/README.txt"
     sdl=$(ldd "$exe" | awk '/libSDL3/ {print $3; exit}')
     [ -n "$sdl" ] || { echo "package.sh: the program does not link libSDL3" >&2; exit 1; }
-    cp -L "$sdl" "$app/usr/lib/$(basename "$sdl")"
-    patchelf --set-rpath '$ORIGIN/../lib' "$app/usr/bin/resettlered4"
-    cp "$root/packaging/linux/resettlered4.desktop" "$app/usr/share/applications/"
+    cp -L "$sdl" "$app/lib/$(basename "$sdl")"
+    patchelf --set-rpath '$ORIGIN/lib' "$app/resettlered4"
     cp "$root/packaging/linux/resettlered4.desktop" "$app/"
-    cp "$root/assets/icon-256.png" "$app/usr/share/icons/hicolor/256x256/apps/resettlered4.png"
     cp "$root/assets/icon-256.png" "$app/resettlered4.png"
-    ln -s usr/bin/resettlered4 "$app/AppRun"
+    ln -s resettlered4 "$app/AppRun"
+    tar -C "$stage" -czf "$out/ReSettlered4-$version-linux-$arch.tar.gz" ReSettlered4
     # appimagetool is an AppImage itself; extracting it needs no FUSE
     ARCH=$arch APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL:-appimagetool}" --no-appstream \
         "$app" "$out/ReSettlered4-$version-linux-$arch.AppImage"
-
-    # The same program as a folder to unpack anywhere, for systems without
-    # FUSE or players who want no AppImage; SDL3 sits in lib/ beside it.
-    dir=$stage/tgz/ReSettlered4
-    mkdir -p "$dir/lib"
-    cp "$exe" "$dir/resettlered4"
-    resources "$dir"
-    licenses "$dir"
-    bundle_gcc "$dir"
-    readme "$dir/README.txt"
-    cp -L "$sdl" "$dir/lib/$(basename "$sdl")"
-    patchelf --set-rpath '$ORIGIN/lib' "$dir/resettlered4"
-    cp "$root/packaging/linux/resettlered4.desktop" "$dir/"
-    cp "$root/assets/icon-256.png" "$dir/resettlered4.png"
-    tar -C "$stage/tgz" -czf "$out/ReSettlered4-$version-linux-$arch.tar.gz" ReSettlered4
     ;;
 macos)
     stage=$(mktemp -d)
@@ -226,6 +206,8 @@ macos)
     codesign --force --sign - "$app/Contents/Frameworks/$lib"
     codesign --force --sign - "$app"
     readme "$stage/dmg/README.txt"
+    cp "$root/recomplauncher.json" "$stage/dmg/"
+    ditto -c -k --norsrc "$stage/dmg" "$out/ReSettlered4-$version-macos-$(uname -m).zip"
     ln -s /Applications "$stage/dmg/Applications"
     hdiutil create -volname "ReSettlered IV" -srcfolder "$stage/dmg" -ov -format UDZO \
         "$out/ReSettlered4-$version-macos-$(uname -m).dmg"

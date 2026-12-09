@@ -179,6 +179,7 @@ card is usable or `software_render` is on.
       Tested against a stand-in on Windows and Linux
 - [x] GOG's offline installer as a source (`runtime/inno.c`), and a copy
       Heroic or Lutris installed (`runtime/elsewhere.c`)
+- [x] RecompLauncher Easy Setup, settings and portable release packages
 - [ ] The installer's wizard pages looked at on screen
 - [X] The Linux AppImage and tar.gz with a real graphics driver
 - [ ] Linux aarch64 on real hardware (so far run headless under qemu)

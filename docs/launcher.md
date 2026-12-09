@@ -43,6 +43,26 @@ reason. The format is in
 `lutris/games/*.yml`, each folder taken when it or the one above holds
 `Exe/S4_Main.exe`.
 
+## RecompLauncher
+
+The portable Windows zip, Linux AppImage and tar.gz, and macOS zip carry
+[`recomplauncher.json`](../recomplauncher.json). Easy Setup copies the
+required files from the installed GOG game or unpacks the offline installer
+into `recompdata/game/`. It translates the game and builds the hot module
+without opening a window. Later releases rebuild from the retained copy.
+
+| In `recompdata/` | What it holds |
+|---|---|
+| `cache/gen/` | Translated code and hot module |
+| `Save/`, `Config/` | Saved games and the game's own settings |
+| `settings.ini` | ReSettlered IV settings, including the choices in RecompLauncher |
+| `resettlered4.log` | The current game log |
+
+The program takes the data folder from `RECOMPLAUNCHER_DATA` or an explicit
+`--user-dir DIR`. The setup command is `--prepare --game=PATH`, with the
+game argument omitted when reusing the retained copy. RecompLauncher starts
+the game directly and handles updates when `RECOMPLAUNCHER=1`.
+
 ## Pages
 
 The window is 800x600 design pixels scaled to the display, in German or
@@ -135,7 +155,7 @@ small module with the bundled compiler before archiving.
 |---|---|
 | Windows | an Inno Setup installer (`packaging/windows/installer.iss`) into `%LOCALAPPDATA%\Programs\ReSettlered4` without administrator rights, German or English, asking on uninstall before it deletes the data folder; and a zip. Both carry `gcc/`. |
 | Linux | an AppImage (`packaging/linux/resettlered4.desktop`) and a tar.gz with SDL3 in `lib/`, for x86_64 (`ubuntu-22.04`) and aarch64 (`ubuntu-22.04-arm`), with GCC 11 |
-| macOS | `ReSettlered4.app` in a DMG for arm64 (`macos-15`) and x86_64 (`macos-15-intel`): `tcc/` and `version.txt` in `Contents/Resources`, SDL3 (for macOS 11) in `Contents/Frameworks`, `clang/`, signed ad hoc |
+| macOS | `ReSettlered4.app` in a DMG and zip for arm64 (`macos-15`) and x86_64 (`macos-15-intel`): `tcc/` and `version.txt` in `Contents/Resources`, SDL3 (for macOS 11) in `Contents/Frameworks`, `clang/`, signed ad hoc |
 
 `licenses/gcc/sources.txt` records the exact compiler sources; notices
 come from the installed packages or MSYS2's source archives.

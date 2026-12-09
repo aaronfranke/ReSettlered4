@@ -125,12 +125,24 @@ static struct {
 
 static void load_pictures(void);
 
-#define SET_LANGUAGE "launcher_language"   /* 1 German, 0 English, unset: the system's */
+#define SET_LANGUAGE "launcher_language"   /* index into languages[], unset: the system's */
 #define SET_LOG "log"                      /* 0 normal, 1 detailed, 2 everything: -v once or twice */
 #define SET_GAME_DIR "game_dir"
 #define SET_UPDATES "update_channel"       /* update.h: 0 off, 1 stable, 2 nightly; unset: the package's */
 /* the commit time, in minutes, of the build that started last; 0 for a build outside git */
 #define SET_LAST_BUILD "last_build"
+
+/* launcher_en.c, launcher_de.c, launcher_it.c: the languages the window can speak */
+static const struct {
+    const char *code;
+    const char *name;
+    const char *const *texts;
+} languages[] = {
+    {"en", "English", launcher_en},
+    {"de", "Deutsch", launcher_de},
+    {"it", "Italiano", launcher_it},
+};
+#define NLANGUAGES ((int)(sizeof languages / sizeof languages[0]))
 
 static const char *const *texts = launcher_en;
 
@@ -139,19 +151,28 @@ const char *tr(Text t)
     return texts[t] ? texts[t] : launcher_en[t];
 }
 
-static bool system_german(void)
+static int system_language(void)
 {
-    int n = 0;
+    int n = 0, chosen = 0;
     SDL_Locale **loc = SDL_GetPreferredLocales(&n);
-    bool de = loc && n > 0 && loc[0]->language && !strcmp(loc[0]->language, "de");
+    if (loc && n > 0 && loc[0]->language)
+        for (int i = 0; i < NLANGUAGES; i++)
+            if (!strcmp(loc[0]->language, languages[i].code)) {
+                chosen = i;
+                break;
+            }
     SDL_free(loc);
-    return de;
+    return chosen;
 }
 
 static void choose_language(void)
 {
     int set = settings_get(SET_LANGUAGE, -1);
-    texts = (set < 0 ? system_german() : set == 1) ? launcher_de : launcher_en;
+    if (set < 0)
+        set = system_language();
+    else if (set >= NLANGUAGES)
+        set = 0;
+    texts = languages[set].texts;
 }
 
 static void say(const char *fmt, ...)
@@ -187,6 +208,8 @@ static void build_date(long long minutes, char *out, size_t n)
     }
     if (texts == launcher_de)
         snprintf(out, n, "%02d.%02d.%04d %02d:%02d", d.day, d.month, d.year, d.hour, d.minute);
+    else if (texts == launcher_it)
+        snprintf(out, n, "%02d/%02d/%04d %02d:%02d", d.day, d.month, d.year, d.hour, d.minute);
     else
         snprintf(out, n, "%04d-%02d-%02d %02d:%02d", d.year, d.month, d.day, d.hour, d.minute);
 }
@@ -757,18 +780,14 @@ static void language_window(void)
     ui_dim();
     ui_block(false);
     ui_ink(true);
-    float y = scroll_title(scroll(220), tr(T_LANGUAGE_TITLE));
+    float y = scroll_title(scroll(270), tr(T_LANGUAGE_TITLE));
     ui_ink(false);
-    static const struct {
-        const char *name;
-        int setting;
-    } choices[] = {{"English", 0}, {"Deutsch", 1}};
-    for (size_t i = 0; i < sizeof choices / sizeof choices[0]; i++, y += 40) {
-        bool now = (texts == launcher_de) == (choices[i].setting == 1);
+    for (int i = 0; i < NLANGUAGES; i++, y += 40) {
+        bool now = texts == languages[i].texts;
         char label[64];
-        snprintf(label, sizeof label, now ? "> %s <" : "%s", choices[i].name);
+        snprintf(label, sizeof label, now ? "> %s <" : "%s", languages[i].name);
         if (ui_picture_button((UI_W - 260) / 2, y, 260, 30, pics.bar[0], pics.bar[1], label)) {
-            settings_set(SET_LANGUAGE, choices[i].setting);
+            settings_set(SET_LANGUAGE, i);
             choose_language();
             language_open = false;
         }
@@ -1045,7 +1064,7 @@ static void page_update(void)
             snprintf(clock, sizeof clock, "%lld:%02lld", left / 60, left % 60);
             snprintf(amount + n, sizeof amount - (size_t)n, tr(T_UPDATE_RATE), rate / 1048576.0, clock);
         }
-        if (texts == launcher_de)
+        if (texts == launcher_de || texts == launcher_it)
             for (char *c = amount; *c; c++)
                 *c = *c == '.' ? ',' : *c;
     }

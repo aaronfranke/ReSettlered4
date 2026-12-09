@@ -7,8 +7,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* launcher_de.c, launcher_en.c: the window's texts, UTF-8, in the language
- * of the system (German or English) or the one chosen in the window */
+/* launcher_de.c, launcher_en.c, launcher_it.c: the window's texts, UTF-8, in the
+ * language of the system (English, German or Italian) or the one chosen in the window */
 typedef enum {
     T_SUBTITLE,
     T_QUIT,
@@ -107,7 +107,7 @@ typedef enum {
     T_COUNT
 } Text;
 
-extern const char *const launcher_de[T_COUNT], *const launcher_en[T_COUNT];
+extern const char *const launcher_de[T_COUNT], *const launcher_en[T_COUNT], *const launcher_it[T_COUNT];
 
 bool launcher_is_game_folder(const char *dir);
 const char *tr(Text t);

@@ -65,8 +65,8 @@ the game directly and handles updates when `RECOMPLAUNCHER=1`.
 
 ## Pages
 
-The window is 800x600 design pixels scaled to the display, in German or
-English. With the game folder known, the pages are the game's own menus,
+The window is 800x600 design pixels scaled to the display, in English,
+German or Italian. With the game folder known, the pages are the game's own menus,
 put together from `Gfx/0.gfx` of the player's copy (`runtime/s4pics.c`,
 formats in [game-notes.md](game-notes.md#menu-pictures)). Before that,
 `runtime/drawn.c` draws the same shapes in code: rock, a parchment scroll,

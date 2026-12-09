@@ -428,6 +428,12 @@ chosen where the code sets its own.
 
 ### Threads
 
+The Discord connection runs on an SDL worker in `runtime/discord.c`.
+It uses a named pipe on Windows and a Unix socket on Linux and macOS.
+The game thread publishes changes to a mutex-protected activity. The
+`discord` setting in `settings.ini` controls the connection. For the
+activity fields and switch, see [Privacy](../PRIVACY.md#discord).
+
 Cooperative guest threads (`thread.c`): each guest
 thread runs on a host coroutine of the one host thread (`host.h`:
 Windows fibers, `ucontext` elsewhere), with its own CPU state, shadow

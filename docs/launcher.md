@@ -72,7 +72,8 @@ the game's parchment scroll. One click presses one button only.
 
 The same Patches page opens inside the game: the ReSettlered IV button
 above Exit in the game's main menu (`patches/s4/menu.c`) leads to Settings
-(show frame rate, VSync, applied at once) and Patches, drawn into the
+(show frame rate, VSync and [Discord status](../PRIVACY.md#discord),
+applied at once) and Patches, drawn into the
 game's window (`video_game_menu`, `launcher_game_menu`). A patch read only
 at start (`at_start` in `patchlist.h`, such as `skip_intro`) offers Restart
 now: the game ends with code 75 and the launcher starts it again.

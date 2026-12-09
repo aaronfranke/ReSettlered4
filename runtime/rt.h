@@ -137,6 +137,9 @@ void settings_override(const char *key_value);
 const char *settings_get_str(const char *key);
 void settings_set(const char *key, int value);
 void settings_set_str(const char *key, const char *text);
+void discord_init(void);
+void discord_scene(unsigned language, const char *type, const char *path);
+void discord_set_enabled(bool enabled);
 void mods_init(void);
 /* a patch replaces the game function at addr (MOD_REPLACE) */
 bool mod_replaced(uint32_t addr);

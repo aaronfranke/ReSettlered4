@@ -14,6 +14,16 @@ Each request carries the program's name, `ReSettlered4`, as its user
 agent. GitHub sees your IP address, as with any website; its own privacy
 statement applies there.
 
+## Discord
+
+When the Discord desktop app is running, the game sends your activity to
+it over a local connection. The activity identifies ReSettlered IV and
+its process. It shows the main menu or the kind of game, the map's
+filename without the folder or extension when available, and the time
+since you started or loaded the map. Discord can show this on your profile.
+The game's **ReSettlered IV**, **Settings**, **Discord status** switch is
+on by default. Turn it off to clear the activity.
+
 ## Your files
 
 Saved games, settings and logs stay in the data folder on your computer

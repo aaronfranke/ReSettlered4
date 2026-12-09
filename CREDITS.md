@@ -35,3 +35,4 @@ ReSettlered IV contains none of it: every player brings their own copy.
 
 - [ReSettlered II](https://github.com/fthomys/ReSettlered2), the sister
   project, whose recompiler, launcher and packages this one follows.
+  The local Discord transport in `runtime/discord.c` comes from it.

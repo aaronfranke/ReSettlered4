@@ -670,6 +670,19 @@ writer logs one line per part ("SETTLERS", "GROUPS", "TRADERS", "LOGO",
 LAN maps); a save lists with its date and local time, and loading it
 logs "Saved Game: Yes" and the starting tick.
 
+In `CStateGame`'s start path, after the map and its GUI are ready, the
+`MapName` log (0x4c4c4a) gets the string pointer at offset 0x14 in the
+object pointed to by 0x7b65c0. The game then logs its type, mode,
+whether it loaded a save, the starting tick and the number of players.
+
+| What | Where |
+|---|---|
+| Map path | EAX at 0x4c4c42, before the `MapName` log |
+| Game type | EAX at 0x4c4c6c, from the string copy made by 0x4c50f0 |
+| Game mode | EAX at 0x4c4ca7, from the string copy made by 0x4c4fb0. The first free map logs `Conflict Mode` |
+| Player count | Dword at 0x7d207c, read at 0x4c4d1a for the `Playercount` log |
+| Local player's people | Dword at 0x7d19b4 + 0x30 times the local player index (dword at 0x7d2080). The GUI-set choice at 0x4c628c uses 1 for Vikings, 2 for Mayans, 4 for Trojans and the Romans' set otherwise |
+
 Campaigns: Single Player has the three peoples (Romans, Vikings,
 Mayans, three campaigns each, later ones locked) and the Dark Tribe (12
 missions); the main menu's "Add On" and "Mission CD" have campaigns of

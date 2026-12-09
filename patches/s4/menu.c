@@ -158,6 +158,7 @@ static void place_patches(uint32_t menu)
 MOD_REPLACE(FN_MAIN_MENU)
 {
     MOD_ORIGINAL(FN_MAIN_MENU);
+    discord_scene(RD(GAME_LANGUAGE), NULL, NULL);
     if (!to_set || RD(GUI_SET) != to_set)
         return;
     uint32_t eax = EAX, ecx = ECX, edx = EDX, last_ret = cpu.last_ret;
@@ -170,6 +171,20 @@ MOD_REPLACE(FN_MAIN_MENU)
     ECX = ecx;
     EDX = edx;
     cpu.last_ret = last_ret;
+}
+
+static uint32_t map_path;
+
+MOD_HOOK(HOOK_MAP_NAME)
+{
+    map_path = EAX;
+    return 0;
+}
+
+MOD_HOOK(HOOK_GAME_TYPE)
+{
+    discord_scene(RD(GAME_LANGUAGE), gstr(EAX), gstr(map_path));
+    return 0;
 }
 
 /* a click on ReSettlered IV: the game's click, then its menu until it is left */

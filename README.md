@@ -62,6 +62,11 @@
 - The game runs in any language your copy has texts for, chosen in the
   launcher.
 
+### Discord
+- Discord shows when you are in the main menu or playing a map. The switch
+  is under **ReSettlered IV**, **Settings** in the game's main menu.
+  See [what the game shares](PRIVACY.md#discord).
+
 ### Patches
 - The right button grabs the map as in ReSettlered II, also with
   scrolling at the screen's border on.

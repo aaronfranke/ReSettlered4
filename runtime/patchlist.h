@@ -57,6 +57,7 @@ enum { DISPLAY_FULLSCREEN, DISPLAY_BORDERLESS, DISPLAY_WINDOW };
 #define SET_SHOW_FPS "show_fps"
 /* the game window waits for the display's refresh, against tearing; on unless switched off (video.c) */
 #define SET_VSYNC "vsync"
+#define SET_DISCORD "discord"
 
 static inline int patch_get(PatchId p) { return settings_get(patch_defs[p].key, patch_defs[p].fallback); }
 static inline bool patch_on(PatchId p) { return patch_get(p) != 0; }

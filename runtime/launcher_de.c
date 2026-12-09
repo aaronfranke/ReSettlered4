@@ -56,6 +56,7 @@ const char *const launcher_de[T_COUNT] = {
     [T_SET_FPS] = "Bildrate anzeigen: %s",
     [T_ON] = "an",
     [T_SET_VSYNC] = "VSync: %s",
+    [T_SET_DISCORD] = "Discord-Status: %s",
     [T_GAME_MENU_TEXT] = "Einstellungen und Patches von ReSettlered IV, hier im Spiel.",
     [T_GAME_SETTINGS_TEXT] = "Diese Einstellungen gelten sofort.",
     [T_LOG_NORMAL] = "normal",

@@ -231,6 +231,7 @@ int main(int argc, char **argv)
     host_fault_handler(fault_report);
     load_modules();
     settings_load();
+    discord_init();
     mods_init();
     run_dll_mains();
     run_entry();

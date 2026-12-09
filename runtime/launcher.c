@@ -1442,6 +1442,13 @@ static void page_game_settings(void)
 {
     sub_page(tr(T_SETTINGS), tr(T_GAME_SETTINGS_TEXT));
     live_settings(true);
+    char label[160];
+    bool discord = settings_get(SET_DISCORD, 1) != 0;
+    snprintf(label, sizeof label, tr(T_SET_DISCORD), tr(discord ? T_ON : T_OFF));
+    if (sub_button(label)) {
+        settings_set(SET_DISCORD, !discord);
+        discord_set_enabled(settings_get(SET_DISCORD, 1) != 0);
+    }
     back_button(PAGE_GAME_MENU);
 }
 

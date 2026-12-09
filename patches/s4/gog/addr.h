@@ -158,6 +158,9 @@
  * "(c) " and text 0x466) and the version (0x53ff5e). */
 #define FN_GUI_INIT 188075d0
 #define FN_MAIN_MENU 0053f1d0
+/* The next two logs after a map starts get their string arguments in EAX. */
+#define HOOK_MAP_NAME 004c4c42
+#define HOOK_GAME_TYPE 004c4c6c
 #define MENU_COPYRIGHT 0x9f3u
 #define MENU_VERSION 0x9ebu
 /* which extras the copy has (0 to 15); a row's byte "shown" at + 0xc0 * row + 12 * state */

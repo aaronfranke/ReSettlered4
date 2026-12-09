@@ -1,6 +1,7 @@
-"""Checks the launcher's languages against the English one: every text of
-runtime/launcher_en.c is there, none is extra, and each takes the same printf
-arguments in the same order (a wrong one would crash the window).
+"""Checks the launcher's languages against the English one. A text that takes
+other printf arguments (it would crash the window) or that English does not
+have stops the build. A text a language lacks is only listed: the window shows
+the English one until somebody translates it.
 
     python tools/check_texts.py
 
@@ -27,6 +28,7 @@ def arguments(text):
 english = texts('runtime/launcher_en.c')
 keys = re.findall(r'^\s*(T_\w+),', open('runtime/launcher.h', encoding='utf-8').read(), re.M)
 problems = [f'runtime/launcher_en.c: {key} is missing' for key in keys if key not in english]
+untranslated = []
 
 for path in sorted(glob.glob('runtime/launcher_??.c')):
     if path.endswith('launcher_en.c'):
@@ -34,10 +36,12 @@ for path in sorted(glob.glob('runtime/launcher_??.c')):
     other = texts(path)
     for key, text in english.items():
         if key not in other:
-            problems.append(f'{path}: {key} is missing')
+            untranslated.append(f'{path}: {key} is not translated yet')
         elif arguments(other[key]) != arguments(text):
             problems.append(f'{path}: {key} takes {arguments(other[key])}, English takes {arguments(text)}')
     problems += [f'{path}: {key} is not in launcher_en.c' for key in other if key not in english]
 
+if untranslated:
+    print('\n'.join(untranslated), file=sys.stderr)
 if problems:
     sys.exit('\n'.join(problems))

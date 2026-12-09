@@ -196,7 +196,7 @@ $(BUILD)/rt/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(OPT) $(CFLAGS) $(WARN) $(RT_CFLAGS) $(PATCH_CFLAGS) $(SDL_CFLAGS) -c -o $@ $<
 
-# a language with a missing text or other printf arguments stops the build
+# a text with other printf arguments than the English one stops the build
 TEXTS_OK := $(BUILD)/texts.ok
 $(TEXTS_OK): tools/check_texts.py runtime/launcher.h $(wildcard runtime/launcher_??.c)
 	@mkdir -p $(dir $@)

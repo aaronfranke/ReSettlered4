@@ -119,8 +119,10 @@ A new language takes three steps:
    `runtime/launcher.c`.
 3. Add its row to the table above.
 
-`tools/check_texts.py` runs with `make` and stops the build when a language
-lacks a text or a text takes other printf arguments than the English one.
+`tools/check_texts.py` runs with `make`. It stops the build when a text
+takes other printf arguments than the English one or English does not have
+it. A text a language lacks is listed as not translated yet; the window
+shows the English one in its place.
 The font holds Latin-1 and the characters listed in `runtime/ui.c`; a
 language that needs more adds them there.
 

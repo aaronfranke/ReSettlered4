@@ -19,6 +19,7 @@ typedef enum {
     UPD_FAILED,
 } UpdateState;
 
+bool update_managed(void);
 /* A package the CI made (version.txt beside the program) looks for updates; a
  * program built from the source does not. */
 bool update_packaged(void);

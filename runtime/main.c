@@ -8,6 +8,7 @@
 #include "host.h"
 #include "module.h"
 #include "rt.h"
+#include "update.h"
 
 Options opt;
 static FILE *log_file;
@@ -48,7 +49,7 @@ void fatal(const char *fmt, ...)
     host_backtrace();
     video_save_screenshot();
     /* a player started the program without a console: say it in a window */
-    if (!opt.headless && !opt.launched) {
+    if (!opt.headless && !opt.launched && !(opt.game_dir && update_managed())) {
         char box[4096 + 1200];
         snprintf(box, sizeof box, "%s%s%s", msg, log_name[0] ? "\n\nThe log: " : "", log_name);
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "ReSettlered IV", box, NULL);
@@ -76,6 +77,8 @@ static void usage(void)
             "usage: resettlered4 [options]\n"
             "  -g DIR          the game's install folder, holding Exe/ and Gfx/ (default: .;\n"
             "                  resettlered4-tcc opens its launcher window instead)\n"
+            "  --prepare       set up the game without a window for RecompLauncher\n"
+            "  --game=PATH     game folder, or GOG offline installer with --prepare\n"
             "  --script FILE   the launcher window's test script (docs/development.md)\n"
             "  --launched      started by the launcher window, which shows the errors\n"
             "  --user-dir DIR  folder for saved games and settings (default: the system's\n"
@@ -144,10 +147,15 @@ int main(int argc, char **argv)
     opt.argv = argv;
     module_init(argc, argv);
     const char *log_path = NULL;
+    bool prepare = false;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
-        if (!strcmp(a, "-g") && i + 1 < argc)
+        if ((!strcmp(a, "-g") || !strcmp(a, "--game")) && i + 1 < argc)
             opt.game_dir = argv[++i];
+        else if (!strncmp(a, "--game=", 7) && a[7])
+            opt.game_dir = a + 7;
+        else if (!strcmp(a, "--prepare"))
+            prepare = opt.headless = true;
         else if (!strcmp(a, "--user-dir") && i + 1 < argc)
             opt.user_dir = argv[++i];
         else if (!strcmp(a, "--headless"))
@@ -201,10 +209,13 @@ int main(int argc, char **argv)
         else
             usage();
     }
-    /* Everything the game writes goes to the user folder; without --user-dir a player's
-     * run uses the system's per-user folder, a headless run none, so tests touch no real data. */
+    const char *data = SDL_getenv("RECOMPLAUNCHER_DATA");
+    if (!opt.user_dir && data && *data)
+        opt.user_dir = data;
     if (!opt.user_dir && !opt.headless)
         opt.user_dir = video_pref_path();
+    if (prepare)
+        return recomplauncher_prepare(opt.user_dir, opt.game_dir);
     /* the log goes there first thing, before the game made any folder */
     if (opt.user_dir && !SDL_CreateDirectory(opt.user_dir))
         fatal("cannot make the user folder %s: %s", opt.user_dir, SDL_GetError());

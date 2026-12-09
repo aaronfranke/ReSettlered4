@@ -217,11 +217,12 @@ static void open_path(const char *path)
         show_error(tr(T_ERROR), SDL_GetError());
 }
 
-static bool is_game(const char *dir)
+bool launcher_is_game_folder(const char *dir)
 {
     char *exe_dir = find_file(dir, "Exe");
     char *exe = exe_dir ? find_file(exe_dir, "S4_Main.exe") : NULL;
-    bool ok = exe != NULL;
+    SDL_PathInfo info;
+    bool ok = exe && SDL_GetPathInfo(exe, &info) && info.type == SDL_PATHTYPE_FILE;
     free(exe);
     free(exe_dir);
     return ok;
@@ -413,7 +414,7 @@ static void poll_dialog(void)
         unpack_installer(path);
         return;
     }
-    if (!is_game(path)) {
+    if (!launcher_is_game_folder(path)) {
         char text[2300];
         snprintf(text, sizeof text, tr(T_NO_GAME), path);
         show_error(text, NULL);
@@ -1273,14 +1274,16 @@ static void page_settings(void)
     if (sub_button(label))
         settings_set(SET_LOG, (log + 1) % 3);
     live_settings(false);
-    static const Text channels[] = {T_OFF, T_UPD_STABLE, T_UPD_NIGHTLY};
-    int ch = update_channel();
-    snprintf(label, sizeof label, tr(T_SET_UPDATES), tr(channels[ch]));
-    if (sub_button(label)) {
-        ch = ch == UPDATE_STABLE ? UPDATE_NIGHTLY : ch == UPDATE_NIGHTLY ? UPDATE_OFF : UPDATE_STABLE;
-        settings_set(SET_UPDATES, ch);
-        if (update_packaged())
-            update_check(ch, data_dir);
+    if (!update_managed()) {
+        static const Text channels[] = {T_OFF, T_UPD_STABLE, T_UPD_NIGHTLY};
+        int ch = update_channel();
+        snprintf(label, sizeof label, tr(T_SET_UPDATES), tr(channels[ch]));
+        if (sub_button(label)) {
+            ch = ch == UPDATE_STABLE ? UPDATE_NIGHTLY : ch == UPDATE_NIGHTLY ? UPDATE_OFF : UPDATE_STABLE;
+            settings_set(SET_UPDATES, ch);
+            if (update_packaged())
+                update_check(ch, data_dir);
+        }
     }
     back_button(PAGE_MAIN);
 }
@@ -1474,7 +1477,7 @@ static void page_tools(void)
         snprintf(path, sizeof path, "%s/resettlered4.log", data_dir);
         open_path(path);
     }
-    if (sub_button(tr(T_CHECK_UPDATES))) {
+    if (!update_managed() && sub_button(tr(T_CHECK_UPDATES))) {
         if (update_packaged()) {
             int ch = update_channel();
             update_check(ch == UPDATE_OFF ? update_default_channel() : ch, data_dir);
@@ -1525,7 +1528,7 @@ int launcher_run(int argc, char **argv)
     const char *g = settings_get_str(SET_GAME_DIR);
     if (g)
         snprintf(game_path, sizeof game_path, "%s", g);
-    first_start = !g || !is_game(game_path);
+    first_start = !g || !launcher_is_game_folder(game_path);
     page = first_start ? PAGE_WELCOME : PAGE_MAIN;
     if (first_start && elsewhere_find_game(found_path, sizeof found_path, &found_in))
         rt_log("launcher: %s has the game in %s", found_in, found_path);

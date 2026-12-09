@@ -59,6 +59,12 @@ bool module_translate(const char *game, const char *gen_dir, char *err, size_t e
     return false;
 }
 
+int module_translate_progress(int *total)
+{
+    *total = 0;
+    return 0;
+}
+
 void module_load(void)
 {
     gen_functable = gen_functable_def;

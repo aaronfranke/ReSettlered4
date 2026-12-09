@@ -138,9 +138,15 @@ static SDL_EnumerationResult SDLCALL find_app(void *data, const char *d, const c
 }
 #endif
 
+bool update_managed(void)
+{
+    const char *managed = SDL_getenv("RECOMPLAUNCHER");
+    return managed && !strcmp(managed, "1");
+}
+
 bool update_packaged(void)
 {
-    return SDL_getenv("S4R_UPDATE_URL") || package_version()[0];
+    return !update_managed() && (SDL_getenv("S4R_UPDATE_URL") || package_version()[0]);
 }
 
 int update_default_channel(void)
@@ -152,6 +158,8 @@ int update_default_channel(void)
 
 bool update_possible(void)
 {
+    if (update_managed())
+        return false;
     if (SDL_getenv("S4R_UPDATE_URL"))
         return true;            /* a stand-in for tests */
     if (!package_version()[0])
@@ -342,7 +350,7 @@ static void remove_tree(const char *path)
 void update_tidy(void)
 {
 #ifdef LINUX_FOLDERS
-    if (!package_version()[0] || appimage_path())
+    if (update_managed() || !package_version()[0] || appimage_path())
         return;
     char staging[1300], old[1300];
     swap_folders(staging, sizeof staging, old, sizeof old);
@@ -472,7 +480,7 @@ static void start(SDL_ThreadFunction fn, UpdateState s)
 
 void update_check(int ch, const char *data_dir)
 {
-    if (ch == UPDATE_OFF || thread)
+    if (ch == UPDATE_OFF || thread || update_managed())
         return;
     channel = ch;
     snprintf(dir, sizeof dir, "%s/update/", data_dir);

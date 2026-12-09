@@ -80,4 +80,6 @@ bool module_build_hot(const char *gen_dir, char *err, size_t errsz);
 /* files compiled so far, and of how many, while module_build_hot runs on another thread */
 int module_hot_progress(int *total);
 
+int recomplauncher_prepare(const char *data, const char *input);
+
 #endif

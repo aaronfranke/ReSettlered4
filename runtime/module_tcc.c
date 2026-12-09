@@ -225,10 +225,11 @@ bool module_translate(const char *game, const char *gen_dir, char *err, size_t e
         snprintf(err, errsz, "translating the game in %s failed: %s", game, last[0] ? last : "no message");
         return false;
     }
-    FILE *f = fopen(path, "wb");
-    if (f) {
-        fputs(stamp, f);
-        fclose(f);
+    char pending[2080];
+    snprintf(pending, sizeof pending, "%s.new", path);
+    if (!SDL_SaveFile(pending, stamp, strlen(stamp)) || !SDL_RenamePath(pending, path)) {
+        snprintf(err, errsz, "cannot write the translation stamp: %s", SDL_GetError());
+        return false;
     }
     rt_log("translated the game into %s in %llu ms", gen_dir, (unsigned long long)((host_time_us() - t0) / 1000));
     return true;

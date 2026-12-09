@@ -108,6 +108,8 @@ typedef enum {
 } Text;
 
 extern const char *const launcher_de[T_COUNT], *const launcher_en[T_COUNT];
+
+bool launcher_is_game_folder(const char *dir);
 const char *tr(Text t);
 
 /* s4pics.c: the menu pictures of the player's copy (docs/game-notes.md,

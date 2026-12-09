@@ -1180,10 +1180,11 @@ static void page_main(bool *quit)
 #define SUB_BTN_W (SUB_W - 220)
 #define SUB_STEP 40.f
 
-static float sub_y;
+static float sub_y, sub_step;
 
 static void sub_page(const char *t, const char *text)
 {
+    sub_step = SUB_STEP;
     if (pics.ok) {
         ui_image(pics.sub, 0, 0, UI_W, UI_H);
         ui_text(FONT_PAGE, (UI_W - ui_text_width(FONT_PAGE, t)) / 2, 45, UI_TEXT, t);
@@ -1199,7 +1200,7 @@ static bool sub_button(const char *label)
     bool hit = (pics.ok ? ui_picture_button((UI_W - 271) / 2, sub_y, 271, 30, pics.bar[0], pics.bar[1], label)
                         : ui_button(SUB_BTN_X, sub_y, SUB_BTN_W, 30, label, BUTTON_BRONZE)) &&
                !busy();
-    sub_y += SUB_STEP;
+    sub_y += sub_step;
     return hit;
 }
 
@@ -1227,8 +1228,6 @@ static void back_button(Page to)
     }
 }
 
-/* Show frame rate and VSync, on the launcher's Settings page and on the game's own one; the
- * game reads both while it runs (video.c) */
 static void live_settings(bool in_the_game)
 {
     char label[160];
@@ -1243,11 +1242,20 @@ static void live_settings(bool in_the_game)
         if (in_the_game)
             video_apply_vsync();
     }
+    bool discord = settings_get(SET_DISCORD, 1) != 0;
+    snprintf(label, sizeof label, tr(T_SET_DISCORD), tr(discord ? T_ON : T_OFF));
+    if (sub_button(label)) {
+        settings_set(SET_DISCORD, !discord);
+        if (in_the_game)
+            discord_set_enabled(settings_get(SET_DISCORD, 1) != 0);
+    }
 }
 
 static void page_settings(void)
 {
     sub_page(tr(T_SETTINGS), tr(T_SETTINGS_TEXT));
+    /* Fit all eight rows above the status text in both layouts. */
+    sub_step = 34.f;
     char label[160];
     if (sub_button(tr(T_SET_LANGUAGE)))
         language_open = true;
@@ -1442,13 +1450,6 @@ static void page_game_settings(void)
 {
     sub_page(tr(T_SETTINGS), tr(T_GAME_SETTINGS_TEXT));
     live_settings(true);
-    char label[160];
-    bool discord = settings_get(SET_DISCORD, 1) != 0;
-    snprintf(label, sizeof label, tr(T_SET_DISCORD), tr(discord ? T_ON : T_OFF));
-    if (sub_button(label)) {
-        settings_set(SET_DISCORD, !discord);
-        discord_set_enabled(settings_get(SET_DISCORD, 1) != 0);
-    }
     back_button(PAGE_GAME_MENU);
 }
 

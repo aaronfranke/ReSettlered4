@@ -64,7 +64,7 @@
 
 ### Discord
 - Discord shows when you are in the main menu or playing a map. The switch
-  is under **ReSettlered IV**, **Settings** in the game's main menu.
+  is in the launcher's **Settings** and in the game's **ReSettlered IV** menu.
   See [what the game shares](PRIVACY.md#discord).
 
 ### Patches

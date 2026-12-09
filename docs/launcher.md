@@ -55,7 +55,7 @@ wooden bars.
 | Page | What it holds |
 |---|---|
 | Main | the game's main menu: Play, Settings, Patches, Tools, Other projects, and Quit where the game has Exit; the line with system, revision and edition where the game writes its copyright |
-| Settings | language, game language, drawing (graphics card or software), log level (normal, detailed `-v`, everything `-v -v`), show frame rate, update channel |
+| Settings | language, game language, drawing (graphics card or software), log level (normal, detailed `-v`, everything `-v -v`), show frame rate, VSync, [Discord status](../PRIVACY.md#discord), update channel |
 | Patches | the patches of `runtime/patchlist.h` in ink on the game's parchment, as many as the sheet holds |
 | Tools | another game folder, unpacking a GOG installer, translating again, opening the saved games, the data folder and the log, checking for updates |
 | Other projects | a window listing ReSettlered II with "Open on GitHub" (`projects[]` in `launcher.c`) |

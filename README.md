@@ -31,6 +31,10 @@
 </p>
 
 <p align="center">
+  <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+</p>
+
+<p align="center">
   <b><a href="https://github.com/fthomys/ReSettlered4/releases">Releases</a></b> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="docs/README.md">Docs</a> ·
@@ -92,6 +96,12 @@ Not there yet: campaigns played through to their end, multiplayer and
 the map editor. Everything open is in the [roadmap](docs/roadmap.md).
 
 ## Quick start
+
+### RecompLauncher
+
+In RecompLauncher's **Easy Setup**, choose your GOG game folder or offline
+installer. After setup, press **Play** to open the game directly. See
+[RecompLauncher](docs/launcher.md#recomplauncher) for the data folder and packages.
 
 ### Windows
 1. Download `ReSettlered4-<version>-windows-x86_64-setup.exe` from the

@@ -53,6 +53,7 @@ checked against innoextract's sources:
 |---|---|
 | Size | 662,508,360 bytes, one file, no `.bin` beside it |
 | sha256 | `6059bd300b47ad62e84d3c777d505a3325fad9f8836bebc252d63ca736450642` |
+| CRC32 | `a520753d` |
 | Setup data | `Inno Setup Setup Data (5.6.2) (u)`, the Unicode build: strings in UTF-16LE |
 | Offset table | resource RT_RCDATA 11111 at file offset 0x2e36c, 44 bytes: magic `rDlPtS` `cd e6 d7 7b 0b 2a`, revision 1, total size, loader offset, size and CRC, then the setup headers (661,874,133) and the data (192,512), and a CRC-32 over the first 40 bytes |
 | Header blocks | two, each a CRC-32 over the next 5 bytes, a size and a compressed flag, then pieces of 4096 bytes, each after its own CRC-32; the pieces together are LZMA1 with its 5 property bytes in front. 1,070,343 and 57,276 bytes unpacked |

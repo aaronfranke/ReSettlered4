@@ -1,0 +1,93 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "ReSettlered IV",
+  "repo": "fthomys/ReSettlered4",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "The Settlers IV Gold from GOG",
+      "help": "Choose the GOG offline installer (.exe) for version 2.50.1516 or the installed folder containing Exe/S4_Main.exe.",
+      "formats": [
+        { "type": "file", "extensions": ["exe"] },
+        { "type": "folder" }
+      ],
+      "dumps": [
+        { "name": "GOG offline installer 2.50.1516 v2 (30536)", "size": 662508360, "crc32": "a520753d" }
+      ]
+    }
+  ],
+  "start": {
+    "program": ["ReSettlered4.exe", "ReSettlered4.AppImage", "resettlered4", "ReSettlered4.app"],
+    "args": ["--game", "{data}/game", "--gen", "{data}/cache/gen"]
+  },
+  "prepare": {
+    "program": ["ReSettlered4.exe", "ReSettlered4.AppImage", "resettlered4", "ReSettlered4.app"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Copy and translate the GOG game",
+    "done": ["{data}/game/.recomplauncher-prepared", "{data}/cache/gen/source.txt"],
+    "keeps_copy": true
+  },
+  "config": [{ "id": "main", "format": "ini", "file": [{ "path": "{data}/settings.ini" }] }],
+  "settings": [
+    {
+      "id": "renderer",
+      "label": "Drawing",
+      "group": "Graphics",
+      "choices": [
+        { "label": "Graphics card", "set": { "software_render": "0" } },
+        { "label": "Software", "set": { "software_render": "1" } }
+      ],
+      "defaults": { "software_render": "0" }
+    },
+    {
+      "id": "display_mode",
+      "label": "Display mode",
+      "group": "Graphics",
+      "choices": [
+        { "label": "Automatic", "set": { "display_mode": "-1" } },
+        { "label": "Fullscreen", "set": { "display_mode": "0" } },
+        { "label": "Borderless", "set": { "display_mode": "1" } },
+        { "label": "Windowed", "set": { "display_mode": "2" } }
+      ],
+      "defaults": { "display_mode": "-1" }
+    },
+    {
+      "id": "vsync",
+      "label": "VSync",
+      "group": "Graphics",
+      "choices": [
+        { "label": "On", "set": { "vsync": "1" } },
+        { "label": "Off", "set": { "vsync": "0" } }
+      ],
+      "defaults": { "vsync": "1" }
+    },
+    {
+      "id": "show_fps",
+      "label": "Show frame rate",
+      "group": "Graphics",
+      "choices": [
+        { "label": "Off", "set": { "show_fps": "0" } },
+        { "label": "On", "set": { "show_fps": "1" } }
+      ],
+      "defaults": { "show_fps": "0" }
+    },
+    {
+      "id": "skip_intro",
+      "label": "Skip intro",
+      "choices": [
+        { "label": "Off", "set": { "skip_intro": "0" } },
+        { "label": "On", "set": { "skip_intro": "1" } }
+      ],
+      "defaults": { "skip_intro": "0" }
+    }
+  ],
+  "saves": ["{data}/Save", "{data}/Config"],
+  "folders": {
+    "game": [{ "path": "{data}/game" }],
+    "logs": [{ "path": "{data}" }],
+    "saves": [{ "path": "{data}/Save" }]
+  },
+  "actions": [{ "id": "saves", "label": "Open saves folder", "open": "saves" }]
+}

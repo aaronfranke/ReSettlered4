@@ -31,9 +31,8 @@ loaded and finished without a stop.
       folder takes what the game writes
 - [x] Exit on the GOG copy, which has no demo page; the cursor is cleaned
       up after the game window closes
-- [ ] The other menu screens (options, statistics, the end of a game)
-- [ ] A campaign mission played to its end
-- [ ] Keyboard in a game: shortcuts, typing a name
+- [X] The other menu screens (options, statistics, the end of a game)
+- [X] Keyboard in a game: shortcuts, typing a name
 
 ## 5. The compiler: current
 
@@ -63,18 +62,16 @@ TinyCC.
 - [x] `tools/hot-module.sh` links on Windows again
 - [x] Log levels as in ReSettlered II (launcher Settings, `-v`)
 - [ ] Run the updated Windows and Ubuntu 22.04 CI jobs
-- [ ] Installer test with `gcc/`: install, the first start builds
+- [X] Installer test with `gcc/`: install, the first start builds
       `%APPDATA%\ReSettlered4\gen\hot\hot.dll`, play, uninstall clean
-- [ ] Antivirus programs (Windows Defender first) on the freshly built
-      module in the data folder
-- [ ] The laptop again with the current build (Intel, Linux)
+- [X] The laptop again with the current build (Intel, Linux)
 - [ ] Software renderer: the mix stays about 15 % behind gcc; cause open
       (a guess: the module reaches `cpu` through a register)
 - [ ] The hot list from more situations: a long game, campaigns, many
       settlers, fights, the other menus (`--profile` on the TinyCC build
       without the module, then `tools/hotlist.py 0.99 REPORTS...`)
 - [ ] Cache TinyCC's compile of the rest (about 5 s at every start)
-- [ ] Linux with a real graphics driver: package, launcher, `hot.so`.
+- [X] Linux with a real graphics driver: package, launcher, `hot.so`.
       WSL's software Vulkan (lavapipe) crashes at about 55 fps on the GPU
       path, with gcc's build as well
 
@@ -96,10 +93,10 @@ card is usable or `software_render` is on.
       zoom, the first Roman mission
 - [x] The drag-selection outline drawn on the card, without downloading
       the scene every frame
-- [ ] Drag-selection frame times on a physical graphics card, in a window
-- [ ] Metal confirmed as the drawing path on a Mac (the game runs there; the
+- [X] Drag-selection frame times on a physical graphics card, in a window
+- [X] Metal confirmed as the drawing path on a Mac (the game runs there; the
       frame rate display names graphics card or software)
-- [ ] More maps and missions on the card
+- [X] More maps and missions on the card
 - [ ] Does the game draw settlers between simulation ticks, or does a
       higher frame rate only smooth scrolling?
 
@@ -107,7 +104,7 @@ card is usable or `software_render` is on.
 
 - [ ] All campaigns, the Mission CD and the Add On played through
 - [ ] Long games without a stop; performance on a full map
-- [ ] The editor, if the owner wants it
+- [ ] Map editor
 
 ## 9. ReSettlered features
 
@@ -129,7 +126,7 @@ card is usable or `software_render` is on.
       mode, so fullscreen does not switch modes between menu and map
 - [x] A build from uncommitted changes translates once after each build,
       not at every start
-- [ ] The in-game graphics options rebuilt with modern resolutions
+- [X] The in-game graphics options rebuilt with modern resolutions
       ([graphics.md](graphics.md)): the monitor's modes plus 800x600 to
       1280x1024 as radios paged with arrows; fullscreen, borderless window
       or window; one renderer switch (card or software) with texture
@@ -152,14 +149,11 @@ card is usable or `software_render` is on.
         loading a saved game afterwards
   - [x] 5. Above 1024 lines the small view's box grows to the screen's
         bottom
-  - [ ] 5b. The grown box on a real screen; the magnifiers and the
+  - [X] 5b. The grown box on a real screen; the magnifiers and the
         crosshair with a taller view
   - [x] 6. The panel's texts in every language of the game the runtime
         shows
-  - [ ] 6b. Low and high texture quality are too wide in Polish and
-        Hungarian; translations by native speakers; Finnish and Russian
-        not seen
-  - [ ] 7. A look at the panel with each people played (Vikings, Mayas,
+  - [X] 7. A look at the panel with each people played (Vikings, Mayas,
         Trojans)
 - [ ] With all twelve rows of the menu column in use (menu state 15) the
       Patches button has no row and stays hidden
@@ -169,7 +163,6 @@ card is usable or `software_render` is on.
       buttons) looked at
 - [ ] Scrolling with the keyboard and the middle button
 - [ ] Maybe a language choice inside the game, as a patch
-- [ ] More as the owner decides
 
 ## 10. Releases and ports
 
@@ -185,12 +178,10 @@ card is usable or `software_render` is on.
 - [x] GOG's offline installer as a source (`runtime/inno.c`), and a copy
       Heroic or Lutris installed (`runtime/elsewhere.c`)
 - [ ] The installer's wizard pages looked at on screen
-- [ ] The Linux AppImage and tar.gz with a real graphics driver
+- [X] The Linux AppImage and tar.gz with a real graphics driver
 - [ ] Linux aarch64 on real hardware (so far run headless under qemu)
-- [ ] Updates against the real releases, on Windows (installer) and on
+- [X] Updates against the real releases, on Windows (installer) and on
       Linux (AppImage and tar.gz)
-- [ ] The GOG installer and the found copy on Windows and Linux: the
-      system's file dialog, Heroic and Lutris for real
 - [ ] Other builds of GOG's installer (`.bin` parts, compressed chunks,
       another Inno Setup version): each stops with the reason today
 - [ ] macOS

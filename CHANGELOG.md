@@ -13,7 +13,7 @@ the release tags. The packages are on the
   Manager module comes with it, see [docs/nix.md](docs/nix.md). Nix builds
   show the revision alone.
 - `LEGAL.md` says what must never be shared and whom rights holders write
-  to.
+  to. It covers the main repository; forks are their owners' matter.
 
 ## v1.0.5 (2026-12-09)
 

@@ -1,7 +1,7 @@
 /* Italian texts of the launcher window (launcher.h). */
 #include "launcher.h"
 
-const char *const launcher_it[T_COUNT] = {
+static const char *const texts[T_COUNT] = {
     [T_SUBTITLE] = "per The Settlers IV Gold Edition",
     [T_QUIT] = "Esci",
     [T_BACK] = "Indietro",
@@ -12,16 +12,16 @@ const char *const launcher_it[T_COUNT] = {
     [T_WELCOME_TEXT] = "ReSettlered IV esegue The Settlers IV Gold Edition come programma "
         "nativo su questo computer. Il gioco non è incluso. Serve una copia propria, la "
         "Gold Edition di GOG.",
-    [T_WELCOME_FOLDER] = "Scegli la cartella in cui è installato The Settlers IV (quella "
-        "che contiene la cartella Exe); viene solo letta. Oppure scegli l'installer offline "
+    [T_WELCOME_FOLDER] = "Scelga la cartella in cui è installato The Settlers IV (quella "
+        "che contiene la cartella Exe); viene solo letta. Oppure scelga l'installer offline "
         "di GOG: ReSettlered IV estrae il gioco da lì nella propria cartella dati, senza "
         "bisogno di Windows. Anche i salvataggi e le impostazioni vanno nella cartella dati.",
     [T_CHOOSE_FOLDER] = "Cartella del gioco…",
     [T_NO_GAME] = "%s non contiene The Settlers IV: manca Exe/S4_Main.exe.",
     [T_CHOOSE_INSTALLER] = "Installer GOG…",
     [T_INSTALLER_FILES] = "Installer offline di GOG (.exe)",
-    [T_FOUND_GAME] = "%s ha installato The Settlers IV in %s. Usa questa copia, oppure "
-        "scegli un'altra cartella del gioco o l'installer offline di GOG.",
+    [T_FOUND_GAME] = "%s ha installato The Settlers IV in %s. Usi questa copia, oppure "
+        "scelga un'altra cartella del gioco o l'installer offline di GOG.",
     [T_USE_FOUND] = "Usa questa copia",
     [T_UNPACK_TITLE] = "Estrazione del gioco",
     [T_UNPACK_TEXT] = "ReSettlered IV estrae i file del gioco dall'installer di GOG e li "
@@ -46,7 +46,7 @@ const char *const launcher_it[T_COUNT] = {
     [T_GAME_CRASHED] = "Il gioco è terminato inaspettatamente (codice %d).",
     [T_SEE_LOG] = "I dettagli sono nel log.",
     [T_SETTINGS_TEXT] = "Le impostazioni si applicano dal prossimo avvio del gioco.",
-    [T_SET_LANGUAGE] = "Lingua: Italiano",
+    [T_SET_LANGUAGE] = "Lingua: %s",
     [T_SET_RENDERER] = "Rendering: %s",
     [T_RENDER_GPU] = "scheda grafica",
     [T_RENDER_SOFTWARE] = "software",
@@ -104,7 +104,7 @@ const char *const launcher_it[T_COUNT] = {
     [T_UPDATE_NONE] = "ReSettlered IV è aggiornato.",
     [T_UPDATE_CHECK_FAILED] = "Impossibile raggiungere GitHub per controllare gli aggiornamenti. "
         "I dettagli sono nel log.",
-    [T_UPDATE_SELF_BUILT] = "Questa copia è compilata dai sorgenti e non si aggiorna da sola. Usa "
+    [T_UPDATE_SELF_BUILT] = "Questa copia è compilata dai sorgenti e non si aggiorna da sola. Usi "
         "git pull e make tcc per ottenere la nuova versione.",
     [T_DOWNGRADE_TITLE] = "Versione precedente",
     [T_DOWNGRADE_TEXT] = "Questa versione è più vecchia di quella eseguita l'ultima volta (compilata "
@@ -116,3 +116,5 @@ const char *const launcher_it[T_COUNT] = {
         "modo di ReSettlered IV.",
     [T_PROJECT_OPEN] = "Apri su GitHub",
 };
+
+const Language language_it = {"it", "Italiano", '/', true, texts};

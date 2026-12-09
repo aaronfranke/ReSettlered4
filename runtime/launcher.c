@@ -127,54 +127,58 @@ static struct {
 
 static void load_pictures(void);
 
-#define SET_LANGUAGE "launcher_language"   /* index into languages[], unset: the system's */
+#define SET_LANGUAGE "launcher_language"   /* a Language's code, unset: the system's */
 #define SET_LOG "log"                      /* 0 normal, 1 detailed, 2 everything: -v once or twice */
 #define SET_GAME_DIR "game_dir"
 #define SET_UPDATES "update_channel"       /* update.h: 0 off, 1 stable, 2 nightly; unset: the package's */
 /* the commit time, in minutes, of the build that started last; 0 for a build outside git */
 #define SET_LAST_BUILD "last_build"
 
-/* launcher_en.c, launcher_de.c, launcher_it.c: the languages the window can speak */
-static const struct {
-    const char *code;
-    const char *name;
-    const char *const *texts;
-} languages[] = {
-    {"en", "English", launcher_en},
-    {"de", "Deutsch", launcher_de},
-    {"it", "Italiano", launcher_it},
-};
+/* in the order the language window lists them */
+static const Language *const languages[] = {&language_en, &language_de, &language_it};
 #define NLANGUAGES ((int)(sizeof languages / sizeof languages[0]))
 
-static const char *const *texts = launcher_en;
+static const Language *language = &language_en;
 
 const char *tr(Text t)
 {
-    return texts[t] ? texts[t] : launcher_en[t];
+    return language->texts[t] ? language->texts[t] : language_en.texts[t];
 }
 
-static int system_language(void)
+static const Language *language_by_code(const char *code)
 {
-    int n = 0, chosen = 0;
+    for (int i = 0; i < NLANGUAGES; i++)
+        if (!strcmp(code, languages[i]->code))
+            return languages[i];
+    return NULL;
+}
+
+/* the first of the system's preferred languages the window speaks */
+static const Language *system_language(void)
+{
+    int n = 0;
+    const Language *found = NULL;
     SDL_Locale **loc = SDL_GetPreferredLocales(&n);
-    if (loc && n > 0 && loc[0]->language)
-        for (int i = 0; i < NLANGUAGES; i++)
-            if (!strcmp(loc[0]->language, languages[i].code)) {
-                chosen = i;
-                break;
-            }
+    for (int i = 0; loc && i < n && !found; i++)
+        if (loc[i]->language)
+            found = language_by_code(loc[i]->language);
     SDL_free(loc);
-    return chosen;
+    return found ? found : &language_en;
 }
 
 static void choose_language(void)
 {
-    int set = settings_get(SET_LANGUAGE, -1);
-    if (set < 0)
-        set = system_language();
-    else if (set >= NLANGUAGES)
-        set = 0;
-    texts = languages[set].texts;
+    const char *set = settings_get_str(SET_LANGUAGE);
+    const Language *chosen = NULL;
+    if (set) {
+        chosen = language_by_code(set);
+        /* settings written before the codes: 0 English, 1 German */
+        if (!chosen && !strcmp(set, "0"))
+            chosen = &language_en;
+        if (!chosen && !strcmp(set, "1"))
+            chosen = &language_de;
+    }
+    language = chosen ? chosen : system_language();
 }
 
 static void say(const char *fmt, ...)
@@ -208,10 +212,9 @@ static void build_date(long long minutes, char *out, size_t n)
         snprintf(out, n, "?");
         return;
     }
-    if (texts == launcher_de)
-        snprintf(out, n, "%02d.%02d.%04d %02d:%02d", d.day, d.month, d.year, d.hour, d.minute);
-    else if (texts == launcher_it)
-        snprintf(out, n, "%02d/%02d/%04d %02d:%02d", d.day, d.month, d.year, d.hour, d.minute);
+    char sep = language->date_separator;
+    if (sep)
+        snprintf(out, n, "%02d%c%02d%c%04d %02d:%02d", d.day, sep, d.month, sep, d.year, d.hour, d.minute);
     else
         snprintf(out, n, "%04d-%02d-%02d %02d:%02d", d.year, d.month, d.day, d.hour, d.minute);
 }
@@ -782,14 +785,15 @@ static void language_window(void)
     ui_dim();
     ui_block(false);
     ui_ink(true);
-    float y = scroll_title(scroll(270), tr(T_LANGUAGE_TITLE));
+    const float step = 40;
+    float h = SCROLL_ROOM + ui_line_height(FONT_PAGE) + 10 + step * NLANGUAGES + 20;
+    float y = scroll_title(scroll(h), tr(T_LANGUAGE_TITLE));
     ui_ink(false);
-    for (int i = 0; i < NLANGUAGES; i++, y += 40) {
-        bool now = texts == languages[i].texts;
+    for (int i = 0; i < NLANGUAGES; i++, y += step) {
         char label[64];
-        snprintf(label, sizeof label, now ? "> %s <" : "%s", languages[i].name);
+        snprintf(label, sizeof label, languages[i] == language ? "> %s <" : "%s", languages[i]->name);
         if (ui_picture_button((UI_W - 260) / 2, y, 260, 30, pics.bar[0], pics.bar[1], label)) {
-            settings_set(SET_LANGUAGE, i);
+            settings_set_str(SET_LANGUAGE, languages[i]->code);
             choose_language();
             language_open = false;
         }
@@ -882,7 +886,9 @@ static void header(void)
     ui_logo(46, 22, 104);
     ui_title(160, 30, "ReSettlered IV");
     ui_text(FONT_BODY, 166, 88, UI_MUTED, tr(T_SUBTITLE));
-    if (ui_picture_button(UI_W - 46 - 200, 40, 200, 30, pics.bar[0], pics.bar[1], tr(T_SET_LANGUAGE)) && !busy())
+    char label[64];
+    snprintf(label, sizeof label, tr(T_SET_LANGUAGE), language->name);
+    if (ui_picture_button(UI_W - 46 - 200, 40, 200, 30, pics.bar[0], pics.bar[1], label) && !busy())
         language_open = true;
 }
 
@@ -1066,7 +1072,7 @@ static void page_update(void)
             snprintf(clock, sizeof clock, "%lld:%02lld", left / 60, left % 60);
             snprintf(amount + n, sizeof amount - (size_t)n, tr(T_UPDATE_RATE), rate / 1048576.0, clock);
         }
-        if (texts == launcher_de || texts == launcher_it)
+        if (language->decimal_comma)
             for (char *c = amount; *c; c++)
                 *c = *c == '.' ? ',' : *c;
     }
@@ -1286,7 +1292,8 @@ static void page_settings(void)
     /* Fit all eight rows above the status text in both layouts. */
     sub_step = 34.f;
     char label[160];
-    if (sub_button(tr(T_SET_LANGUAGE)))
+    snprintf(label, sizeof label, tr(T_SET_LANGUAGE), language->name);
+    if (sub_button(label))
         language_open = true;
     snprintf(label, sizeof label, tr(T_SET_GAME_LANGUAGE), language_name(game_language_now()));
     if (sub_button(label))

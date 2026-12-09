@@ -65,9 +65,9 @@ the game directly and handles updates when `RECOMPLAUNCHER=1`.
 
 ## Pages
 
-The window is 800x600 design pixels scaled to the display, in English,
-German or Italian. With the game folder known, the pages are the game's own menus,
-put together from `Gfx/0.gfx` of the player's copy (`runtime/s4pics.c`,
+The window is 800x600 design pixels scaled to the display, in one of its
+[languages](#languages). With the game folder known, the pages are the
+game's own menus, put together from `Gfx/0.gfx` of the player's copy (`runtime/s4pics.c`,
 formats in [game-notes.md](game-notes.md#menu-pictures)). Before that,
 `runtime/drawn.c` draws the same shapes in code: rock, a parchment scroll,
 wooden bars.
@@ -97,6 +97,32 @@ applied at once) and Patches, drawn into the
 game's window (`video_game_menu`, `launcher_game_menu`). A patch read only
 at start (`at_start` in `patchlist.h`, such as `skip_intro`) offers Restart
 now: the game ends with code 75 and the launcher starts it again.
+
+## Languages
+
+| Language | Code | Texts |
+|---|---|---|
+| English | `en` | `runtime/launcher_en.c` |
+| German | `de` | `runtime/launcher_de.c` |
+| Italian | `it` | `runtime/launcher_it.c` |
+
+The window starts in the first of the system's preferred languages it
+speaks, else in English. A choice in the window goes to `launcher_language`
+as the code. Each file ends with its `Language` (`runtime/launcher.h`):
+code, own name, date format, decimal comma and the texts.
+
+A new language takes three steps:
+
+1. Copy `runtime/launcher_en.c` to `runtime/launcher_<code>.c`, translate
+   the texts and fill in the `Language` at its end.
+2. Declare it in `runtime/launcher.h` and add it to `languages[]` in
+   `runtime/launcher.c`.
+3. Add its row to the table above.
+
+`tools/check_texts.py` runs with `make` and stops the build when a language
+lacks a text or a text takes other printf arguments than the English one.
+The font holds Latin-1 and the characters listed in `runtime/ui.c`; a
+language that needs more adds them there.
 
 ## The game as a process
 

@@ -196,6 +196,14 @@ $(BUILD)/rt/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(OPT) $(CFLAGS) $(WARN) $(RT_CFLAGS) $(PATCH_CFLAGS) $(SDL_CFLAGS) -c -o $@ $<
 
+# a language with a missing text or other printf arguments stops the build
+TEXTS_OK := $(BUILD)/texts.ok
+$(TEXTS_OK): tools/check_texts.py runtime/launcher.h $(wildcard runtime/launcher_??.c)
+	@mkdir -p $(dir $@)
+	python tools/check_texts.py
+	@touch $@
+$(BUILD)/rt/runtime/launcher.o: $(TEXTS_OK)
+
 ifdef SDL_DLL
 $(BUILD)/%.dll: $(SDL_BIN)/%.dll
 	@mkdir -p $(dir $@)

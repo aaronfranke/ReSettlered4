@@ -122,6 +122,9 @@ opens the release's page.
 2. Choose your game folder or GOG's offline installer, then press
    **Play**.
 
+With Nix: `nix run github:fthomys/ReSettlered4`. A Home Manager module
+is there too, see [docs/nix.md](docs/nix.md).
+
 ### macOS
 1. Download `ReSettlered4-<version>-macos-arm64.dmg` (Apple Silicon) or
    `-macos-x86_64.dmg` (Intel), open it and drag ReSettlered4.app into

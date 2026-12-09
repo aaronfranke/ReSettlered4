@@ -4,6 +4,15 @@ What changed for players in each release, built from the commits between
 the release tags. The packages are on the
 [releases page](https://github.com/fthomys/ReSettlered4/releases).
 
+## v1.0.3 (2026-12-09)
+
+- RecompLauncher sets up the game from your GOG installation folder or
+  offline installer and starts it directly. It keeps the files it needs
+  to rebuild after updates.
+- Change graphics settings and back up saves in RecompLauncher. It
+  handles updates for the copies it manages.
+- macOS packages include a portable zip for Apple Silicon and Intel Macs.
+
 ## v1.0.2 (2026-12-09)
 
 - Discord Rich Presence shows the main menu or the game type, map and

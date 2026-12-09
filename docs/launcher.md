@@ -175,9 +175,17 @@ while the game is played.
 
 `.github/workflows/build.yml` builds `make tcc` and packs it with
 `tools/package.sh` (`make dist` does the same locally). Every push to
-`main` replaces the pre-release `nightly`; a tag `v*` makes a release with
-`packaging/release-notes.md`. Each package build compiles and links a
-small module with the bundled compiler before archiving.
+`main` replaces the pre-release `nightly`; a tag `v*` makes a release, one
+with a hyphen (`v0.2.0-rc1`) a pre-release. Each package build compiles
+and links a small module with the bundled compiler before archiving.
+
+`tools/release-notes.sh` writes a release's notes: the version's section
+of `CHANGELOG.md`, then `packaging/release-notes.md`, then GitHub's new
+contributors and its link to the commits. A tag whose version has no
+section stops the run before the builds; a pre-release needs none.
+`tools/release-notes.sh v1.0.7` prints the notes before you tag, and every
+run shows the newest section's notes on its page. The notes end with a
+hidden line naming the commit and its time, for the updates.
 
 | System | Package |
 |---|---|

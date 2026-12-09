@@ -118,9 +118,11 @@ static const char *language_name(int index)
 /* The game's menu pictures (s4pics.c); without them the pages draw their own
  * look. The windows' scroll and bars are drawn (drawn.c) until the game's are known. */
 #define MAIN_BUTTONS 6
+#define MENU_PICTURES (MAIN_BUTTONS + 1) /* and the one of this project's page */
+#define PROJECT_URL "https://github.com/fthomys/ReSettlered4"
 static struct {
     bool ok;
-    SDL_Texture *main, *sub, *button[MAIN_BUTTONS][2], *bar[2], *gem[2][2], *roll, *page, *rod;
+    SDL_Texture *main, *sub, *button[MENU_PICTURES][2], *bar[2], *gem[2][2], *roll, *page, *rod;
 } pics;
 
 static void load_pictures(void);
@@ -626,7 +628,7 @@ static void free_pictures(void)
         for (int k = 0; k < 2; k++)
             if (pics.gem[i][k])
                 SDL_DestroyTexture(pics.gem[i][k]);
-    for (int i = 0; i < MAIN_BUTTONS; i++)
+    for (int i = 0; i < MENU_PICTURES; i++)
         for (int k = 0; k < 2; k++)
             if (pics.button[i][k])
                 SDL_DestroyTexture(pics.button[i][k]);
@@ -678,8 +680,8 @@ static void load_game_pictures(void)
     picture_free(&main_pic);
     picture_free(&sub_pic);
     /* the main menu's buttons, each with its pressed picture after it */
-    static const int buttons[MAIN_BUTTONS] = {194, 196, 198, 200, 202, 208};
-    for (int i = 0; i < MAIN_BUTTONS; i++)
+    static const int buttons[MENU_PICTURES] = {194, 196, 198, 200, 202, 208, 204};
+    for (int i = 0; i < MENU_PICTURES; i++)
         for (int k = 0; k < 2; k++)
             ok = ok && (pics.button[i][k] = picture_texture(buttons[i] + k));
     /* the wooden bars of the game's other pages */
@@ -1139,7 +1141,11 @@ static void page_main_game(bool *quit)
         else
             page = i == 1 ? PAGE_SETTINGS : i == 2 ? PAGE_PATCHES : PAGE_TOOLS;
     }
-    float sy = 135 + 35 * 5 + 12;
+    if (ui_picture_button(550, 135 + 35 * 5, 161, 30, pics.button[MAIN_BUTTONS][0], pics.button[MAIN_BUTTONS][1],
+                          "GitHub") &&
+        !b && !SDL_OpenURL(PROJECT_URL))
+        show_error(tr(T_ERROR), SDL_GetError());
+    float sy = 135 + 35 * 6 + 12;
     show_status(548, sy, 168);
     if (status[0])
         sy += ui_paragraph_height(FONT_BODY, 168, status) + 8;
@@ -1179,16 +1185,19 @@ static void page_main(bool *quit)
     }
     if (ui_button(COL_X, COL_Y + 4 * COL_STEP, COL_W, COL_H, tr(T_PROJECTS), BUTTON_BRONZE) && !b)
         projects_open = true;
-    if ((ui_button(COL_X, COL_Y + 8 * COL_STEP, COL_W, COL_H, tr(T_QUIT), BUTTON_RED) || ui_key(SDLK_ESCAPE)) && !b)
+    if (ui_button(COL_X, COL_Y + 5 * COL_STEP, COL_W, COL_H, "GitHub", BUTTON_BRONZE) && !b &&
+        !SDL_OpenURL(PROJECT_URL))
+        show_error(tr(T_ERROR), SDL_GetError());
+    if ((ui_button(COL_X, COL_Y + 9 * COL_STEP, COL_W, COL_H, tr(T_QUIT), BUTTON_RED) || ui_key(SDLK_ESCAPE)) && !b)
         *quit = true;
     char line[1400];
     snprintf(line, sizeof line, tr(T_GAME_AT), game_path);
     ui_paragraph(FONT_SMALL, 56, 460, 440, UI_MUTED, line);
-    float sy = COL_Y + 5 * COL_STEP + 10;
+    float sy = COL_Y + 6 * COL_STEP + 10;
     show_status(COL_X - 20, sy, COL_W + 40);
     if (status[0])
         sy += ui_paragraph_height(FONT_BODY, COL_W + 40, status) + 8;
-    update_offer(COL_X, sy, COL_W, COL_Y + 8 * COL_STEP - 6, false);
+    update_offer(COL_X, sy, COL_W, COL_Y + 9 * COL_STEP - 6, false);
     version_line(28, UI_H - 26);
 }
 

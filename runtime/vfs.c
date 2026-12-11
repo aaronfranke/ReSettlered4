@@ -96,15 +96,18 @@ bool vfs_lookup(const char *guest, char *host, size_t n)
     char rel[600];
     if (!guest_rel(guest, rel, sizeof rel))
         return false;
-    if (opt.user_dir && match_path(opt.user_dir, rel, host, n))
+    if (opt.user_dir && strlen(opt.user_dir) + strlen(rel) + 1 < n &&
+        match_path(opt.user_dir, rel, host, n))
         return true;
-    return match_path(opt.game_dir, rel, host, n);
+    return opt.game_dir && strlen(opt.game_dir) + strlen(rel) + 1 < n &&
+           match_path(opt.game_dir, rel, host, n);
 }
 
 bool vfs_lookup_game(const char *guest, char *host, size_t n)
 {
     char rel[600];
-    return guest_rel(guest, rel, sizeof rel) && match_path(opt.game_dir, rel, host, n);
+    return guest_rel(guest, rel, sizeof rel) && opt.game_dir &&
+           strlen(opt.game_dir) + strlen(rel) + 1 < n && match_path(opt.game_dir, rel, host, n);
 }
 
 static void make_dirs(char *path)
@@ -131,6 +134,10 @@ bool vfs_write_path(const char *guest, char *host, size_t n)
     }
     if (!guest_rel(guest, rel, sizeof rel))
         return false;
+    if (strlen(opt.user_dir) + strlen(rel) + 1 >= n) {
+        rt_log("cannot write %s: the path is too long", guest);
+        return false;
+    }
     match_path(opt.user_dir, rel, host, n);
     make_dirs(host);
     return true;
@@ -139,7 +146,7 @@ bool vfs_write_path(const char *guest, char *host, size_t n)
 /* FILE_ATTRIBUTE_* of a guest path, or 0xffffffff */
 uint32_t vfs_attributes(const char *guest)
 {
-    char host[700];
+    char host[VFS_HOST_MAX];
     struct stat st;
     if (!vfs_lookup(guest, host, sizeof host) || stat(host, &st))
         return 0xffffffffu;
@@ -210,20 +217,22 @@ size_t vfs_find(const char *guest_pattern, char ***names, char *guest_dir, size_
             slash = p + 1;
     const char *pat = slash;
     snprintf(guest_dir, dirn, "%.*s", (int)(slash - guest_pattern), guest_pattern);
-    char rel[600], host[700];
+    char rel[600], host[VFS_HOST_MAX];
     const char *dir = guest_dir[0] ? guest_dir : ".";
     if (!guest_rel(dir, rel, sizeof rel))
         return 0;
-    if (opt.user_dir && match_path(opt.user_dir, rel, host, sizeof host))
+    if (opt.user_dir && strlen(opt.user_dir) + strlen(rel) + 1 < sizeof host &&
+        match_path(opt.user_dir, rel, host, sizeof host))
         list_into(host, pat, names, &n);
-    if (match_path(opt.game_dir, rel, host, sizeof host))
+    if (opt.game_dir && strlen(opt.game_dir) + strlen(rel) + 1 < sizeof host &&
+        match_path(opt.game_dir, rel, host, sizeof host))
         list_into(host, pat, names, &n);
     return n;
 }
 
 bool vfs_copy_up(const char *guest, char *host, size_t n)
 {
-    char src[700];
+    char src[VFS_HOST_MAX];
     if (!vfs_write_path(guest, host, n))
         return false;
     struct stat st;
@@ -232,31 +241,41 @@ bool vfs_copy_up(const char *guest, char *host, size_t n)
     FILE *in = fopen(src, "rb"), *out = in ? fopen(host, "wb") : NULL;
     char buf[65536];
     size_t got;
-    while (in && out && (got = fread(buf, 1, sizeof buf, in)) > 0)
-        fwrite(buf, 1, got, out);
+    bool ok = in && out;
+    while (ok && (got = fread(buf, 1, sizeof buf, in)) > 0)
+        if (fwrite(buf, 1, got, out) != got)
+            ok = false;
+    if (in && ferror(in))
+        ok = false;
     if (in)
         fclose(in);
-    if (out)
-        fclose(out);
-    return out != NULL;
+    if (out && fclose(out) != 0)
+        ok = false;
+    if (!ok && out)
+        remove(host);
+    return ok;
 }
 
 bool vfs_mkdir(const char *guest)
 {
-    char host[700];
+    char host[VFS_HOST_MAX];
     if (!vfs_write_path(guest, host, sizeof host))
         return false;
 #ifdef _WIN32
-    return !mkdir(host) || errno == EEXIST;
+    if (!mkdir(host))
+        return true;
 #else
-    return !mkdir(host, 0755) || errno == EEXIST;
+    if (!mkdir(host, 0755))
+        return true;
 #endif
+    struct stat st;
+    return errno == EEXIST && stat(host, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
 /* only the user folder's copy can go: the game folder is never touched */
 bool vfs_delete(const char *guest)
 {
-    char host[700];
+    char host[VFS_HOST_MAX];
     struct stat st;
     if (!vfs_write_path(guest, host, sizeof host) || stat(host, &st))
         return false;

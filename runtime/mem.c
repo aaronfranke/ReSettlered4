@@ -1,5 +1,5 @@
 /* Guest memory: the 4 GiB reservation, regions and Win32 heaps. Heap lists live on the
- * host and only 8-byte headers in guest memory, so an overrun hurts the neighbour only. */
+ * host so guest writes cannot overwrite them. */
 #include <stdlib.h>
 #include <string.h>
 
@@ -72,7 +72,10 @@ bool region_free(uint32_t base)
     return true;
 }
 
-#define HDR 8u
+/* header, 16 bytes: requested size, class capacity (0 for a region of its own),
+ * magic with the heap's index in the top byte, and a big block's capacity */
+#define HDR 16u
+#define MAGIC 0x00b10c0eu
 #define SEGMENT 0x400000u
 #define BIG 0x100000u           /* blocks this large get a region of their own */
 #define NCLASS 74               /* 64 classes of 16 bytes, then powers of two to 1 MiB */
@@ -106,12 +109,33 @@ static uint32_t class_cap(int c)
     return c < 64 ? (uint32_t)(c + 1) * 16 : 2048u << (c - 64);
 }
 
-/* header: requested size, then capacity with the heap's index in the top
- * byte; a block from a region of its own has capacity 0 */
-static void set_hdr(uint32_t p, uint32_t size, uint32_t cap, uint32_t heap)
+static bool valid_block(uint32_t p)
 {
-    WD(p - 8, size);
-    WD(p - 4, (cap & 0x00ffffffu) | (heap << 24));
+    return p >= REGION_LO + HDR && p < REGION_HI;
+}
+
+static void set_hdr(uint32_t p, uint32_t size, uint32_t cap, uint32_t big_cap, uint32_t heap)
+{
+    WD(p - 16, size);
+    WD(p - 12, cap);
+    WD(p - 8, MAGIC | (heap << 24));
+    WD(p - 4, big_cap);
+}
+
+/* a live block's header; cap 0 marks a region of its own, whose capacity is
+ * in big_cap */
+static bool block_header(uint32_t p, uint32_t *size, uint32_t *cap, uint32_t *big_cap, uint32_t *heap)
+{
+    if (!valid_block(p))
+        return false;
+    uint32_t w = RD(p - 8);
+    if ((w & 0x00ffffffu) != MAGIC)
+        return false;
+    *heap = w >> 24;
+    *size = RD(p - 16);
+    *cap = RD(p - 12);
+    *big_cap = RD(p - 4);
+    return *heap < nheaps && (*cap == 0 || *cap <= BIG);
 }
 
 static Heap *heap_of(uint32_t handle)
@@ -149,11 +173,15 @@ uint32_t heap_alloc(uint32_t handle, uint32_t size, bool zero)
     if (!h)
         return 0;
     uint32_t idx = (uint32_t)(h - heaps);
+    if (size > 0xffffffffu - HDR)
+        return 0;
     if (size >= BIG - HDR) {
         uint32_t r = region_alloc(0, size + HDR);
         if (!r)
             return 0;
-        set_hdr(r + HDR, size, 0, idx);
+        uint64_t need = (uint64_t)size + HDR;
+        uint32_t capacity = (uint32_t)((need + UNIT - 1) / UNIT * UNIT - HDR);
+        set_hdr(r + HDR, size, 0, capacity, idx);
         return r + HDR;
     }
     int c = class_of(size ? size : 1);
@@ -175,71 +203,78 @@ uint32_t heap_alloc(uint32_t handle, uint32_t size, bool zero)
         p = h->seg_cur + HDR;
         h->seg_cur += cap + HDR;
     }
-    set_hdr(p, size, cap, idx);
+    set_hdr(p, size, cap, 0, idx);
     return p;
-}
-
-static bool valid_block(uint32_t p)
-{
-    return p >= REGION_LO + HDR && p < REGION_HI;
 }
 
 bool heap_free(uint32_t handle, uint32_t p)
 {
-    (void)handle;
+    uint32_t size, cap, big_cap, idx;
+    Heap *h = heap_of(handle);
     if (!p)
         return true;
-    if (!valid_block(p))
+    if (!h || !block_header(p, &size, &cap, &big_cap, &idx) || idx != (uint32_t)(h - heaps))
         return false;
-    uint32_t w = RD(p - 4), cap = w & 0x00ffffffu, idx = w >> 24;
-    if (idx >= nheaps)
-        return false;
-    if (!cap)
-        return region_free(p - HDR);
-    AddrList *fl = &heaps[idx].free[class_of(cap)];
-    if (fl->n == fl->cap) {
-        fl->cap = fl->cap ? fl->cap * 2 : 64;
-        fl->v = realloc(fl->v, fl->cap * sizeof *fl->v);
+    if (!cap) {
+        if (!region_free(p - HDR))
+            return false;
+    } else {
+        int c = class_of(cap);
+        if (class_cap(c) != cap)
+            return false;
+        AddrList *fl = &h->free[c];
+        if (fl->n == fl->cap) {
+            fl->cap = fl->cap ? fl->cap * 2 : 64;
+            fl->v = realloc(fl->v, fl->cap * sizeof *fl->v);
+        }
+        fl->v[fl->n++] = p;
     }
-    fl->v[fl->n++] = p;
+    WD(p - 8, 0);               /* a second free is no live block any more */
     return true;
 }
 
 uint32_t heap_size(uint32_t handle, uint32_t p)
 {
+    uint32_t size, cap, big_cap, idx;
     (void)handle;
-    return valid_block(p) ? RD(p - 8) : 0xffffffffu;
+    return block_header(p, &size, &cap, &big_cap, &idx) ? size : 0xffffffffu;
 }
 
 uint32_t heap_realloc(uint32_t handle, uint32_t p, uint32_t size, bool zero)
 {
+    uint32_t old, cap, big_cap, idx;
+    Heap *h = heap_of(handle);
     if (!p)
         return heap_alloc(handle, size, zero);
-    if (!valid_block(p))
+    if (!h || !block_header(p, &old, &cap, &big_cap, &idx) || idx != (uint32_t)(h - heaps))
         return 0;
-    uint32_t old = RD(p - 8), w = RD(p - 4), cap = w & 0x00ffffffu;
+    if ((cap && old > cap) || (!cap && old > big_cap))
+        return 0;
     if (cap && size <= cap) {
         if (zero && size > old)
             memset(MEM + p + old, 0, size - old);
-        WD(p - 8, size);
+        WD(p - 16, size);
         return p;
     }
     uint32_t q = heap_alloc(handle, size, zero);
     if (!q)
         return 0;
-    memcpy(MEM + q, MEM + p, old < size ? old : size);
+    uint32_t copy = old < size ? old : size;
+    if (cap && copy > cap)
+        copy = cap;
+    if (!cap && copy > big_cap)
+        copy = big_cap;
+    memcpy(MEM + q, MEM + p, copy);
     heap_free(handle, p);
     return q;
 }
 
 bool heap_resize(uint32_t p, uint32_t size)
 {
-    if (!valid_block(p))
+    uint32_t old, cap, big_cap, idx;
+    if (!block_header(p, &old, &cap, &big_cap, &idx) || !cap || size > cap)
         return false;
-    uint32_t cap = RD(p - 4) & 0x00ffffffu;
-    if (!cap || size > cap)
-        return false;
-    WD(p - 8, size);
+    WD(p - 16, size);
     return true;
 }
 

@@ -33,6 +33,7 @@ loaded and finished without a stop.
       up after the game window closes
 - [X] The other menu screens (options, statistics, the end of a game)
 - [X] Keyboard in a game: shortcuts, typing a name
+- [x] Open thread handles preserve the exit code after slot reuse
 
 ## 5. The compiler: current
 
@@ -49,6 +50,7 @@ TinyCC.
 
 - [x] TinyCC's memory, stack and x87 helpers as macros; x87 registers as
       `double` on every host
+- [x] Decode JSON Unicode surrogate pairs in the recompiler's config reader
 - [x] Miles' MP3 decoder is not the bottleneck: 4 to 11 % of TinyCC's
       time on the desktop; `MusicEnabled = 0` only mutes the music stream
 - [x] The hot list measured with `--profile`; the recompiler takes in the

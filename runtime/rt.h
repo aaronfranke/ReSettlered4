@@ -33,6 +33,9 @@
  * folder (read-only) and the user folder. */
 #define GUEST_ROOT "C:\\Settlers4"
 
+/* host path buffer: the data folder (up to 1099 bytes) plus a guest path */
+#define VFS_HOST_MAX 2048u
+
 /* main.c */
 typedef struct {
     const char *game_dir;
@@ -129,7 +132,6 @@ void thread_yield(void);
 int thread_create(uint32_t start, uint32_t param, uint32_t stack_size, bool suspended, uint32_t *id_out);
 _Noreturn void thread_exit(uint32_t code);
 int thread_by_id(uint32_t id);
-bool thread_done(int index, uint32_t *exit_code);
 int thread_suspend(int index, int delta);
 /* settings.c, mod.c */
 void settings_load(void);
@@ -320,6 +322,7 @@ void video_add_typing(unsigned ms, const char *text);
 /* win32/kernel32.c */
 extern const NativeExport kernel32_exports[];
 void kernel32_init(void);
+void win_thread_exited(int index, uint32_t code);
 uint32_t win_last_error(void);
 void win_set_last_error(uint32_t e);
 /* TEB of the running guest thread */

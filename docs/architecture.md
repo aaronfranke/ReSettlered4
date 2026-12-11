@@ -150,9 +150,9 @@ needs no translation table.
 | 0xffeffff0 | return address of calls the runtime makes into the guest |
 | 0xfff00000.. | magic addresses of native functions, 4 bytes apart |
 
-Heaps (`mem.c`) keep their free lists on the host and only an 8-byte
-header in guest memory, so a guest overrun damages its neighbour, as on
-Windows, but not the allocator.
+Heaps (`mem.c`) keep their free lists on the host. A 16-byte guest header
+records the requested size, capacity and heap index. A magic value marks
+live blocks and is cleared when a block is freed.
 
 ### Calls and returns
 
@@ -441,7 +441,9 @@ Windows fibers, `ucontext` elsewhere), with its own CPU state, shadow
 stack (`rt_shadow` is a pointer the switch swaps), guest stack and TEB
 (SEH chain, TLS slots, last error; `current_teb()` follows the FS base).
 Only one runs at a time, so neither guest memory nor the runtime needs
-locks, and SDL stays on its thread.
+locks, and SDL stays on its thread. When a guest thread ends, its stack
+and TEB can be reused. Its open handles stay signaled and retain its exit
+code even after the scheduler reuses the slot.
 
 A thread gives way in `thread_wait()`: `Sleep`, waits for events,
 mutexes and threads (`WaitForSingleObject`, `WaitForMultipleObjects`), a

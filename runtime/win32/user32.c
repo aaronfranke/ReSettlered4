@@ -192,7 +192,7 @@ static void u_LoadImageA(void)
         return;
     }
     const char *path = gstr(name);
-    char host[700];
+    char host[VFS_HOST_MAX];
     FILE *f = vfs_lookup(path, host, sizeof host) ? fopen(host, "rb") : NULL;
     TRACE("LoadImageA(\"%s\") %s", path, f ? host : "not found");
     if (!f) {

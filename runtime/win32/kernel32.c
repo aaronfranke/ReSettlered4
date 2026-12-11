@@ -538,7 +538,8 @@ typedef struct {
     FILE *f;                    /* H_FILE, H_MAPPING (its own stream) */
     char *host;                 /* H_FILE: host path */
     uint32_t size;              /* H_MAPPING */
-    int thread;                 /* H_THREAD: index in thread.c */
+    int thread;                 /* H_THREAD: scheduler slot, -1 after exit */
+    uint32_t exit_code;         /* H_THREAD: valid after exit */
     bool manual, signaled;      /* H_EVENT */
     uint32_t owner, count;      /* H_MUTEX: owning thread id and recursion */
     char **found;               /* H_FIND: matching names, host spelling */
@@ -627,15 +628,24 @@ static void k_ReleaseMutex(void)
     RET_STD(1, 1);
 }
 
-/* the thread a handle names: the pseudo handle -2 is the running one */
-static int thread_of(uint32_t h, const char *fn)
+static KObject *thread_handle(uint32_t h, const char *fn)
 {
-    if (h == 0xfffffffeu)
-        return thread_by_id(thread_current_id());
     KObject *o = handle_get(h);
     if (!o || o->type != H_THREAD)
         fatal("%s of 0x%08x, not a thread, called from 0x%08x", fn, h, RD(ESP));
-    return o->thread;
+    return o;
+}
+
+void win_thread_exited(int index, uint32_t code)
+{
+    /* Handles stay valid when the scheduler gives this slot to another thread. */
+    for (size_t i = 0; i < MAX_HANDLES; i++) {
+        KObject *o = &objects[i];
+        if (o->type == H_THREAD && o->thread == index) {
+            o->thread = -1;
+            o->exit_code = code;
+        }
+    }
 }
 
 /* CreateThread(security, stack size, start, param, flags, id *) */
@@ -656,14 +666,30 @@ static void k_ExitThread(void) { thread_exit(ARG(0)); }
 
 static void k_GetExitCodeThread(void)
 {
-    uint32_t code;
-    bool done = thread_done(thread_of(ARG(0), "GetExitCodeThread"), &code);
-    WD(ARG(1), done ? code : 259);  /* STILL_ACTIVE */
+    uint32_t h = ARG(0), code = 259;  /* STILL_ACTIVE */
+    if (h != 0xfffffffeu) {
+        KObject *o = thread_handle(h, "GetExitCodeThread");
+        if (o->thread < 0)
+            code = o->exit_code;
+    }
+    WD(ARG(1), code);
     RET_STD(2, 1);
 }
 
-static void k_ResumeThread(void) { RET_STD(1, (uint32_t)thread_suspend(thread_of(ARG(0), "ResumeThread"), -1)); }
-static void k_SuspendThread(void) { RET_STD(1, (uint32_t)thread_suspend(thread_of(ARG(0), "SuspendThread"), 1)); }
+static void suspend_thread(int delta, const char *fn)
+{
+    uint32_t h = ARG(0);
+    int i = h == 0xfffffffeu ? thread_by_id(thread_current_id()) : thread_handle(h, fn)->thread;
+    if (i < 0) {
+        win_set_last_error(5);   /* ERROR_ACCESS_DENIED */
+        RET_STD(1, 0xffffffffu);
+        return;
+    }
+    RET_STD(1, (uint32_t)thread_suspend(i, delta));
+}
+
+static void k_ResumeThread(void) { suspend_thread(-1, "ResumeThread"); }
+static void k_SuspendThread(void) { suspend_thread(1, "SuspendThread"); }
 
 /* CreateEventA(security, manual reset, initially signaled, name) */
 static void k_CreateEventA(void)
@@ -705,7 +731,7 @@ static bool object_ready(uint32_t h)
     switch (o ? o->type : H_THREAD) {
     case H_EVENT: return o->signaled;
     case H_MUTEX: return !o->owner || o->owner == thread_current_id();
-    case H_THREAD: return thread_done(o ? o->thread : thread_by_id(thread_current_id()), NULL);
+    case H_THREAD: return o && o->thread < 0;
     default: fatal("wait on handle 0x%x of type %d", h, o->type);
     }
 }
@@ -934,7 +960,7 @@ static void k_CreateFileA(void)
 {
     const char *path = gstr(ARG(0));
     uint32_t access = ARG(1), disp = ARG(4);
-    char host[700];
+    char host[VFS_HOST_MAX];
     bool exists = vfs_lookup(path, host, sizeof host) && vfs_attributes(path) != 0xffffffffu;
     bool is_dir = exists && vfs_attributes(path) == 0x10;
     FILE *f = NULL;
@@ -1142,7 +1168,7 @@ static void k_SetEndOfFile(void)
 static void k_CopyFileA(void)
 {
     const char *from = gstr(ARG(0)), *to = gstr(ARG(1));
-    char src[700], dst[700];
+    char src[VFS_HOST_MAX], dst[VFS_HOST_MAX];
     uint32_t err = 0;
     FILE *in = NULL, *out = NULL;
     if (!vfs_lookup(from, src, sizeof src) || vfs_attributes(from) == 0xffffffffu || !(in = fopen(src, "rb")))
@@ -1182,7 +1208,7 @@ static void k_CreateDirectoryA(void)
     bool ok = vfs_mkdir(path);
     TRACE("CreateDirectoryA(\"%s\") = %d", path, ok);
     if (!ok)
-        win_set_last_error(3);
+        win_set_last_error(vfs_attributes(path) != 0xffffffffu ? 183 : 3);
     RET_STD(2, ok);
 }
 
@@ -1191,7 +1217,7 @@ static bool find_fill(KObject *o, uint32_t data)
 {
     while (o->next < o->nfound) {
         const char *name = o->found[o->next++];
-        char guest[600], host[700];
+        char guest[600], host[VFS_HOST_MAX];
         snprintf(guest, sizeof guest, "%s%s", o->dir, name);
         struct stat st;
         if (!vfs_lookup(guest, host, sizeof host) || stat(host, &st))

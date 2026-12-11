@@ -30,6 +30,8 @@ typedef struct HostCoro HostCoro;
 HostCoro *host_coro_main(void);
 HostCoro *host_coro_new(void (*fn)(void *), void *arg, uint64_t stack_size);
 void host_coro_switch(HostCoro *to);
+/* Free a finished coroutine and its stack; never the main one. */
+void host_coro_free(HostCoro *c);
 
 #ifdef _WIN32
 /* Runs a console program to its end without a console window, dir_first (or NULL) ahead of

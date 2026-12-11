@@ -70,11 +70,13 @@ struct HostCoro {
     void *fiber;
     void (*fn)(void *);
     void *arg;
+    bool main;
 };
 
 HostCoro *host_coro_main(void)
 {
     static HostCoro main_coro;
+    main_coro.main = true;
     main_coro.fiber = ConvertThreadToFiberEx(NULL, FIBER_FLAG_FLOAT_SWITCH);
     return main_coro.fiber ? &main_coro : NULL;
 }
@@ -103,6 +105,14 @@ HostCoro *host_coro_new(void (*fn)(void *), void *arg, uint64_t stack_size)
 }
 
 void host_coro_switch(HostCoro *to) { SwitchToFiber(to->fiber); }
+
+void host_coro_free(HostCoro *c)
+{
+    if (!c || c->main)
+        return;
+    DeleteFiber(c->fiber);
+    HeapFree(GetProcessHeap(), 0, c);
+}
 
 static void (*fault_report)(uint64_t, uint64_t, int);
 

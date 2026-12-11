@@ -22,6 +22,7 @@
 #include <unistd.h>
 
 #include "host.h"
+#include "rt.h"
 
 #ifndef MAP_NORESERVE
 #define MAP_NORESERVE 0
@@ -70,6 +71,9 @@ struct HostCoro {
     ucontext_t ctx;
     void (*fn)(void *);
     void *arg;
+    void *stack;
+    uint64_t stack_size;
+    bool main;
 };
 
 static HostCoro *coro_current;
@@ -77,6 +81,7 @@ static HostCoro *coro_current;
 HostCoro *host_coro_main(void)
 {
     static HostCoro main_coro;
+    main_coro.main = true;
     coro_current = &main_coro;
     return &main_coro;
 }
@@ -89,7 +94,8 @@ static void coro_entry(void)
 
 HostCoro *host_coro_new(void (*fn)(void *), void *arg, uint64_t stack_size)
 {
-    HostCoro *c = calloc(1, sizeof *c);
+    /* getcontext returns twice, as setjmp does; the pointer must survive the second return */
+    HostCoro *volatile c = calloc(1, sizeof *c);
     void *stack = mmap(NULL, stack_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
     if (!c || stack == MAP_FAILED) {
         free(c);
@@ -97,6 +103,8 @@ HostCoro *host_coro_new(void (*fn)(void *), void *arg, uint64_t stack_size)
     }
     c->fn = fn;
     c->arg = arg;
+    c->stack = stack;
+    c->stack_size = stack_size;
     getcontext(&c->ctx);
     c->ctx.uc_stack.ss_sp = stack;
     c->ctx.uc_stack.ss_size = stack_size;
@@ -112,10 +120,61 @@ void host_coro_switch(HostCoro *to)
     swapcontext(&from->ctx, &to->ctx);
 }
 
+void host_coro_free(HostCoro *c)
+{
+    if (!c || c->main)
+        return;
+    munmap(c->stack, (size_t)c->stack_size);
+    free(c);
+}
+
 static void (*fault_report)(uint64_t, uint64_t, int);
+
+/* Only write() here: the detailed report may need a lock the faulting code held. */
+static void fault_write(const char *s, size_t n)
+{
+    while (n) {
+        ssize_t k = write(STDERR_FILENO, s, n);
+        if (k <= 0)
+            return;
+        s += k;
+        n -= (size_t)k;
+    }
+}
+
+static void fault_text(const char *s)
+{
+    size_t n = 0;
+    while (s[n])
+        n++;
+    fault_write(s, n);
+}
+
+static void fault_hex(uint64_t v)
+{
+    char b[16];
+    int i = 16;
+    do {
+        b[--i] = "0123456789abcdef"[v & 15];
+        v >>= 4;
+    } while (v && i > 0);
+    fault_write(b + i, (size_t)(16 - i));
+}
+
+static void fault_uint(unsigned v)
+{
+    char b[10];
+    int i = 10;
+    do {
+        b[--i] = (char)('0' + v % 10);
+        v /= 10;
+    } while (v && i > 0);
+    fault_write(b + i, (size_t)(10 - i));
+}
 
 static void on_fault(int sig, siginfo_t *si, void *uc)
 {
+    static volatile sig_atomic_t in_fault;
     const ucontext_t *u = uc;
     uint64_t pc = 0;
 #if defined(__linux__) && defined(__x86_64__)
@@ -129,7 +188,23 @@ static void on_fault(int sig, siginfo_t *si, void *uc)
 #else
     (void)u;
 #endif
-    fault_report((uint64_t)(uintptr_t)si->si_addr, pc, sig);
+    if (in_fault)
+        _exit(2);
+    in_fault = 1;
+    uint64_t a = (uint64_t)(uintptr_t)si->si_addr;
+    bool guest = a >= MEMBASE && a < MEMBASE + 0x100000000ULL;
+    fault_text("[fatal] ");
+    fault_text(guest ? "guest memory fault" : "host fault");
+    fault_text(" (signal ");
+    fault_uint((unsigned)sig);
+    fault_text(guest ? ") at guest address 0x" : ") at 0x");
+    fault_hex(guest ? a - MEMBASE : a);
+    fault_text(", code at 0x");
+    fault_hex(pc);
+    fault_text("\n");
+    if (fault_report)
+        fault_report(a, pc, sig);
+    _exit(2);
 }
 
 void host_code_name(uint64_t pc, char *out, size_t n)
@@ -162,11 +237,17 @@ void host_backtrace(void)
 
 void host_fault_handler(void (*report)(uint64_t host_addr, uint64_t pc, int sig))
 {
+    static char alt_stack[64 * 1024] __attribute__((aligned(16)));
+    stack_t ss;
+    memset(&ss, 0, sizeof ss);
+    ss.ss_sp = alt_stack;
+    ss.ss_size = sizeof alt_stack;
+    sigaltstack(&ss, NULL);
     fault_report = report;
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
     sa.sa_sigaction = on_fault;
-    sa.sa_flags = SA_SIGINFO;
+    sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
     sigaction(SIGSEGV, &sa, NULL);
     sigaction(SIGBUS, &sa, NULL);
 }

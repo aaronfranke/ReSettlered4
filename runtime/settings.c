@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <SDL3/SDL.h>
+
 #include "mod.h"
 
 #define MAX_KEYS 64
@@ -110,14 +112,30 @@ void settings_set_str(const char *key, const char *text)
             snprintf(cli_items[k].text, sizeof cli_items[k].text, "%s", text);
     if (!path[0] && opt.user_dir)
         snprintf(path, sizeof path, "%s/settings.ini", opt.user_dir);
-    FILE *f = path[0] ? fopen(path, "w") : NULL;
-    if (!f) {
-        rt_log("settings: cannot write %s", path[0] ? path : "settings.ini (no user folder)");
+    if (!path[0]) {
+        rt_log("settings: cannot write settings.ini (no user folder)");
         return;
     }
+    char tmp[1200];
+    snprintf(tmp, sizeof tmp, "%s.new", path);
+    FILE *f = fopen(tmp, "w");
+    if (!f) {
+        rt_log("settings: cannot write %s", tmp);
+        return;
+    }
+    bool ok = true;
     for (int k = 0; k < nfile; k++)
-        fprintf(f, "%s=%s\n", file_items[k].key, file_items[k].text);
-    fclose(f);
+        if (fprintf(f, "%s=%s\n", file_items[k].key, file_items[k].text) < 0)
+            ok = false;
+    if (fclose(f) != 0)
+        ok = false;
+    if (!ok || !SDL_RenamePath(tmp, path)) {
+        if (ok)
+            rt_log("settings: cannot replace %s: %s", path, SDL_GetError());
+        else
+            rt_log("settings: cannot write %s", tmp);
+        SDL_RemovePath(tmp);
+    }
 }
 
 void settings_set(const char *key, int value)

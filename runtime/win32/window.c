@@ -760,8 +760,6 @@ void window_cursor(int *x, int *y)
     *y = cursor_y;
 }
 
-bool window_mouse_down(int button) { return button >= 0 && button <= 2 && (buttons & (button == 2 ? 0x10u : 1u << button)); }
-
 static void u_SetCursor(void)
 {
     uint32_t old = cursor_handle;

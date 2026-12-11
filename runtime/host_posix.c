@@ -7,6 +7,8 @@
 #define _DARWIN_C_SOURCE
 #endif
 #include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
 #if defined(__GLIBC__) || defined(__APPLE__)
 #include <execinfo.h>
 #define HAVE_BACKTRACE 1
@@ -16,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <ucontext.h>
 #include <sys/mman.h>
 #include <time.h>
@@ -270,4 +273,29 @@ void host_sleep_until_us(uint64_t deadline)
     uint64_t now = host_time_us();
     if (deadline > now)
         host_sleep_us(deadline - now);
+}
+
+/* The open descriptor is the lock: the system drops it when the process ends. */
+bool host_lock_instance(const char *path)
+{
+    static int fd = -1;
+    if (fd >= 0)
+        return true;
+    fd = open(path, O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
+    if (fd < 0)
+        return true;        /* cannot lock here: running beats refusing to start */
+    for (int i = 0; i < 30; i++) {
+        if (flock(fd, LOCK_EX | LOCK_NB) == 0)
+            return true;
+        if (errno != EWOULDBLOCK && errno != EAGAIN) {
+            /* a network folder that cannot lock: two copies beat none */
+            close(fd);
+            fd = -1;
+            return true;
+        }
+        host_sleep_us(100000);   /* a restart starts before the old process is gone */
+    }
+    close(fd);
+    fd = -1;
+    return false;
 }

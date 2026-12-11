@@ -6,6 +6,11 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 
 #include "host.h"
 #include "rt.h"
@@ -537,6 +542,7 @@ typedef struct {
     char *name;
     FILE *f;                    /* H_FILE, H_MAPPING (its own stream) */
     char *host;                 /* H_FILE: host path */
+    bool writable;              /* H_FILE: opened for writing, so closing must flush */
     uint32_t size;              /* H_MAPPING */
     int thread;                 /* H_THREAD: scheduler slot, -1 after exit */
     uint32_t exit_code;         /* H_THREAD: valid after exit */
@@ -828,6 +834,21 @@ static void k_LeaveCriticalSection(void)
     RET_STD(1, 0);
 }
 
+/* The library's error is only known after the write to the disk: Windows' CloseHandle
+ * and FlushFileBuffers report it, so a save that did not reach the disk is an error. */
+static bool flush_file(FILE *f)
+{
+    if (!f || fflush(f) != 0)
+        return false;
+#ifdef _WIN32
+    int fd = _fileno(f);
+    return fd < 0 || _commit(fd) == 0;
+#else
+    int fd = fileno(f);
+    return fd < 0 || fsync(fd) == 0;
+#endif
+}
+
 static void k_CloseHandle(void)
 {
     KObject *o = handle_get(ARG(0));
@@ -836,12 +857,22 @@ static void k_CloseHandle(void)
         RET_STD(1, 0);
         return;
     }
-    if (o->f)
+    bool ok = true;
+    if (o->type == H_FILE) {
+        ok = !o->writable || flush_file(o->f);
+        if (fclose(o->f) != 0)
+            ok = false;
+        if (!ok) {
+            rt_log("cannot finish writing %s", o->host ? o->host : "a file");
+            win_set_last_error(29);     /* ERROR_WRITE_FAULT: the data did not reach the disk */
+        }
+    } else if (o->f) {
         fclose(o->f);
+    }
     free(o->name);
     free(o->host);
     memset(o, 0, sizeof *o);
-    RET_STD(1, 1);
+    RET_STD(1, ok);
 }
 
 static void k_DuplicateHandle(void)
@@ -993,6 +1024,7 @@ static void k_CreateFileA(void)
     uint32_t h = handle_new(H_FILE, path);
     handle_get(h)->f = f;
     handle_get(h)->host = strdup(host);
+    handle_get(h)->writable = (access & GENERIC_WRITE) != 0;
     RET_STD(7, h);
 }
 
@@ -1152,10 +1184,16 @@ static void k_GetFileSize(void)
 
 static void k_FlushFileBuffers(void)
 {
-    FILE *f = file_of(ARG(0));
-    if (f)
-        fflush(f);
-    RET_STD(1, 1);
+    KObject *o = handle_get(ARG(0));
+    if (!o || o->type != H_FILE) {
+        win_set_last_error(ERROR_INVALID_HANDLE);
+        RET_STD(1, 0);
+        return;
+    }
+    bool ok = !o->writable || flush_file(o->f);
+    if (!ok)
+        win_set_last_error(29);     /* ERROR_WRITE_FAULT */
+    RET_STD(1, ok);
 }
 
 static void k_SetEndOfFile(void)

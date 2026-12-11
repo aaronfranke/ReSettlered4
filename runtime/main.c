@@ -214,11 +214,19 @@ int main(int argc, char **argv)
         opt.user_dir = data;
     if (!opt.user_dir && !opt.headless)
         opt.user_dir = video_pref_path();
-    if (prepare)
-        return recomplauncher_prepare(opt.user_dir, opt.game_dir);
-    /* the log goes there first thing, before the game made any folder */
+    /* the folder comes first: the log, the translation and the lock live in it */
     if (opt.user_dir && !SDL_CreateDirectory(opt.user_dir))
         fatal("cannot make the user folder %s: %s", opt.user_dir, SDL_GetError());
+    /* The launcher window starts the game as a child process and takes no lock itself;
+     * a game, a setup run and a headless run do. */
+    if (opt.user_dir && (prepare || opt.game_dir || opt.headless)) {
+        char lock[1200];
+        snprintf(lock, sizeof lock, "%s/resettlered4.lock", opt.user_dir);
+        if (!host_lock_instance(lock))
+            fatal("ReSettlered IV is already running with the data folder %s", opt.user_dir);
+    }
+    if (prepare)
+        return recomplauncher_prepare(opt.user_dir, opt.game_dir);
     open_log(log_path);
     rt_log("ReSettlered IV %s", rt_revision);
     if (opt.user_dir)

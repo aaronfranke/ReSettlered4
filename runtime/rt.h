@@ -245,7 +245,6 @@ void window_char(uint8_t c);
  * false when a window procedure left through an exception */
 bool window_cover_screen(uint32_t hwnd, int w, int h);
 void window_mouse_button(int button, bool down);
-bool window_mouse_down(int button);
 void window_cursor(int *x, int *y);
 extern const NativeExport dbghelp_exports[];
 

@@ -1196,7 +1196,7 @@ static void page_main(bool *quit)
         show_error(tr(T_ERROR), SDL_GetError());
     if ((ui_button(COL_X, COL_Y + 9 * COL_STEP, COL_W, COL_H, tr(T_QUIT), BUTTON_RED) || ui_key(SDLK_ESCAPE)) && !b)
         *quit = true;
-    char line[1400];
+    char line[2300];
     snprintf(line, sizeof line, tr(T_GAME_AT), game_path);
     ui_paragraph(FONT_SMALL, 56, 460, 440, UI_MUTED, line);
     float sy = COL_Y + 6 * COL_STEP + 10;

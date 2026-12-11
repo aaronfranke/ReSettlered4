@@ -8,6 +8,7 @@
 #include <wchar.h>
 
 #include "host.h"
+#include "compat.h"
 
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x2
@@ -236,6 +237,30 @@ void host_sleep_until_us(uint64_t deadline)
     uint64_t now = host_time_us();
     if (deadline > now)
         host_sleep_us(deadline - now);
+}
+
+/* Without a share mode the file is this process's: opening it again fails. */
+bool host_lock_instance(const char *path)
+{
+    static HANDLE lock = INVALID_HANDLE_VALUE;
+    if (lock != INVALID_HANDLE_VALUE)
+        return true;
+    wchar_t *w = s4r_wide_path(path);
+    if (!w)
+        return true;        /* cannot lock: running beats refusing to start */
+    for (int i = 0; i < 30 && lock == INVALID_HANDLE_VALUE; i++) {
+        HANDLE h = CreateFileW(w, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS,
+                               FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h != INVALID_HANDLE_VALUE)
+            lock = h;
+        else if (GetLastError() == ERROR_SHARING_VIOLATION)
+            Sleep(100);     /* a restart starts before the old process is gone */
+        else
+            break;
+    }
+    DWORD err = lock == INVALID_HANDLE_VALUE ? GetLastError() : 0;
+    free(w);
+    return lock != INVALID_HANDLE_VALUE || err != ERROR_SHARING_VIOLATION;
 }
 
 /* Quoted so that the C runtime's command line parser gives back each argument as it was. */

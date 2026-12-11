@@ -271,15 +271,14 @@ static char *read_text(const char *dir, const char *name)
     char path[2048];
     snprintf(path, sizeof path, "%s/%s", dir, name);
     uint8_t *data = NULL;
-    size_t n = 0;
-    if (!read_file(path, &data, &n))
-        n = 0;
-    char *s = malloc(n + 1);
-    if (n)
-        memcpy(s, data, n);
-    s[n] = 0;
-    free(data);
-    return s;
+    size_t n;
+    if (!read_file(path, &data, &n)) {
+        data = malloc(1);
+        if (!data)
+            fatal("out of memory");
+        data[0] = 0;
+    }
+    return (char *)data;
 }
 
 static bool exists(const char *path)

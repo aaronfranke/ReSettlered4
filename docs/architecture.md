@@ -336,7 +336,10 @@ stack. `-v` logs every native call with its caller.
 
 ### Start
 
-`main.c` first calls `module_load()`, which hands the runtime the tables
+`main.c` makes the user folder, takes an exclusive lock on
+`resettlered4.lock` in it (a game, a setup run and a headless run; the
+launcher window starts the game as a child and does not lock), then calls
+`module_load()`, which hands the runtime the tables
 of the generated code (`gen_functable`, `gen_modules`): the build with
 `make` links `gen/` in (`module_static.c`); the build `make tcc`
 (`build/resettlered4-tcc`, the program for players, docs/launcher.md)
@@ -391,6 +394,13 @@ Support/ReSettlered4`); a headless run without it has no user folder, and
 every write fails with a log line. Names match case-insensitively on every host. Paths
 outside the root do not exist. The runtime never writes to the game
 folder.
+
+On Windows the process asks for the UTF-8 code page in its manifest
+(`packaging/windows/resettlered4.manifest`) and `common/compat.c` opens
+paths as UTF-8, falling back to the ANSI code page; the game's names are
+Windows-1252 and `vfs.c` converts them. Windows before 10 1903 ignores
+the manifest, and the bundled GCC and curl are separate programs that
+keep the system's code page.
 
 ### Patches
 

@@ -13,7 +13,8 @@ static char cwd[640] = GUEST_ROOT "\\Exe";
 
 const char *vfs_cwd(void) { return cwd; }
 
-/* rel below the root, with '/' separators, or NULL if outside it */
+/* rel below the root, with '/' separators, in the host's encoding, or NULL if
+ * outside it */
 static bool guest_rel(const char *path, char *rel, size_t n)
 {
     char full[1024];
@@ -33,7 +34,7 @@ static bool guest_rel(const char *path, char *rel, size_t n)
     /* split into parts, resolving "." and ".." */
     char *parts[64];
     int np = 0;
-    char buf[1024];
+    char buf[1024], guest[600];
     snprintf(buf, sizeof buf, "%s", full + rl);
     for (char *save = NULL, *p = strtok_r(buf, "\\/", &save); p; p = strtok_r(NULL, "\\/", &save)) {
         if (!strcmp(p, "."))
@@ -48,10 +49,12 @@ static bool guest_rel(const char *path, char *rel, size_t n)
         parts[np++] = p;
     }
     size_t o = 0;
-    rel[0] = 0;
+    guest[0] = 0;
     for (int i = 0; i < np; i++)
-        o += (size_t)snprintf(rel + o, o < n ? n - o : 0, "%s%s", i ? "/" : "", parts[i]);
-    return o < n;
+        o += (size_t)snprintf(guest + o, o < sizeof guest ? sizeof guest - o : 0, "%s%s", i ? "/" : "", parts[i]);
+    if (o >= sizeof guest)
+        return false;
+    return s4r_guest_to_host(guest, rel, n) != (size_t)-1;
 }
 
 /* dir/rel with every part matched case-insensitively; parts that do not
@@ -91,7 +94,7 @@ static bool match_path(const char *dir, const char *rel, char *out, size_t n)
 
 bool vfs_lookup(const char *guest, char *host, size_t n)
 {
-    char rel[600];
+    char rel[1200];
     if (!guest_rel(guest, rel, sizeof rel))
         return false;
     if (opt.user_dir && strlen(opt.user_dir) + strlen(rel) + 1 < n &&
@@ -103,7 +106,7 @@ bool vfs_lookup(const char *guest, char *host, size_t n)
 
 bool vfs_lookup_game(const char *guest, char *host, size_t n)
 {
-    char rel[600];
+    char rel[1200];
     return guest_rel(guest, rel, sizeof rel) && opt.game_dir &&
            strlen(opt.game_dir) + strlen(rel) + 1 < n && match_path(opt.game_dir, rel, host, n);
 }
@@ -124,7 +127,7 @@ static void make_dirs(char *path)
 
 bool vfs_write_path(const char *guest, char *host, size_t n)
 {
-    char rel[600];
+    char rel[1200];
     if (!opt.user_dir) {
         /* only a headless run without --user-dir gets here (main.c) */
         rt_log("cannot write %s: no user folder (--user-dir)", guest);
@@ -154,10 +157,11 @@ uint32_t vfs_attributes(const char *guest)
 /* SetCurrentDirectory: only directories below the root exist */
 bool vfs_chdir(const char *guest)
 {
-    char rel[600];
-    if (!guest_rel(guest, rel, sizeof rel) || vfs_attributes(guest) != 0x10)
+    char rel[1200], back[600];
+    if (!guest_rel(guest, rel, sizeof rel) || vfs_attributes(guest) != 0x10 ||
+        s4r_host_to_guest(rel, back, sizeof back) == (size_t)-1)
         return false;
-    snprintf(cwd, sizeof cwd, "%s%s%s", GUEST_ROOT, rel[0] ? "\\" : "", rel);
+    snprintf(cwd, sizeof cwd, "%s%s%s", GUEST_ROOT, back[0] ? "\\" : "", back);
     for (char *p = cwd; *p; p++)
         if (*p == '/')
             *p = '\\';
@@ -192,15 +196,16 @@ static void list_into(const char *hostdir, const char *pat, char ***names, size_
     if (!d)
         return;
     for (struct dirent *e; (e = readdir(d));) {
-        if (!wild_match(pat, e->d_name))
+        char name[600];
+        if (s4r_host_to_guest(e->d_name, name, sizeof name) == (size_t)-1 || !wild_match(pat, name))
             continue;
         bool dup = false;
         for (size_t i = 0; i < *n && !dup; i++)
-            dup = !strcasecmp((*names)[i], e->d_name);
+            dup = !strcasecmp((*names)[i], name);
         if (dup)
             continue;
         *names = realloc(*names, (*n + 1) * sizeof **names);
-        (*names)[(*n)++] = strdup(e->d_name);
+        (*names)[(*n)++] = strdup(name);
     }
     closedir(d);
 }
@@ -215,7 +220,7 @@ size_t vfs_find(const char *guest_pattern, char ***names, char *guest_dir, size_
             slash = p + 1;
     const char *pat = slash;
     snprintf(guest_dir, dirn, "%.*s", (int)(slash - guest_pattern), guest_pattern);
-    char rel[600], host[VFS_HOST_MAX];
+    char rel[1200], host[VFS_HOST_MAX];
     const char *dir = guest_dir[0] ? guest_dir : ".";
     if (!guest_rel(dir, rel, sizeof rel))
         return 0;

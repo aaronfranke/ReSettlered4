@@ -32,6 +32,8 @@
 #endif
 
 #include "../recomp/recomp.h"
+#include "../common/sha256.h"
+#include "launcher.h"
 #include "rt.h"
 #include "update.h"
 
@@ -54,7 +56,7 @@ static SDL_Thread *thread;
 static int channel;
 static char dir[1100];              /* <data folder>/update/ */
 static char version[96], page[400], err[600];
-static char url[1200], file[1400];
+static char url[1200], file[1400], asset_sha[65];
 static long long size;
 
 static void fail(const char *fmt, const char *arg)
@@ -291,6 +293,7 @@ static int SDLCALL check_thread(void *data)
     }
     url[0] = 0;
     size = 0;
+    asset_sha[0] = 0;
     const char *suffix = asset_suffix();
     size_t suflen = strlen(suffix);
     for (size_t i = 0; assets && assets->type == J_ARR && i < assets->n; i++) {
@@ -303,6 +306,13 @@ static int SDLCALL check_thread(void *data)
             snprintf(url, sizeof url, "%s", link->str);
             size = json_int(json_get(assets->items[i], "size"));
             snprintf(file, sizeof file, "%s%s", dir, name->str);
+            /* GitHub writes "sha256:..." into each asset: the download is checked */
+            const Json *dig = json_get(assets->items[i], "digest");
+            const char *hex = dig && dig->type == J_STR && !strncmp(dig->str, "sha256:", 7) ? dig->str + 7 : "";
+            if (strlen(hex) == 64)
+                snprintf(asset_sha, sizeof asset_sha, "%s", hex);
+            else
+                asset_sha[0] = 0;
         }
     }
     json_free(j);
@@ -338,20 +348,21 @@ static void swap_folders(char *staging, size_t sn, char *old, size_t on)
     snprintf(staging, sn, "%.*s/.%s.update", (int)(name - base), base, name + 1);
     snprintf(old, on, "%s.old", base);
 }
-
-static void remove_tree(const char *path)
-{
-    const char *args[] = {"rm", "-rf", path, NULL};
-    if (SDL_GetPathInfo(path, NULL))
-        run(args);
-}
 #endif
 
 void update_tidy(void)
 {
 #ifdef LINUX_FOLDERS
-    if (update_managed() || !package_version()[0] || appimage_path())
+    if (update_managed() || !package_version()[0])
         return;
+    const char *appimage = appimage_path();
+    if (appimage) {
+        /* the version before this one, after its replacement */
+        char old[1300];
+        snprintf(old, sizeof old, "%s.old", appimage);
+        remove(old);
+        return;
+    }
     char staging[1300], old[1300];
     swap_folders(staging, sizeof staging, old, sizeof old);
     remove_tree(staging);
@@ -412,7 +423,18 @@ static bool install(void)
 #else
     const char *target = appimage_path();
     if (target) {
-        if (chmod(file, 0755) || rename(file, target)) {
+        char old[1300];
+        snprintf(old, sizeof old, "%s.old", target);
+        remove(old);
+        if (chmod(file, 0755)) {
+            SDL_RemovePath(file);
+            fail("%s", "cannot make the downloaded update executable");
+            return false;
+        }
+        /* The old AppImage stays as .old until the new one has started (update_tidy),
+         * so a bad download leaves a working copy behind. */
+        if (rename(target, old) || rename(file, target)) {
+            rename(old, target);
             SDL_RemovePath(file);
             fail("cannot replace %s", target);
             return false;
@@ -451,6 +473,27 @@ static bool install(void)
 #endif
 }
 
+/* the file's sha256; false when it cannot be read */
+static bool file_sha256(const char *path, char out[65])
+{
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return false;
+    Sha256 s;
+    sha256_init(&s);
+    uint8_t buf[65536];
+    size_t n;
+    bool ok = true;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0)
+        sha256_update(&s, buf, n);
+    if (ferror(f))
+        ok = false;
+    fclose(f);
+    if (ok)
+        sha256_final(&s, out);
+    return ok;
+}
+
 static int SDLCALL install_thread(void *data)
 {
     (void)data;
@@ -460,6 +503,14 @@ static int SDLCALL install_thread(void *data)
     if (size > 0 && (!SDL_GetPathInfo(file, &info) || (long long)info.size != size)) {
         fail("%s", "the download is incomplete");
         return 0;
+    }
+    if (asset_sha[0]) {
+        char got[65] = "";
+        if (!file_sha256(file, got) || strcmp(got, asset_sha)) {
+            rt_log("update: sha256 %s, the release says %s", got[0] ? got : "(unreadable)", asset_sha);
+            fail("%s", "the download is damaged");
+            return 0;
+        }
     }
     SDL_SetAtomicInt(&state, UPD_INSTALLING);
     rt_log("update: installing %s", version);

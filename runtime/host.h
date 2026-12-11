@@ -23,6 +23,10 @@ uint64_t host_time_us(void);
 void host_sleep_us(uint64_t us);
 /* Sleep until an absolute host_time_us() deadline. */
 void host_sleep_until_us(uint64_t deadline);
+/* One copy of the program per data folder: an exclusive lock on path, held until the
+ * process exits. Retries for a few seconds, for a restart that starts before the old
+ * process is gone. False while another copy holds it. */
+bool host_lock_instance(const char *path);
 
 /* Coroutines on the calling host thread, one per guest thread, each on its own stack;
  * host_coro_new's fn starts at the first switch and must never return. */

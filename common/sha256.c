@@ -36,24 +36,60 @@ static void block(uint32_t h[8], const uint8_t *p)
     h[0] += a, h[1] += b, h[2] += c, h[3] += d, h[4] += e, h[5] += f, h[6] += g, h[7] += k;
 }
 
-void sha256_hex(const uint8_t *data, size_t n, char out[65])
+void sha256_init(Sha256 *s)
 {
-    uint32_t h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-                     0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
-    size_t i = 0;
-    for (; i + 64 <= n; i += 64)
-        block(h, data + i);
+    static const uint32_t init[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                                     0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+    for (int i = 0; i < 8; i++)
+        s->h[i] = init[i];
+    s->len = 0;
+    s->fill = 0;
+}
+
+void sha256_update(Sha256 *s, const uint8_t *p, size_t n)
+{
+    s->len += n;
+    if (s->fill) {
+        size_t k = 64 - s->fill;
+        if (k > n)
+            k = n;
+        memcpy(s->buf + s->fill, p, k);
+        s->fill += k;
+        p += k;
+        n -= k;
+        if (s->fill == 64) {
+            block(s->h, s->buf);
+            s->fill = 0;
+        }
+    }
+    for (; n >= 64; p += 64, n -= 64)
+        block(s->h, p);
+    if (n) {
+        memcpy(s->buf, p, n);
+        s->fill = n;
+    }
+}
+
+void sha256_final(Sha256 *s, char out[65])
+{
+    uint64_t bits = s->len * 8;
     uint8_t tail[128] = {0};
-    size_t r = n - i;
-    memcpy(tail, data + i, r);
-    tail[r] = 0x80;
-    size_t len = r + 1 + 8 <= 64 ? 64 : 128;
-    uint64_t bits = (uint64_t)n * 8;
+    memcpy(tail, s->buf, s->fill);
+    tail[s->fill] = 0x80;
+    size_t len = s->fill + 1 + 8 <= 64 ? 64 : 128;
     for (int k = 0; k < 8; k++)
         tail[len - 1 - k] = (uint8_t)(bits >> (8 * k));
-    block(h, tail);
+    block(s->h, tail);
     if (len == 128)
-        block(h, tail + 64);
+        block(s->h, tail + 64);
     for (int k = 0; k < 8; k++)
-        snprintf(out + 8 * k, 9, "%08x", h[k]);
+        snprintf(out + 8 * k, 9, "%08x", s->h[k]);
+}
+
+void sha256_hex(const uint8_t *data, size_t n, char out[65])
+{
+    Sha256 s;
+    sha256_init(&s);
+    sha256_update(&s, data, n);
+    sha256_final(&s, out);
 }

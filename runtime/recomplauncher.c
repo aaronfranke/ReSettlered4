@@ -55,7 +55,7 @@ static bool is_link(const char *path)
 
 static SDL_EnumerationResult SDLCALL remove_entry(void *data, const char *dir, const char *name);
 
-static bool remove_tree(const char *path)
+bool remove_tree(const char *path)
 {
     if (is_link(path))
         return SDL_RemovePath(path);

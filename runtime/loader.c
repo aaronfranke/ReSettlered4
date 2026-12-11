@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../recomp/recomp.h"
 #include "pe.h"
 #include "rt.h"
 #include "sha256.h"
@@ -38,25 +39,6 @@ static char *find_path(const char *dir, const char *rel)
     }
     free(parts);
     return cur;
-}
-
-static bool read_whole(const char *path, uint8_t **data, size_t *size)
-{
-    FILE *f = fopen(path, "rb");
-    if (!f)
-        return false;
-    fseek(f, 0, SEEK_END);
-    long n = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (n < 0) {
-        fclose(f);
-        return false;
-    }
-    *data = malloc((size_t)n + 1);
-    bool ok = fread(*data, 1, (size_t)n, f) == (size_t)n;
-    fclose(f);
-    *size = (size_t)n;
-    return ok;
 }
 
 static const char *base_name(const char *p)
@@ -213,7 +195,7 @@ static void map_module(const ModuleInfo *info)
         fatal("%s not found in the game folder %s", info->file, opt.game_dir);
     LoadedModule *m = &loaded[nloaded];
     m->info = info;
-    if (!read_whole(path, &m->raw, &m->raw_size))
+    if (!read_file(path, &m->raw, &m->raw_size))
         fatal("cannot read %s", path);
     char hash[65];
     sha256_hex(m->raw, m->raw_size, hash);

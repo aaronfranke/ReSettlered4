@@ -143,6 +143,9 @@ bool drawn_bar(Picture *p, bool pressed);
 /* elsewhere.c: a copy another launcher (Heroic, Lutris) installed, and which one */
 bool elsewhere_find_game(char *path, size_t n, const char **found_in);
 
+/* a file, or a folder with all it holds; true when nothing is left at path */
+bool remove_tree(const char *path);
+
 /* The window: returns the program's exit code once the player quits. */
 int launcher_run(int argc, char **argv);
 /* ReSettlered IV's menu in the game's own window, settings and patches (video_game_menu) */

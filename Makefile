@@ -112,7 +112,7 @@ ifneq ($(findstring windows,$(TARGET))$(MINGW),)
 SDL_CFLAGS := -Ithird_party/SDL3/include
 SDL_LIBS := $(shell pkg-config --variable=libdir sdl3)/libSDL3.dll.a
 # no console window beside the game, as pkg-config's -mwindows does for GCC
-SDL_LIBS += $(if $(MSVC),-Xlinker -subsystem:windows -Xlinker -entry:mainCRTStartup,-mwindows)
+SDL_LIBS += $(if $(MSVC),-Xlinker -subsystem:windows -Xlinker -entry:mainCRTStartup -Xlinker -manifest:no,-mwindows)
 endif
 RT_SRCS := $(wildcard runtime/*.c runtime/win32/*.c) common/pe.c common/sha256.c common/compat.c
 ifdef WINDOWS

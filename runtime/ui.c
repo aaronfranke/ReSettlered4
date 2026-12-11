@@ -791,15 +791,27 @@ static float paragraph(UiFont f, float x, float y, float w, UiColor c, const cha
     size_t len = 0;
     for (;;) {
         size_t n = strcspn(s, " \n");
+        /* a word longer than a line (a path) matters at its end: keep that */
+        const char *word = s;
+        size_t wn = n;
+        char tail[1024];
+        if (n > 1019) {
+            size_t skip = n - 1019;
+            while (skip < n && ((unsigned char)s[skip] & 0xc0) == 0x80)
+                skip++;                 /* do not cut a UTF-8 sequence */
+            snprintf(tail, sizeof tail, "...%.*s", (int)(n - skip), s + skip);
+            word = tail;
+            wn = strlen(tail);
+        }
         char cand[1024];
-        snprintf(cand, sizeof cand, "%s%s%.*s", line, len ? " " : "", (int)n, s);
+        snprintf(cand, sizeof cand, "%s%s%.*s", line, len ? " " : "", (int)wn, word);
         if (!len || ui_text_width(f, cand) <= w) {
             snprintf(line, sizeof line, "%s", cand);
         } else {
             if (draw)
                 ui_text(f, x, cy, c, line);
             cy += lh;
-            snprintf(line, sizeof line, "%.*s", (int)n, s);
+            snprintf(line, sizeof line, "%.*s", (int)wn, word);
         }
         len = strlen(line);
         /* a word wider than the line: as much as fits, then the rest */

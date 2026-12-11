@@ -209,13 +209,15 @@ without it, built from the source, never looks.
 - The launcher asks the GitHub API for the channel's release at every
   start and compares the commit line the CI writes into its notes. The
   system's `curl` fetches; the update page shows MB loaded, percent, MB/s
-  and the time left.
+  and the time left. The asset's `sha256` from the same answer is checked
+  before anything is run, where GitHub gives one.
 - One Update button. Windows runs the installer silently over the
   installed program (only where `unins000.exe` lies beside it). Linux
   renames a new AppImage over `$APPIMAGE`, or unpacks the tar.gz beside
-  the program's folder and swaps the folders. macOS swaps the app from the
-  DMG. Where the package cannot replace itself (the zip, a folder this user
-  cannot write), Update opens the release's page.
+  the program's folder and swaps the folders; the old AppImage and folder
+  stay as `.old` until the new version has started. macOS swaps the app
+  from the DMG. Where the package cannot replace itself (the zip, a folder
+  this user cannot write), Update opens the release's page.
 - A build older than the one that ran last says so once (`last_build` in
   `settings.ini`).
 - Tests point the launcher at a stand-in folder with `S4R_UPDATE_URL`.

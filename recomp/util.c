@@ -1,6 +1,5 @@
 /* Memory, strings, hash maps and files for the recompiler. */
 #include <ctype.h>
-#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

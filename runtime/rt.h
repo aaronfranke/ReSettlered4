@@ -9,6 +9,11 @@
 
 #include "cpu.h"
 #include "module.h"
+/* Not under TinyCC: tcc/runtime/ gets the runtime's headers without common/,
+ * and the patches TinyCC compiles use nothing from compat.h */
+#ifndef __TINYC__
+#include "../common/compat.h"
+#endif
 
 #ifdef __MINGW32__
 #define RT_PRINTF(a, b) __attribute__((format(gnu_printf, a, b)))

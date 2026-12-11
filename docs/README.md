@@ -4,6 +4,7 @@
 |---|---|
 | [architecture.md](architecture.md) | How the recompiler and the runtime work |
 | [development.md](development.md) | Setup, building, running, testing, what to do when it stops |
+| [windows.md](windows.md) | Windows compilers and target architectures |
 | [launcher.md](launcher.md) | The launcher, compiling on the player's machine, packages and updates |
 | [nix.md](nix.md) | The Nix flake: package, `nix run`, `nix develop`, Home Manager module |
 | [graphics.md](graphics.md) | The rebuilt graphics panel, sizes, display modes and the render mix |

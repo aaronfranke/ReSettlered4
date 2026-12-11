@@ -1,6 +1,5 @@
 /* module.h for make tcc, the program players get: it translates their copy itself
  * (--translate, a child process) and compiles gen/ and the patches with TinyCC. */
-#include <dirent.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -107,7 +106,8 @@ void module_init(int argc, char **argv)
     }
     char config[1024];
     snprintf(config, sizeof config, "%stcc/config", SDL_GetBasePath());
-    setvbuf(stdout, NULL, _IOLBF, 0);
+    /* unbuffered: Microsoft's library has no line buffering and aborts on _IOLBF with size 0 */
+    setvbuf(stdout, NULL, _IONBF, 0);
     recomp_run(argv[2], argv[3], config);
     fflush(stdout);
     exit(0);

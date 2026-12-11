@@ -9,6 +9,7 @@
 
 #include "../common/pe.h"
 #include "../common/sha256.h"
+#include "../common/compat.h"
 
 /* MinGW's "printf" format checks msvcrt's dialect, which lacks %zu */
 #ifdef __MINGW32__

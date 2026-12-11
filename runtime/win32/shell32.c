@@ -1,5 +1,4 @@
 #include <SDL3/SDL.h>
-#include <strings.h>
 
 #include "rt.h"
 

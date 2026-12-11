@@ -9,14 +9,17 @@ You need your own copy of Die Siedler IV Gold (the GOG version,
 
 | System | What to install |
 |---|---|
-| Windows | MSYS2, and in its **UCRT64** shell `pacman -S --needed make git zip mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-python` |
+| Windows | MSYS2, and in its **UCRT64** shell `pacman -S --needed make git zip diffutils mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-python`. Clang and arm64: [windows.md](windows.md) |
 | Linux | gcc or clang, make, pkg-config, SDL3 3.4.20 or newer, Python 3; `patchelf` and `appimagetool` for the packages. Without SDL3's development package (Fedora Atomic and other read-only systems) the build takes the headers in `third_party/SDL3` and links the installed `libSDL3.so.0`. |
 | macOS | `xcode-select --install`, then `brew install sdl3 pkgconf llvm lld` |
 | All | `pip install pefile capstone pillow` for the analysis scripts and screenshots |
 | Nix | `nix develop` brings all of the Linux row and the Python packages ([nix.md](nix.md)) |
 
-From PowerShell or another shell on Windows:
-`MSYSTEM=UCRT64 /c/msys64/usr/bin/bash.exe -lc "cd /c/path/to/checkout && make"`.
+From PowerShell:
+
+```
+$env:MSYSTEM = "UCRT64"; C:\msys64\usr\bin\bash.exe -lc "cd /c/path/to/checkout && make"
+```
 
 Link the installed game into the checkout as `orig` (git ignores `orig*`):
 

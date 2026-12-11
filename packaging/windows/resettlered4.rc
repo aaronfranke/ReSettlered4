@@ -1,4 +1,4 @@
 // The icon Explorer, the Start menu and the task bar show for the program
 // before SDL gives its window the same one (runtime/ui.c, video.c).
-// windres runs from the checkout's root.
+// Compiled from the checkout's root.
 1 ICON "assets/icon.ico"

@@ -196,6 +196,9 @@ card is usable or `software_render` is on.
       Linux (AppImage and tar.gz)
 - [ ] Other builds of GOG's installer (`.bin` parts, compressed chunks,
       another Inno Setup version): each stops with the reason today
+- [x] Windows builds with Clang, Visual Studio's or LLVM-MinGW, for
+      x86_64 and arm64 ([windows.md](windows.md))
+- [ ] A package for Windows on arm64, with the hot module and updates
 - [ ] macOS
   - [x] Builds on Apple Silicon; the TinyCC build reaches the main menu
         headless, from the packaged app too
@@ -229,6 +232,10 @@ card is usable or `software_render` is on.
       it named by a pointer in the data; `MapAccess.dll` and
       `SaveGameAccess.dll` about half, 8.4 KiB of functions in each that
       nothing calls ([coverage.md](coverage.md))
+- [ ] Host paths on Windows mix two encodings: SDL gives UTF-8
+      (`SDL_GetPrefPath`, `SDL_GetBasePath`), `fopen`, `stat` and
+      `opendir` take the ANSI code page, so the game does not start from
+      a folder with an umlaut or a user folder with one
 - [ ] Code page 1252 is treated as Latin-1 outside GDI text
 - [ ] Typed text (`WM_CHAR`) is 1252 only; Polish, Czech and Hungarian
       need 1250

@@ -19,7 +19,38 @@ ifeq ($(filter -j%,$(MAKEFLAGS)),)
 MAKEFLAGS += -j$(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)
 endif
 GEN ?= gen
+
+# make MINGW=llvm-arm64 and the like: the MinGW toolchain in the folder an environment
+# variable names, here MINGW_LLVM_ARM64_PREFIX (docs/windows.md)
+WINDRES ?= windres
+ifdef MINGW
+ifeq ($(filter $(MINGW),gcc-x86_64 llvm-x86_64 llvm-arm64),)
+$(error MINGW=$(MINGW): only gcc-x86_64, llvm-x86_64 and llvm-arm64 are supported)
+endif
+MINGW_VAR := $(shell echo MINGW_$(subst -,_,$(MINGW))_PREFIX | tr a-z A-Z)
+ifeq ($($(MINGW_VAR)),)
+$(error MINGW=$(MINGW): the environment variable $(MINGW_VAR) is not set)
+endif
+MINGW_BIN := $(subst \,/,$($(MINGW_VAR)))/bin
+ifeq ($(MINGW),gcc-x86_64)
+CC := $(MINGW_BIN)/gcc
+WINDRES := $(MINGW_BIN)/windres
+else
+MINGW_TRIPLE := $(if $(filter %-arm64,$(MINGW)),aarch64,x86_64)-w64-mingw32
+CC := $(MINGW_BIN)/$(MINGW_TRIPLE)-clang
+WINDRES := $(MINGW_BIN)/$(MINGW_TRIPLE)-windres
+endif
+BUILD ?= build/$(MINGW)
+endif
 BUILD ?= build
+
+# The tools the build runs. x86_64 Windows cannot run arm64 ones, so there MSYS2's own
+# compiler builds them, and SDL3 comes from MSYS2's arm64 folder.
+TOOLS := $(BUILD)
+ifeq ($(MINGW)$(filter CLANGARM64,$(MSYSTEM)),llvm-arm64)
+TOOLS := $(BUILD)/host
+export PKG_CONFIG_PATH := /clangarm64/lib/pkgconfig:$(PKG_CONFIG_PATH)
+endif
 BIN := $(BUILD)/resettlered4
 
 CC ?= cc
@@ -29,20 +60,29 @@ OPT ?= -O2
 GEN_OPT ?= -O1
 CFLAGS ?= -g
 CFLAGS += -std=gnu11 -fno-strict-aliasing -fwrapv -MMD -MP
-WARN := -Wall -Wextra -Wno-unused-parameter
+# the last one for fields left out on purpose: only Clang warns about ours
+WARN := -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers
 GEN_WARN := -w
 
-ifneq ($(findstring mingw,$(shell $(CC) -dumpmachine 2>/dev/null)),)
+# x86_64-w64-mingw32 (GCC), x86_64-w64-windows-gnu (LLVM-MinGW) or
+# x86_64-pc-windows-msvc (Visual Studio's Clang, with Microsoft's C library)
+TARGET := $(shell $(CC) -dumpmachine 2>/dev/null)
+ifneq ($(findstring mingw,$(TARGET))$(findstring windows,$(TARGET)),)
 WINDOWS := 1
 EXE := .exe
+BIN := $(BIN).exe
+ifneq ($(findstring msvc,$(TARGET)),)
+MSVC := 1
+CFLAGS += -D_CRT_SECURE_NO_WARNINGS
+else
 # C99 printf (%zu) instead of msvcrt's
 CFLAGS += -D__USE_MINGW_ANSI_STDIO=1
-BIN := $(BIN).exe
+endif
 endif
 
 # ---- recompiler ----
-RECOMP := $(BUILD)/recomp/recomp$(EXE)
-RC_SRCS := $(wildcard recomp/*.c) common/pe.c common/sha256.c
+RECOMP := $(TOOLS)/recomp/recomp$(EXE)
+RC_SRCS := $(wildcard recomp/*.c) common/pe.c common/sha256.c common/compat.c
 RC_OBJS := $(RC_SRCS:%.c=$(BUILD)/rc/%.o)
 CS_SRCS := $(wildcard third_party/capstone/*.c third_party/capstone/arch/X86/*.c)
 CS_OBJS := $(patsubst %.c,$(BUILD)/%.o,$(CS_SRCS))
@@ -66,7 +106,15 @@ endif
 SDL_CFLAGS := -Ithird_party/SDL3/include
 SDL_LIBS := $(SDL_SO)
 endif
-RT_SRCS := $(wildcard runtime/*.c runtime/win32/*.c) common/pe.c common/sha256.c
+ifneq ($(findstring windows,$(TARGET))$(MINGW),)
+# A compiler from outside MSYS2 does not search MSYS2's folders, and pkg-config leaves them
+# out. Its headers are no use anyway: MinGW's C library is in the same folder.
+SDL_CFLAGS := -Ithird_party/SDL3/include
+SDL_LIBS := $(shell pkg-config --variable=libdir sdl3)/libSDL3.dll.a
+# no console window beside the game, as pkg-config's -mwindows does for GCC
+SDL_LIBS += $(if $(MSVC),-Xlinker -subsystem:windows -Xlinker -entry:mainCRTStartup,-mwindows)
+endif
+RT_SRCS := $(wildcard runtime/*.c runtime/win32/*.c) common/pe.c common/sha256.c common/compat.c
 ifdef WINDOWS
 RT_SRCS := $(filter-out runtime/host_posix.c,$(RT_SRCS))
 LIBS := $(SDL_LIBS)
@@ -97,17 +145,17 @@ RT_OBJS += $(patsubst %.c,$(BUILD)/%.o,third_party/lzma/LzmaDec.c $(wildcard thi
 RT_CFLAGS := -Iruntime -Icommon -Ithird_party/stb
 
 # Fonts built into the program: Liberation Sans stands in for Arial (GDI)
-BIN2C := $(BUILD)/tools/bin2c$(EXE)
+BIN2C := $(TOOLS)/tools/bin2c$(EXE)
 FONTS := third_party/liberation-fonts/LiberationSans-Regular.ttf third_party/liberation-fonts/LiberationSans-Bold.ttf     third_party/cinzel/Cinzel-Black.ttf
 FONT_OBJ := $(BUILD)/fonts.o
 
 # The window icon: the pictures tools/logo.py drew, as C data in the
 # program; on Windows also the program's icon in Explorer
-PNGTOC := $(BUILD)/tools/pngtoc$(EXE)
+PNGTOC := $(TOOLS)/tools/pngtoc$(EXE)
 ICON_PNGS := $(wildcard assets/icon-*.png)
 ICON_OBJ := $(BUILD)/icon.o
 ifdef WINDOWS
-RC_OBJ := $(BUILD)/resettlered4-rc.o
+RC_OBJ := $(BUILD)/resettlered4$(if $(MSVC),.res,-rc.o)
 endif
 
 GEN_SRCS := $(wildcard $(GEN)/*.c $(GEN)/hot/code_*.c)
@@ -150,7 +198,12 @@ $(GEN_STAMP): $(RC_SRCS) $(CS_SRCS) $(wildcard recomp/*.h common/*.h) $(wildcard
 	$(RECOMP) $(GAME) $(GEN) config
 	@touch $@
 
-$(RECOMP): $(RC_OBJS) $(CS_OBJS)
+ifneq ($(TOOLS),$(BUILD))
+$(TOOLS)/%: FORCE
+	@$(MAKE) --no-print-directory MINGW= CC=cc BUILD=$(TOOLS) $@
+endif
+
+$(BUILD)/recomp/recomp$(EXE): $(RC_OBJS) $(CS_OBJS)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -o $@ $^
 
@@ -162,7 +215,7 @@ $(BUILD)/third_party/%.o: third_party/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(OPT) $(CFLAGS) -w $(CS_FLAGS) -Ithird_party/capstone -c -o $@ $<
 
-$(BIN2C): tools/bin2c.c
+$(BUILD)/tools/%$(EXE): tools/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(OPT) $(CFLAGS) -o $@ $<
 
@@ -175,10 +228,6 @@ $(BUILD)/fonts.c: $(BIN2C) $(FONTS)
 $(FONT_OBJ): $(BUILD)/fonts.c
 	$(CC) $(OPT) -c -o $@ $<
 
-$(PNGTOC): tools/pngtoc.c
-	@mkdir -p $(dir $@)
-	$(CC) $(OPT) $(CFLAGS) -o $@ $<
-
 $(BUILD)/icon.c: $(PNGTOC) $(ICON_PNGS)
 	$(PNGTOC) $(ICON_PNGS) > $@.tmp
 	mv $@.tmp $@
@@ -188,7 +237,7 @@ $(ICON_OBJ): $(BUILD)/icon.c
 
 ifdef RC_OBJ
 $(RC_OBJ): packaging/windows/resettlered4.rc assets/icon.ico
-	windres $< -O coff -o $@
+	$(if $(MSVC),llvm-rc -FO $@ $<,$(WINDRES) $< -O coff -o $@)
 endif
 
 # the launcher's code uses the recompiler's file search and JSON reader
@@ -211,7 +260,7 @@ $(BUILD)/rt/runtime/launcher.o: $(TEXTS_OK)
 ifdef SDL_DLL
 $(BUILD)/%.dll: $(SDL_BIN)/%.dll
 	@mkdir -p $(dir $@)
-	cp $< $@
+	cp "$<" $@
 endif
 
 # Through a temporary name: a build stopped with Ctrl+C on Windows can leave
@@ -240,10 +289,15 @@ tcc: $(TCC_BIN) $(TCC_STAMP) $(SDL_DLL)
 # Inno Setup then makes the installer from it (packaging/windows/installer.iss)
 VERSION ?= $(REV)
 dist: tcc
+	$(if $(MINGW),$(error make dist packs the program of MSYS2's compiler, not of MINGW=$(MINGW)))
 	tools/package.sh $(VERSION) dist
 
 # the hot module gcc builds from gen/hot/ links against the program's runtime
-ifdef WINDOWS
+ifdef MSVC
+# what module_tcc.c lists as G(function) and V(variable); G(name) and V(name) are the macros
+TCC_LDFLAGS := $(filter-out %:name,$(shell grep -o '\b[GV]([a-z_0-9]*)' runtime/module_tcc.c | \
+    sed 's/.(\(.*\))/-Wl,-export:\1/'))
+else ifdef WINDOWS
 TCC_LDFLAGS := -Wl,--export-all-symbols
 else
 TCC_LDFLAGS := -rdynamic

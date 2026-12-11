@@ -1,7 +1,6 @@
 /* Loads the player's copies of the translated modules into guest memory,
  * at the bases the recompiler chose, and connects their imports. */
 #include <ctype.h>
-#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

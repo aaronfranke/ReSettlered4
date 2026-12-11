@@ -2,7 +2,6 @@
  * code, called from inside the native function that sends, in Windows' order. */
 #include <stdio.h>
 #include <string.h>
-#include <strings.h>
 
 #include "host.h"
 #include "rt.h"

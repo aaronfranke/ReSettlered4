@@ -4,6 +4,26 @@ What changed for players in each release, built from the commits between
 the release tags. The packages are on the
 [releases page](https://github.com/fthomys/ReSettlered4/releases).
 
+## v1.0.7 (2026-12-11)
+
+- A Dark Tribe mission unlocked by a win can be chosen in the mission
+  list right away; before, it could stay locked until the game was
+  restarted. `dark_tribe_unlock_fix=0` in `settings.ini` keeps the
+  original menu.
+- `settings.ini` is written in full or not at all, so a full disk or a
+  crash while saving no longer empties it
+  ([#3](https://github.com/fthomys/ReSettlered4/pull/3)). The same pull
+  request deletes a failed copy into the user folder instead of keeping
+  it half-written, gives a finished game thread's memory back and lets a
+  crash on Linux and macOS print its address even when the stack ran out.
+- The macOS package for Intel Macs bundles clang and lld from LLVM 18,
+  since Homebrew no longer offers the current ones prebuilt for Intel.
+- Building from source on Windows also works with Clang, for x86_64 and
+  arm64 ([#5](https://github.com/fthomys/ReSettlered4/pull/5)), see
+  [docs/windows.md](docs/windows.md). The packages are still built with
+  GCC.
+- A release's page shows its section of this changelog.
+
 ## v1.0.6 (2026-12-09)
 
 - Releases show their version before the revision, in the launcher and on

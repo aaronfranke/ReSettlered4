@@ -158,6 +158,13 @@
  * "(c) " and text 0x466) and the version (0x53ff5e). */
 #define FN_GUI_INIT 188075d0
 #define FN_MAIN_MENU 0053f1d0
+
+#define FN_DARK_TRIBE_MENU 00534fb0
+#define DARK_TRIBE_COMPLETED 0x7b4504u
+#define DARK_TRIBE_DIALOG 9u
+#define DARK_TRIBE_FIRST_CONTROL 0x821u
+#define DARK_TRIBE_MISSIONS 12u
+
 /* The next two logs after a map starts get their string arguments in EAX. */
 #define HOOK_MAP_NAME 004c4c42
 #define HOOK_GAME_TYPE 004c4c6c

@@ -25,6 +25,7 @@ loaded and finished without a stop.
 - [x] Patch infrastructure; free games start and play
 - [x] Saving and loading; the first missions of the campaigns, the Add On
       and the Mission CD start
+- [x] Newly unlocked Dark Tribe missions can be selected without a restart
 - [x] The game language: the copy's `Config/MiscData1.cfg` decides it,
       the launcher's setting switches it (`game_language`)
 - [x] No "reinstall the game" message on campaigns, since the user

@@ -173,6 +173,25 @@ MOD_REPLACE(FN_MAIN_MENU)
     cpu.last_ret = last_ret;
 }
 
+MOD_REPLACE(FN_DARK_TRIBE_MENU)
+{
+    uint32_t completed = RD(DARK_TRIBE_COMPLETED), engine = RD(GUI_OBJECT);
+    if (completed && engine && settings_get("dark_tribe_unlock_fix", 1)) {
+        CPU saved = cpu;
+        /* The original menu disables locked buttons but leaves unlocked ones as they were. */
+        for (uint32_t i = 1; i < DARK_TRIBE_MISSIONS && i <= completed; i++) {
+            PUSH32(1);
+            PUSH32(DARK_TRIBE_FIRST_CONTROL + i);
+            PUSH32(DARK_TRIBE_DIALOG);
+            PUSH32(engine);
+            if (!guest_call(RD(IMP_GUI_ENABLE)))
+                return;
+        }
+        cpu = saved;
+    }
+    MOD_ORIGINAL(FN_DARK_TRIBE_MENU);
+}
+
 static uint32_t map_path;
 
 MOD_HOOK(HOOK_MAP_NAME)

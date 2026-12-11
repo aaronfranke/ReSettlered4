@@ -426,6 +426,7 @@ chosen where the code sets its own.
 | `intro.c` | `skip_intro` | off | none of the three startup videos (Ubisoft logo, Blue Byte logo, `S4.bik`) is queued, the game starts in the main menu (hook at 0x4eb2d4) |
 | `menu.c` | always on | | the game's main menu (dialog 0 of `Menu\GUISetStartscreens.dat`, copied at `IGuiEngine::Init` 0x188075d0): ReSettlered IV's line one line above the copyright, and a ReSettlered IV button above Exit (Exit moves one row down) that opens ReSettlered IV's menu in the game's window, with Settings (Show frame rate, VSync) and the launcher's Patches page (`video_game_menu`, `launcher_game_menu`); the click comes through the dialog's callback 0x540420 |
 | `language.c` | `game_language` | unset | the game's language, an index of `Txt/S4_Texts.dat<n>`: the user folder gets a copy of the game's `Config/MiscData1.cfg` with that `Language` value, which the game reads in place of its own; unset, a copy the patch made is removed and the copy's own language counts |
+| `menu.c` | `dark_tribe_unlock_fix` | on | enables newly unlocked Dark Tribe missions when opening the mission list; use `--set dark_tribe_unlock_fix=0` for the original menu behaviour |
 
 ### Threads
 

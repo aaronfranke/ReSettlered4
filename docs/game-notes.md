@@ -697,6 +697,19 @@ SETTLERS IV." Since the copies go to the user folder, the message does
 not come. The
 briefing music `Snd\Campaign\roman01.mp3` and similar.
 
+The Dark Tribe campaign uses index 4. `0x4e9470` reads its completed
+mission count. `0x4e9640` takes the campaign index and completed count
+as cdecl arguments and writes `Config/MiscData2.cfg`. On a local campaign
+win, the call at `0x4c5d37` passes the zero-based mission index plus one.
+
+The Dark Tribe screen's constructor (`0x4c2e50`) reads the count into
+`0x7b4504`. The dialog initialiser at `0x534fb0` reads it at `0x535160`
+and disables the locked controls with `IGuiEngine::EnableControl`
+(IAT entry `0x5c1298`). The twelve mission controls are `0x821` through
+`0x82c` in dialog 9. On reopening, GuiEngine retains each control's
+enabled state. The original initialiser leaves unlocked controls as they
+were, so a control disabled on an earlier visit can stay disabled.
+
 The game has an installation check: `CInstallationInfo` (vtable
 0x5dbca0, object at 0x7b89ec; method 3 at 0x4e1920 logs "Checking
 installation..." and "Installation check: %s!") runs the Lua script

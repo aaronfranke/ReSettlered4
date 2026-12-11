@@ -297,6 +297,7 @@ void video_set_mode(int w, int h);
 int video_display_modes(int (*sizes)[2], int max);
 /* the display mode the panel chose, at once; the current display mode's size */
 void video_show_as_chosen(void);
+bool video_desktop_size(int *w, int *h);
 void video_mode_size(int *w, int *h);
 /* show a frame of RGB565 pixels from guest memory */
 void video_present_rgb565(uint32_t pixels, int pitch, int w, int h);

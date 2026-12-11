@@ -115,6 +115,21 @@ static const char *language_name(int index)
     return other;
 }
 
+/* the copy's next language after the current choice, in the list's order */
+static int next_game_language(void)
+{
+    int now = game_language_now(), at = (int)NGAME_LANGUAGES - 1;
+    for (size_t i = 0; i < NGAME_LANGUAGES; i++)
+        if (game_languages[i].index == now)
+            at = (int)i;
+    for (size_t k = 1; k <= NGAME_LANGUAGES; k++) {
+        size_t i = ((size_t)at + k) % NGAME_LANGUAGES;
+        if (copy_languages.have[i])
+            return game_languages[i].index;
+    }
+    return now;
+}
+
 /* The game's menu pictures (s4pics.c); without them the pages draw their own
  * look. The windows' scroll and bars are drawn (drawn.c) until the game's are known. */
 #define MAIN_BUTTONS 6
@@ -1283,6 +1298,14 @@ static void live_settings(bool in_the_game)
         settings_set(SET_DISCORD, !discord);
         if (in_the_game)
             discord_set_enabled(settings_get(SET_DISCORD, 1) != 0);
+    }
+    if (in_the_game) {
+        /* the game reads its texts at the start: the choice counts from the next one */
+        snprintf(label, sizeof label, tr(T_SET_GAME_LANGUAGE), language_name(game_language_now()));
+        if (sub_button(label)) {
+            settings_set(SET_GAME_LANGUAGE, next_game_language());
+            say("%s", tr(T_RESTART_HINT));
+        }
     }
 }
 

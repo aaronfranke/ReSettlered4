@@ -59,12 +59,14 @@
   over.
 - The game's graphics panel offers every size your monitor has, as
   fullscreen, borderless window or window, and changes it during a game.
+  Without a choice a game starts at the monitor's own resolution.
   Above 1024 lines the side panel's small map reaches down to the bottom
   of the screen.
 
 ### Language
 - The game runs in any language your copy has texts for, chosen in the
-  launcher.
+  launcher and in ReSettlered IV's menu inside the game (the game reads
+  them at its next start).
 
 ### Discord
 - Discord shows when you are in the main menu or playing a map. The switch

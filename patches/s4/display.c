@@ -1,5 +1,6 @@
 /* modern_display, always on: the rebuilt graphics panel and the size the player chose from the
- * monitor's modes, which GfxEngine's mode 3 becomes (without a choice it stays 1280x1024). */
+ * monitor's modes, which GfxEngine's mode 3 becomes (without a choice the monitor's own mode,
+ * or 1280x1024 when SDL is not running). */
 #include <stdio.h>
 #include <string.h>
 
@@ -10,11 +11,28 @@ MOD_HOOK(HOOK_GFX_MODE_SIZE)
 {
     int w = settings_get(SET_DISPLAY_WIDTH, 0), h = settings_get(SET_DISPLAY_HEIGHT, 0);
     /* the runtime's DirectDraw takes modes up to 4096 lines and columns */
-    if (RD(ESI + RENDER_CONFIG_MODE) != MODE_FOR_CHOSEN_SIZE || w < 640 || h < 480 || w > 4096 || h > 4096)
+    if (RD(ESI + RENDER_CONFIG_MODE) != MODE_FOR_CHOSEN_SIZE)
         return 0;
+    if (w < 640 || h < 480 || w > 4096 || h > 4096) {
+        /* no size chosen: the monitor's own mode (runtime/video.c) */
+        if (!video_desktop_size(&w, &h))
+            return 0;
+    }
     EBP = (uint32_t)w;
     EBX = (uint32_t)h;
     return 0;
+}
+
+/* The game has the side panel's static surfaces in three layouts, for 800x600, 1024x768 and
+ * 1280x1024, and picks one by width OR height: a monitor size wider than 1024 but shorter
+ * than its layout (1600x900, 1280x720) got the taller layout, whose per-frame blit lands
+ * outside the screen and makes RenderFrame rebuild the engine every frame. Pick the tallest
+ * layout the height holds instead. */
+MOD_HOOK(HOOK_GUI_SURFACE_LEVEL)
+{
+    int h = (int)RD(SCREEN_HEIGHT);
+    EAX = h >= 1024 ? 2u : h >= 768 ? 1u : 0u;
+    return GUI_SURFACE_LEVEL_NEXT;
 }
 
 /* The GUI set's format (docs/game-notes.md, Graphics options) */
@@ -355,10 +373,13 @@ static void read_choice(void)
     nsizes = video_display_modes(sizes, MAX_SIZES);
     int w = settings_get(SET_DISPLAY_WIDTH, 0), h = settings_get(SET_DISPLAY_HEIGHT, 0);
     if (w <= 0 || h <= 0) {
-        uint32_t m = RD(RD(PANEL_OPTIONS) + OPT_MODE);
-        m = m >= 1 && m <= 3 ? m : 1;
-        w = game_sizes[m][0];
-        h = game_sizes[m][1];
+        /* no size chosen: the monitor's own mode, as a game runs (runtime/video.c) */
+        if (!video_desktop_size(&w, &h)) {
+            uint32_t m = RD(RD(PANEL_OPTIONS) + OPT_MODE);
+            m = m >= 1 && m <= 3 ? m : 1;
+            w = game_sizes[m][0];
+            h = game_sizes[m][1];
+        }
     }
     chosen = 0;
     for (int i = 0; i < nsizes; i++)
@@ -711,8 +732,10 @@ MOD_HOOK(HOOK_PANEL_CLICK)
         return PANEL_CLICK_DONE;
     Kept k = keep();
     if (id >= GFX_RADIO_ROW1 && id < GFX_RADIO_ROW1 + ROWS) {
-        if (top + (int)(id - GFX_RADIO_ROW1) < nsizes)
+        if (top + (int)(id - GFX_RADIO_ROW1) < nsizes) {
             chosen = top + (int)(id - GFX_RADIO_ROW1);
+            show_choice();
+        }
     } else if (id == new_first + NEW_UP || id == new_first + NEW_DOWN) {
         int to = top + (id == new_first + NEW_UP ? -1 : 1);
         if (to >= 0 && to + ROWS <= nsizes) {
@@ -722,10 +745,13 @@ MOD_HOOK(HOOK_PANEL_CLICK)
         show_choice();
     } else if (id == GFX_RADIO_LSC_SW) {
         chosen_mode = DISPLAY_FULLSCREEN;
+        show_choice();
     } else if (id == GFX_RADIO_LSC_HW) {
         chosen_mode = DISPLAY_BORDERLESS;
+        show_choice();
     } else if (id == new_first + NEW_RADIO_WINDOW) {
         chosen_mode = DISPLAY_WINDOW;
+        show_choice();
     } else if (id == GFX_RADIO_OBJ_HW) {
         target = PANEL_CASE_LSC_HW;
     } else if (id == GFX_RADIO_OBJ_SW) {

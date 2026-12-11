@@ -22,6 +22,9 @@ without them the game breaks on a modern screen.
   renderer switch (card or software) with texture quality and filtering.
 - Size and display mode take effect with Apply, at once, also in a
   running game; the rest at once as in the original.
+- Without a chosen size a game runs at the monitor's own mode (1920x1080
+  on a 1080-line screen) instead of the game's 1280x1024.
+- The rest applies at once as in the original.
 - Above 1024 lines the side panel's last box, the one with the small view,
   grows to the screen's bottom, and the view with it.
 - The panel's new words are translated into every language of the game
@@ -51,8 +54,9 @@ GfxEngine turns it into a size in `f_18c10520` with a table: 0 640x480,
 hooks 0x18c106c7, after the table, and turns mode 3 into the size in
 `settings.ini`. Apply writes `Screenmode = 3` through the game's own
 settings (0x7b8d88, then `f_004bf870`, which writes
-`Config/GameSettings.cfg`). Without a chosen size the game runs mode 3
-at 1280x1024, as it shipped.
+`Config/GameSettings.cfg`). Without a chosen size mode 3 becomes the
+monitor's own mode (`video_desktop_size`), 1280x1024 only when SDL is
+not running, as in a headless test.
 
 The game changes the resolution in a running game itself: a click on
 one of its resolution radios sends event 0x1f to the map handler, which
@@ -69,6 +73,16 @@ The runtime's `EnumDisplayModes` must report each mode's pixel format:
 the game's mode callback (0x18c100a0) wants 16 bits, and without it
 `CheckRenderConfiguration` refuses every mode without a message.
 
+The engine keeps its side panel's static surfaces in three layouts, for
+800x600, 1024x768 and 1280x1024, and `f_18c08a40` picks one by width
+**or** height (0x18c08b17 to 0x18c08b3c). A monitor size wider than
+1024 but shorter than the layout it picks (1600x900, 1280x720) then
+blits the taller layout's bottom panel outside the screen; that blit
+fails and `IGfxEngine::RenderFrame` (0x18c055c0) sets its retry byte
+`+0x718` and rebuilds the engine every frame. `display.c` hooks
+0x18c08b0b and chooses the tallest layout the height holds instead
+(1024 lines, else 768, else 600).
+
 ### The display modes
 
 `runtime/video.c`, `show_as_chosen`, called from `video_set_mode` (every
@@ -81,7 +95,10 @@ With a chosen size (`display_width`, `display_height`) that size counts
 for every mode, also the menus' 800x600, which are scaled into it:
 fullscreen keeps its mode and the window its
 size from the menu to the map, and the 800x600 frame is scaled in with
-bars at the sides. Frames are scaled with `SDL_SCALEMODE_PIXELART` (SDL
+bars at the sides. No size chosen, fullscreen takes the monitor's own
+mode (`SDL_GetDesktopDisplayMode`); a window and borderless keep the
+game's mode. The panel's default row is that same monitor mode.
+Frames are scaled with `SDL_SCALEMODE_PIXELART` (SDL
 3.4; nearest before): whole pixels with blended edges, so a fraction such
 as 1.8 doubles no rows. The menu pictures are 800x600, so a larger menu
 would not be sharper, only smaller at 1:1.
@@ -174,7 +191,7 @@ next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
 
 | Where | Key | Meaning |
 |---|---|---|
-| `settings.ini` | `display_width`, `display_height` | the size for mode 3; unset, mode 3 stays 1280x1024 |
+| `settings.ini` | `display_width`, `display_height` | the size for mode 3; unset, mode 3 is the monitor's own mode (1280x1024 headless) |
 | `settings.ini` | `display_mode` | 0 fullscreen, 1 borderless, 2 window; unset, the window as before |
 | `Config/GameSettings.cfg` | `Screenmode` | 3 after Apply |
 
@@ -194,12 +211,20 @@ next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
   `Screenmode = 3` in its `Config/GameSettings.cfg`. A size from
   `--set display_width=... --set display_height=...` with
   `Screenmode = 3` in a prepared `GameSettings.cfg` shows in a game.
-- A fresh user folder starts a map at 1280x1024 (`Screenmode` 3), so a
-  size change at once needs another row: after the chain, `--click
-  54000:38,304 --click 56000:45,572` chooses 1024x768 and applies it;
-  `--exit-after 64000 --screenshot` must then write 1024x768, and `-v`
-  shows `SetDisplayMode(1024, 768, 16)` after the click. The TinyCC
-  chain takes `--click 66000:38,304 --click 68000:45,572`.
+- A fresh user folder starts a map at the monitor's own mode
+  (`Screenmode` 3), so a size change at once needs another row: after
+  the chain, `--click 54000:38,304 --click 56000:45,572` chooses
+  1024x768 and applies it; `--exit-after 64000 --screenshot` must then
+  write 1024x768, and `-v` shows `SetDisplayMode(1024, 768, 16)` after
+  the click. The TinyCC chain takes `--click 66000:38,304 --click
+  68000:45,572`.
+- Native default on a 1920x1080 screen: no `display_*` in
+  `settings.ini`, `-v` shows `Set window setup: ... width:1920
+  height:1080`, `SetDisplayMode(1920, 1080, 16)`, and the panel has
+  1920x1080 selected. In a game at 1280x1024, Apply on 1600x900 or
+  1280x720 writes both keys and logs one `SetDisplayMode` for the new
+  size; the log has four `display mode` lines (two menus, the map, the
+  new size), not hundreds. 1024x768 also applies at once.
 - The strip: `--set display_width=1920 --set display_height=1080` (or
   2560x1440, 3840x2160) after the free game chain and `--exit-after
   50000 --screenshot`; look at the bottom left. Two maps in one run: end
@@ -207,7 +232,8 @@ next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
   54000:55,437`, the statistics' gem `--click 60000:612,548`), then the
   free game chain again from 64000.
 - Texts in another language: `--set game_language=N` (2 French, 3
-  Spanish, 5 Polish, 11 Hungarian, 13 Czech).
+  Spanish, 5 Polish, 11 Hungarian, 13 Czech), or inside the game in
+  ReSettlered IV's Settings (the next start applies it).
 - Paging needs more than three sizes; headless has only three. For the
   test a throwaway line in `video_display_modes` added four invented
   modes.

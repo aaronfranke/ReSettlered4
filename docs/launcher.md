@@ -84,7 +84,9 @@ wooden bars.
 
 The game language opens a scroll with "As installed" and every language
 the copy has texts for that the runtime can show, each in its own name.
-The choice goes to `game_language`.
+The choice goes to `game_language`. ReSettlered IV's Settings inside the
+game gives the same choice as a row that steps through those languages;
+the game reads its texts at the start, so the row notes the restart.
 
 Pages go back, and the Patches page turns its sheets, with the gems of the
 bar at the bottom right, as the game's own pages do (pictures 65 to 68 of
@@ -94,8 +96,8 @@ the game's parchment scroll. One click presses one button only.
 
 The same Patches page opens inside the game: the ReSettlered IV button
 above Exit in the game's main menu (`patches/s4/menu.c`) leads to Settings
-(show frame rate, VSync and [Discord status](../PRIVACY.md#discord),
-applied at once) and Patches, drawn into the
+(show frame rate, VSync, [Discord status](../PRIVACY.md#discord) and the
+game language, which counts from the next start) and Patches, drawn into the
 game's window (`video_game_menu`, `launcher_game_menu`). A patch read only
 at start (`at_start` in `patchlist.h`, such as `skip_intro`) offers Restart
 now: the game ends with code 75 and the launcher starts it again.

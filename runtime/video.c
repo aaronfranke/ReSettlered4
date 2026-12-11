@@ -94,9 +94,16 @@ static void show_as_chosen(int w, int h)
     if (how < 0)
         return;
     int cw = settings_get(SET_DISPLAY_WIDTH, 0), ch = settings_get(SET_DISPLAY_HEIGHT, 0);
-    if (cw >= 640 && ch >= 480 && cw <= 4096 && ch <= 4096)
+    bool chosen = cw >= 640 && ch >= 480 && cw <= 4096 && ch <= 4096;
+    if (chosen)
         w = cw, h = ch;
     SDL_DisplayID display = SDL_GetDisplayForWindow(window);
+    if (!chosen && how == DISPLAY_FULLSCREEN) {
+        /* no size chosen: the monitor's own mode, not the 4:3 mode the game ships */
+        int dw, dh;
+        if (video_desktop_size(&dw, &dh))
+            w = dw, h = dh;
+    }
     if (how == DISPLAY_WINDOW) {
         SDL_SetWindowFullscreen(window, false);
         int s = window_scale(display, w, h);
@@ -120,6 +127,20 @@ void video_mode_size(int *w, int *h)
 {
     *w = mode_w;
     *h = mode_h;
+}
+
+/* The monitor's own mode: the size a game runs at when the player chose none. False before
+ * SDL opened, as in a headless run; the caller then keeps the game's 1280x1024. */
+bool video_desktop_size(int *w, int *h)
+{
+    if (!SDL_WasInit(SDL_INIT_VIDEO))
+        return false;
+    const SDL_DisplayMode *m = SDL_GetDesktopDisplayMode(window ? SDL_GetDisplayForWindow(window) : window_display());
+    if (!m)
+        return false;
+    *w = m->w;
+    *h = m->h;
+    return true;
 }
 
 int video_display_modes(int (*sizes)[2], int max)

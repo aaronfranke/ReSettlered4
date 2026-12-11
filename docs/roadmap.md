@@ -123,8 +123,9 @@ card is usable or `software_render` is on.
       turned with the gems
 - [x] The ReSettlered IV menu in the game: a button above Exit leads to
       Settings (show frame rate, VSync on by default against tearing, both
-      applied at once) and Patches; a patch read only at start offers
-      Restart now (exit code 75). The owner tests it in a window
+      applied at once; game language for the next start) and Patches; a
+      patch read only at start offers Restart now (exit code 75). The
+      owner tests it in a window
 - [x] [Discord status](../PRIVACY.md#discord) with the main menu, game
       type, map and time played, with a switch in the launcher and the game
 - [x] The 800x600 menus scaled into the chosen size with SDL's pixel art
@@ -150,8 +151,16 @@ card is usable or `software_render` is on.
         `RebuildRenderEnvironment`
   - [x] 4c. The copy of the GUI set freed once GuiEngine has the next
         map's
+  - [x] 4c2. Without a chosen size, the monitor's own mode as mode 3
+        (`video_desktop_size`) and as the panel's default row
+  - [x] 4c3. A monitor size outside the game's five applying at once:
+        the static GUI layout follows the screen height (hook at
+        0x18c08b0b), so 1600x900 and 1280x720 settle instead of
+        rebuilding the engine every frame
   - [ ] 4d. The size change on a real screen, in each display mode, and
-        loading a saved game afterwards
+        loading a saved game afterwards. Done: 1600x900 and 1280x720
+        apply at once in fullscreen, borderless and window at 1920x1080;
+        1024x768 also at once. A saved game afterwards still to look at
   - [x] 5. Above 1024 lines the small view's box grows to the screen's
         bottom
   - [X] 5b. The grown box on a real screen; the magnifiers and the

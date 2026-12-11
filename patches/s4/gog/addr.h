@@ -50,6 +50,12 @@
 #define RENDER_CONFIG_MODE 8u
 #define MODE_FOR_CHOSEN_SIZE 3u          /* 1280x1024, the game's largest choice */
 
+/* f_18c08a40's choice of the static GUI surfaces: three layouts, for 800x600,
+ * 1024x768 and 1280x1024, by width OR height, then the next instruction */
+#define HOOK_GUI_SURFACE_LEVEL 18c08b0b
+#define GUI_SURFACE_LEVEL_NEXT 0x18c08b3du
+#define SCREEN_HEIGHT 0x18c38fdcu
+
 /* The graphics panel, dialog 0x24 of the people's GUI set (docs/game-notes.md, Graphics
  * options): the set goes to f_004c6f10 in EDX here */
 #define HOOK_GUI_SET_LOADED 004c6333

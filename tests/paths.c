@@ -94,7 +94,13 @@ static void vfs_paths(char *dir)
 int main(int argc, char **argv)
 {
     static const char *const names[] = {SCHOENE, LODZ};
-    for (int i = 0; i < 2; i++) {
+    int n = 2;
+#ifdef _WIN32
+    if (s4r_win9x()) {
+        n = 1;  /* it has only the names its code page holds */
+    }
+#endif // _WIN32
+    for (int i = 0; i < n; i++) {
         char dir[512];
         snprintf(dir, sizeof dir, "%s/%s", argc > 1 ? argv[1] : ".", names[i]);
         printf("in %s\n", dir);

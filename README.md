@@ -194,6 +194,9 @@ Building on each system, the options, tests and what to do when it stops:
 [docs/architecture.md](docs/architecture.md). The rules for changes:
 [CONTRIBUTING.md](CONTRIBUTING.md). All pages: [docs/](docs/README.md).
 
+Other compilers and processors, and builds for Windows 95 to XP:
+[docs/windows.md](docs/windows.md).
+
 ## License
 
 GPL-3.0-or-later, see [LICENSE](LICENSE). Third-party code keeps its own

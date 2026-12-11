@@ -157,6 +157,10 @@ ifneq ($(BITS32),)
 # For Microsoft's C library the linker wants exception tables, which SDL3's import library lacks.
 LIBS += $(if $(MSVC),-Xlinker -largeaddressaware -Xlinker -safeseh:no,-Wl,--large-address-aware)
 endif
+ifeq ($(MINGW),gcc-x86_32)
+# Windows 2000 and older reserve this for each of the game's threads: HOST_STACK in runtime/thread.c
+LIBS += -Wl,--stack,0x4000000
+endif
 else
 RT_SRCS := $(filter-out runtime/host_win32.c,$(RT_SRCS))
 LIBS := $(SDL_LIBS) -lm -lpthread
@@ -341,6 +345,16 @@ else
 TCC_LDFLAGS := -rdynamic
 endif
 
+ifneq ($(filter gcc-%,$(MINGW)),)
+# Some GCCs (WinLibs) link a manifest of their own that ld cannot merge with ours, and
+# XP x64 does not start a program with both: an empty file takes its place.
+LIBS += -B$(BUILD)/no-manifest/
+$(BIN) $(TCC_BIN): | $(BUILD)/no-manifest/default-manifest.o
+$(BUILD)/no-manifest/default-manifest.o:
+	@mkdir -p $(dir $@)
+	echo | $(CC) -x c -c -o $@ -
+endif
+
 $(TCC_BIN): $(TCC_OBJS) $(FONT_OBJ) $(ICON_OBJ) $(RC_OBJ)
 	$(CC) $(CFLAGS) $(TCC_LDFLAGS) -o $@ $^ $(LIBS)
 
@@ -358,13 +372,20 @@ $(TCC_STAMP): $(TCC_FILES)
 	cp -R patches/s4 $(TCC_DIR)/patches/
 	touch $@
 
-# names outside ASCII through compat.c and vfs.c, in folders below $(BUILD)
-test: $(BUILD)/test-paths$(EXE)
-	$< $(BUILD)
+# test-paths creates its folders below $(BUILD)
+TESTS := $(patsubst tests/%.c,$(BUILD)/test-%$(EXE),$(wildcard tests/*.c))
+HOST_SRC := runtime/host_$(if $(WINDOWS),win32,posix).c
+test: $(TESTS)
+	$(BUILD)/test-host$(EXE)
+	$(BUILD)/test-memory$(EXE)
+	$(BUILD)/test-paths$(EXE) $(BUILD)
 
-$(BUILD)/test-paths$(EXE): tests/paths.c runtime/vfs.c common/compat.c common/compat.h
+$(BUILD)/test-host$(EXE): $(HOST_SRC)
+$(BUILD)/test-memory$(EXE): runtime/mem.c $(HOST_SRC)
+$(BUILD)/test-paths$(EXE): runtime/vfs.c
+$(TESTS): $(BUILD)/test-%$(EXE): tests/%.c common/compat.c $(wildcard common/*.h runtime/*.h)
 	@mkdir -p $(dir $@)
-	$(CC) $(OPT) $(CFLAGS) $(WARN) $(RT_CFLAGS) -o $@ $(filter %.c,$^)
+	$(CC) $(OPT) $(CFLAGS) $(WARN) $(RT_CFLAGS) -o $@ $(filter %.c,$^) $(filter -static -lpthread,$(LIBS))
 
 run: all
 	$(BIN) -g $(GAME)

@@ -210,6 +210,11 @@ card is usable or `software_render` is on.
       another Inno Setup version): each stops with the reason today
 - [x] Windows builds with Clang, Visual Studio's or LLVM-MinGW, for
       x86_64 and arm64 ([windows.md](windows.md))
+- [x] The x86_64 build on Windows 7 ([windows.md](windows.md#limits))
+- [ ] The packages for players on Windows 7
+- [x] The game on Windows 95, 98, NT 4, 2000, XP, and XP x64
+      ([windows.md](windows.md#older-windows))
+- [ ] Sound on Windows 95
 - [ ] A package for Windows on arm64, with the hot module and updates
 - [x] The game on 32-bit Windows, without the launcher: x86_32, and arm32
       as far as the build ([windows.md](windows.md))

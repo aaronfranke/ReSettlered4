@@ -106,6 +106,9 @@ The files linked there are the project memory carried between machines
 On Windows everything runs in an MSYS2 UCRT64 shell. From another shell:
 `MSYSTEM=UCRT64 /c/msys64/usr/bin/bash.exe -lc "cd $PWD && make"` (all cores by default).
 
+`docs/windows.md` has the other Windows compilers (`make MINGW=...`,
+`make CC=clang`) and older Windows.
+
 ```
 make                                   # recompile the modules (when recomp/ or config/ change) and build
 build/resettlered4 -g orig --headless --user-dir $SCRATCH/user   # run until the first missing piece

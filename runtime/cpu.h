@@ -20,9 +20,13 @@ extern uint8_t *rt_mem_pages[0x10000];
 static inline uint8_t *MEM_PTR(uint32_t a) { return rt_mem_pages[a >> 16] + (a & 0xffff); }
 #else
 
-/* Where the guest's 4 GiB live in the host's address space: 16 TiB up,
- * free on x86-64 and ARM64 hosts alike. */
+/* Where the guest's 4 GiB live in the host's address space, free on x86-64 and ARM64
+ * hosts alike: 4 TiB up on Windows, which has only 8 TiB before 8.1, else 16 TiB. */
+#ifdef _WIN32
+#define MEMBASE 0x40000000000ULL
+#else
 #define MEMBASE 0x100000000000ULL
+#endif
 #ifdef __TINYC__
 /* TinyCC folds MEM plus a constant into one address, then addresses it with a 32-bit displacement */
 static uint8_t *const rt_mem_tcc = (uint8_t *)MEMBASE;

@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include <SDL3/SDL.h>
-/* makes main's arguments UTF-8 on every Windows */
+#define SDL_MAIN_HANDLED
 #include <SDL3/SDL_main.h>
 
 #include "host.h"
@@ -146,7 +146,7 @@ void rt_restart(void)
     exit(opt.launched ? RT_EXIT_RESTART : 0);
 }
 
-int main(int argc, char **argv)
+static int run(int argc, char **argv)
 {
     opt.argv = argv;
     module_init(argc, argv);
@@ -258,4 +258,19 @@ int main(int argc, char **argv)
     mods_init();
     run_dll_mains();
     run_entry();
+}
+
+int main(int argc, char **argv)
+{
+#ifdef _WIN32
+    /* SDL makes the arguments UTF-8 on every Windows, with a function Windows 9x lacks */
+    if (!s4r_win9x()) {
+        return SDL_RunApp(0, NULL, run, NULL);
+    }
+    for (int i = 0; i < argc; i++) {
+        char *utf8 = s4r_utf8(argv[i]);
+        argv[i] = utf8 ? utf8 : argv[i];
+    }
+#endif // _WIN32
+    return run(argc, argv);
 }

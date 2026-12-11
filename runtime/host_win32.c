@@ -14,6 +14,12 @@
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x2
 #endif
 
+/* kernel32's functions that older Windows lack: an import of one would stop the program from loading */
+static void (*kernel_fn(const char *name))(void)
+{
+    return (void (*)(void))GetProcAddress(GetModuleHandleA("kernel32.dll"), name);
+}
+
 static uint64_t reserved_base, reserved_size;
 
 void *host_reserve_any(uint64_t size)
@@ -62,9 +68,14 @@ bool host_thread(void *(*fn)(void *), uint64_t stack_size)
     if (!start)
         return false;
     start->fn = fn;
+    DWORD thread_id;    /* Windows 9x fails without a place for it */
     /* Without the flag the size is committed at once instead of reserved */
     HANDLE t = CreateThread(NULL, (SIZE_T)stack_size, thread_start, start,
-                            STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
+                            STACK_SIZE_PARAM_IS_A_RESERVATION, &thread_id);
+    /* Windows 2000 and older do not know the flag */
+    if (!t && GetLastError() == ERROR_INVALID_PARAMETER) {
+        t = CreateThread(NULL, 64 * 1024, thread_start, start, 0, &thread_id);
+    }
     if (!t) {
         HeapFree(GetProcessHeap(), 0, start);
         return false;
@@ -80,13 +91,48 @@ struct HostCoro {
     void (*fn)(void *);
     void *arg;
     bool main;
+#ifdef __i386__
+    unsigned char fpu[108];     /* the x87 state, for classic fibers */
+#endif
 };
+
+/* Windows 2000 and older have only the classic fibers, which do not keep the x87 state:
+ * host_coro_switch does */
+static bool legacy_fibers;
+typedef VOID (WINAPI *SwitchFiber)(LPVOID);
+static SwitchFiber switch_fiber;
+
+#ifdef __i386__
+static HostCoro *current_coro;
+
+static void coro_capture_fpu(HostCoro *c)
+{
+    __asm__ volatile("fnsave %0\n\tfwait\n\tfrstor %0" : "=m"(c->fpu) : : "memory");
+}
+#endif // __i386__
 
 HostCoro *host_coro_main(void)
 {
     static HostCoro main_coro;
     main_coro.main = true;
-    main_coro.fiber = ConvertThreadToFiberEx(NULL, FIBER_FLAG_FLOAT_SWITCH);
+    typedef LPVOID (WINAPI *ConvertEx)(LPVOID, DWORD);
+    switch_fiber = (SwitchFiber)kernel_fn("SwitchToFiber");
+    if (!switch_fiber) {
+        return NULL;
+    }
+    ConvertEx convert_ex = (ConvertEx)kernel_fn("ConvertThreadToFiberEx");
+    legacy_fibers = !convert_ex || !kernel_fn("CreateFiberEx");
+    if (!legacy_fibers) {
+        main_coro.fiber = convert_ex(NULL, FIBER_FLAG_FLOAT_SWITCH);
+    } else {
+        typedef LPVOID (WINAPI *Convert)(LPVOID);
+        Convert convert = (Convert)kernel_fn("ConvertThreadToFiber");
+        main_coro.fiber = convert ? convert(NULL) : NULL;
+    }
+#ifdef __i386__
+    coro_capture_fpu(&main_coro);
+    current_coro = &main_coro;
+#endif // __i386__
     return main_coro.fiber ? &main_coro : NULL;
 }
 
@@ -105,7 +151,19 @@ HostCoro *host_coro_new(void (*fn)(void *), void *arg, uint64_t stack_size)
     c->fn = fn;
     c->arg = arg;
     /* the stack is reserved, 64 KiB committed: pages come as it grows */
-    c->fiber = CreateFiberEx(64 * 1024, (SIZE_T)stack_size, FIBER_FLAG_FLOAT_SWITCH, coro_entry, c);
+    if (!legacy_fibers) {
+        typedef LPVOID (WINAPI *CreateEx)(SIZE_T, SIZE_T, DWORD, LPFIBER_START_ROUTINE, LPVOID);
+        CreateEx create_ex = (CreateEx)kernel_fn("CreateFiberEx");
+        c->fiber = create_ex(64 * 1024, (SIZE_T)stack_size, FIBER_FLAG_FLOAT_SWITCH, coro_entry, c);
+    } else {
+        /* the stack size is the one in the EXE's header (the Makefile's --stack) */
+        typedef LPVOID (WINAPI *Create)(SIZE_T, LPFIBER_START_ROUTINE, LPVOID);
+        Create create = (Create)kernel_fn("CreateFiber");
+        c->fiber = create ? create(64 * 1024, coro_entry, c) : NULL;
+    }
+#ifdef __i386__
+    coro_capture_fpu(c);
+#endif
     if (!c->fiber) {
         HeapFree(GetProcessHeap(), 0, c);
         return NULL;
@@ -113,13 +171,28 @@ HostCoro *host_coro_new(void (*fn)(void *), void *arg, uint64_t stack_size)
     return c;
 }
 
-void host_coro_switch(HostCoro *to) { SwitchToFiber(to->fiber); }
+void host_coro_switch(HostCoro *to)
+{
+#ifdef __i386__
+    if (legacy_fibers) {
+        __asm__ volatile("fnsave %0\n\tfwait" : "=m"(current_coro->fpu) : : "memory");
+        __asm__ volatile("frstor %0" : : "m"(to->fpu) : "memory");
+    }
+    current_coro = to;
+#endif // __i386__
+    switch_fiber(to->fiber);
+}
 
 void host_coro_free(HostCoro *c)
 {
     if (!c || c->main)
         return;
-    DeleteFiber(c->fiber);
+    typedef VOID (WINAPI *Delete)(LPVOID);
+    Delete delete_fiber = (Delete)kernel_fn("DeleteFiber");
+    if (!delete_fiber) {
+        return;
+    }
+    delete_fiber(c->fiber);
     HeapFree(GetProcessHeap(), 0, c);
 }
 
@@ -179,11 +252,14 @@ void host_code_name(uint64_t pc, char *out, size_t n)
     HMODULE m;
     char path[MAX_PATH];
     out[0] = 0;
-    if (!pc || !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
-                                       | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                                   (LPCSTR)(uintptr_t)pc, &m)
-        || !GetModuleFileNameA(m, path, sizeof path))
+    MEMORY_BASIC_INFORMATION info;
+    if (!pc || !VirtualQuery((LPCVOID)(uintptr_t)pc, &info, sizeof info)) {
         return;
+    }
+    m = (HMODULE)info.AllocationBase;
+    if (!GetModuleFileNameA(m, path, sizeof path)) {
+        return;
+    }
     const char *file = strrchr(path, '\\');
     snprintf(out, n, "%s+0x%llx", file ? file + 1 : path, (unsigned long long)(pc - (uint64_t)(uintptr_t)m));
 }
@@ -191,7 +267,9 @@ void host_code_name(uint64_t pc, char *out, size_t n)
 void host_backtrace(void)
 {
     void *pcs[48];
-    USHORT n = CaptureStackBackTrace(0, 48, pcs, NULL);
+    typedef USHORT (WINAPI *CaptureTrace)(ULONG, ULONG, PVOID *, PULONG);
+    CaptureTrace capture = (CaptureTrace)kernel_fn("RtlCaptureStackBackTrace");
+    USHORT n = capture ? capture(0, 48, pcs, NULL) : 0;
     fprintf(stderr, "host call stack:\n");
     for (USHORT i = 0; i < n; i++) {
         char name[512];
@@ -203,7 +281,11 @@ void host_backtrace(void)
 void host_fault_handler(void (*report)(uint64_t host_addr, uint64_t pc, int sig))
 {
     fault_report = report;
-    AddVectoredExceptionHandler(1, on_guest_fault);
+    typedef PVOID (WINAPI *AddHandler)(ULONG, PVECTORED_EXCEPTION_HANDLER);
+    AddHandler add_handler = (AddHandler)kernel_fn("AddVectoredExceptionHandler");
+    if (add_handler) {
+        add_handler(1, on_guest_fault);
+    }
     SetUnhandledExceptionFilter(on_unhandled);
 }
 
@@ -222,17 +304,34 @@ uint64_t host_time_us(void)
  * (Windows 10 1803 on) waits to about 0.5 ms, one per thread as each has one due time. */
 void host_sleep_us(uint64_t us)
 {
+    if (s4r_win9x()) {
+        Sleep((DWORD)((us + 999) / 1000));
+        return;
+    }
+    typedef BOOL (WINAPI *SetTimer)(HANDLE, const LARGE_INTEGER *, LONG, PTIMERAPCROUTINE, LPVOID, BOOL);
     static __thread HANDLE timer;
     static __thread bool tried;
+    static __thread SetTimer set_timer;
     if (!tried) {
         tried = true;
-        timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
-                                       TIMER_ALL_ACCESS);
+        set_timer = (SetTimer)kernel_fn("SetWaitableTimer");
+        typedef HANDLE (WINAPI *CreateTimerEx)(LPSECURITY_ATTRIBUTES, LPCWSTR, DWORD, DWORD);
+        CreateTimerEx create_ex = (CreateTimerEx)kernel_fn("CreateWaitableTimerExW");
+        if (set_timer && create_ex) {
+            timer = create_ex(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+        }
+        if (set_timer && !timer) {
+            typedef HANDLE (WINAPI *CreateTimer)(LPSECURITY_ATTRIBUTES, BOOL, LPCWSTR);
+            CreateTimer create = (CreateTimer)kernel_fn("CreateWaitableTimerW");
+            if (create) {
+                timer = create(NULL, FALSE, NULL);
+            }
+        }
     }
     if (timer) {
         LARGE_INTEGER due;
         due.QuadPart = -(LONGLONG)(us * 10);    /* relative, in 100 ns units */
-        if (SetWaitableTimer(timer, &due, 0, NULL, NULL, FALSE)) {
+        if (set_timer(timer, &due, 0, NULL, NULL, FALSE)) {
             WaitForSingleObject(timer, INFINITE);
             return;
         }
@@ -311,21 +410,56 @@ static char *join_args(const char *const *args)
     return s;
 }
 
-static wchar_t *widen(const char *s)
+static char *env_with_path_ansi(const char *dir)
 {
-    int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0);
-    wchar_t *w = n > 0 ? malloc((size_t)n * sizeof *w) : NULL;
-    if (w && !MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n)) {
-        free(w);
+    typedef LPCH (WINAPI *GetEnvironment)(void);
+    typedef BOOL (WINAPI *FreeEnvironment)(LPCH);
+    GetEnvironment get = (GetEnvironment)kernel_fn("GetEnvironmentStringsA");
+    if (!get) {
+        get = (GetEnvironment)kernel_fn("GetEnvironmentStrings");
+    }
+    FreeEnvironment release = (FreeEnvironment)kernel_fn("FreeEnvironmentStringsA");
+    char *ansi_dir = s4r_ansi(dir), *env = get ? get() : NULL;
+    if (!ansi_dir || !env) {
+        free(ansi_dir);
+        if (env && release) {
+            release(env);
+        }
         return NULL;
     }
-    return w;
+    size_t len = 0, dlen = strlen(ansi_dir);
+    while (env[len]) {
+        len += strlen(env + len) + 1;
+    }
+    char *block = malloc(len + dlen + 8), *p = block;
+    bool have_path = false;
+    for (const char *v = env; block && *v; v += strlen(v) + 1) {
+        if (!_strnicmp(v, "PATH=", 5)) {
+            have_path = true;
+            p += sprintf(p, "PATH=%s;%s", ansi_dir, v + 5) + 1;
+        } else {
+            size_t size = strlen(v) + 1;
+            memcpy(p, v, size);
+            p += size;
+        }
+    }
+    if (block && !have_path) {
+        p += sprintf(p, "PATH=%s", ansi_dir) + 1;
+    }
+    if (block) {
+        *p = 0;
+    }
+    if (release) {
+        release(env);
+    }
+    free(ansi_dir);
+    return block;
 }
 
 /* this process's environment with dir in front of PATH */
 static wchar_t *env_with_path(const char *dir)
 {
-    wchar_t *wdir = widen(dir), *env = GetEnvironmentStringsW();
+    wchar_t *wdir = s4r_wide_path(dir), *env = GetEnvironmentStringsW();
     if (!wdir || !env) {
         free(wdir);
         if (env)
@@ -363,23 +497,57 @@ bool host_run_hidden(const char *const *args, const char *dir_first, char **out,
 {
     *out = NULL;
     *n = 0;
+    bool win9x = s4r_win9x();
     char *line = join_args(args);
-    wchar_t *cmd = line ? widen(line) : NULL;
-    wchar_t *env = dir_first ? env_with_path(dir_first) : NULL;
+    wchar_t *cmd = line && !win9x ? s4r_wide_path(line) : NULL;
+    wchar_t *env = dir_first && !win9x ? env_with_path(dir_first) : NULL;
+    char *ansi_cmd = line && win9x ? s4r_ansi(line) : NULL;
+    char *ansi_env = dir_first && win9x ? env_with_path_ansi(dir_first) : NULL;
     free(line);
     SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
     HANDLE rd = NULL, wr = NULL, nul = INVALID_HANDLE_VALUE;
     LPPROC_THREAD_ATTRIBUTE_LIST list = NULL;
+    typedef BOOL (WINAPI *InitAttributes)(LPPROC_THREAD_ATTRIBUTE_LIST, DWORD, DWORD, PSIZE_T);
+    typedef BOOL (WINAPI *UpdateAttributes)(LPPROC_THREAD_ATTRIBUTE_LIST, DWORD, DWORD_PTR,
+                                          PVOID, SIZE_T, PVOID, PSIZE_T);
+    typedef VOID (WINAPI *DeleteAttributes)(LPPROC_THREAD_ATTRIBUTE_LIST);
+    InitAttributes init_attributes = (InitAttributes)kernel_fn("InitializeProcThreadAttributeList");
+    UpdateAttributes update_attributes = (UpdateAttributes)kernel_fn("UpdateProcThreadAttribute");
+    DeleteAttributes delete_attributes = (DeleteAttributes)kernel_fn("DeleteProcThreadAttributeList");
+    HANDLE spawn_lock = NULL;
     PROCESS_INFORMATION pi = {0};
     bool started = false;
     DWORD error = ERROR_OUTOFMEMORY;
-    if (!cmd || (dir_first && !env))
+    if ((!cmd && !ansi_cmd) || (dir_first && !env && !ansi_env)) {
         goto done;
-    if (!CreatePipe(&rd, &wr, &sa, 0) || !SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0)) {
+    }
+    bool have_attributes = !win9x && init_attributes && update_attributes && delete_attributes;
+    if (!have_attributes) {
+        /* without a handle list each child inherits every inheritable handle, also the pipe
+         * another thread makes for its child: one at a time */
+        static PVOID shared_lock;
+        HANDLE fresh = CreateMutexA(NULL, FALSE, NULL);
+        if (!fresh) {
+            error = GetLastError();
+            goto done;
+        }
+        HANDLE previous = InterlockedCompareExchangePointer(&shared_lock, fresh, NULL);
+        if (previous) {
+            CloseHandle(fresh);
+        }
+        spawn_lock = previous ? previous : fresh;
+        DWORD wait = WaitForSingleObject(spawn_lock, INFINITE);
+        if (wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED) {
+            spawn_lock = NULL;
+            error = GetLastError();
+            goto done;
+        }
+    }
+    if (!CreatePipe(&rd, &wr, &sa, 0) || (!win9x && !SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0))) {
         error = GetLastError();
         goto done;
     }
-    nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
+    nul = CreateFileA("NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
     if (nul == INVALID_HANDLE_VALUE) {
         error = GetLastError();
         goto done;
@@ -388,29 +556,41 @@ bool host_run_hidden(const char *const *args, const char *dir_first, char **out,
      * write end another child inherited would keep that pipe open until it exits */
     HANDLE inherit[2] = {wr, nul};
     SIZE_T size = 0;
-    InitializeProcThreadAttributeList(NULL, 1, 0, &size);
-    list = malloc(size);
-    if (!list || !InitializeProcThreadAttributeList(list, 1, 0, &size)) {
-        error = list ? GetLastError() : ERROR_OUTOFMEMORY;
-        free(list);
-        list = NULL;
-        goto done;
-    }
-    if (!UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit, sizeof inherit, NULL,
-                                   NULL)) {
-        error = GetLastError();
-        goto done;
+    if (have_attributes) {
+        init_attributes(NULL, 1, 0, &size);
+        list = malloc(size);
+        if (!list || !init_attributes(list, 1, 0, &size)) {
+            error = list ? GetLastError() : ERROR_OUTOFMEMORY;
+            free(list);
+            list = NULL;
+            goto done;
+        }
+        if (!update_attributes(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit, sizeof inherit, NULL, NULL)) {
+            error = GetLastError();
+            goto done;
+        }
     }
     STARTUPINFOEXW si = {0};
-    si.StartupInfo.cb = sizeof si;
+    si.StartupInfo.cb = have_attributes ? sizeof si : sizeof si.StartupInfo;
     si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
     si.StartupInfo.hStdInput = nul;
     si.StartupInfo.hStdOutput = wr;
     si.StartupInfo.hStdError = wr;
     si.lpAttributeList = list;
-    started = CreateProcessW(NULL, cmd, NULL, NULL, TRUE,
-                             CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT, env,
-                             NULL, &si.StartupInfo, &pi);
+    if (win9x) {
+        STARTUPINFOA ansi_si = {0};
+        ansi_si.cb = sizeof ansi_si;
+        ansi_si.dwFlags = STARTF_USESTDHANDLES;
+        ansi_si.hStdInput = nul;
+        ansi_si.hStdOutput = wr;
+        ansi_si.hStdError = wr;
+        started = CreateProcessA(NULL, ansi_cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, ansi_env, NULL, &ansi_si, &pi);
+    } else {
+        started = CreateProcessW(NULL, cmd, NULL, NULL, TRUE,
+                                 CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT
+                                     | (have_attributes ? EXTENDED_STARTUPINFO_PRESENT : 0), env,
+                                 NULL, &si.StartupInfo, &pi);
+    }
     if (!started)
         error = GetLastError();
 done:
@@ -420,11 +600,16 @@ done:
     if (nul != INVALID_HANDLE_VALUE)
         CloseHandle(nul);
     if (list) {
-        DeleteProcThreadAttributeList(list);
+        delete_attributes(list);
         free(list);
+    }
+    if (spawn_lock) {
+        ReleaseMutex(spawn_lock);
     }
     free(cmd);
     free(env);
+    free(ansi_cmd);
+    free(ansi_env);
     if (!started) {
         if (rd)
             CloseHandle(rd);

@@ -3,6 +3,7 @@
 The program players get is the x86_64 one, built by GCC as
 [development.md](development.md#setup) says.
 `make` also takes other compilers, and builds for arm64, x86_32 and arm32.
+Some of the builds run on [older Windows](#older-windows).
 
 ## Compilers
 
@@ -107,3 +108,58 @@ cmake --build sdl3-arm32 --target install
 |---|---|
 | x86_32, arm32 | The launcher and packages, as the bundled TinyCC compiles for 64-bit processors only. |
 | arm64 | A package and the hot module, so TinyCC compiles all of the launcher's game code. Windows 11 on arm64 also runs the x86_64 build, emulated. |
+| x86_64 on Windows 7 | Direct3D 12, so without a Vulkan driver the game draws in software. Builds with UCRT, as MSYS2's GCC makes them, need Microsoft's update KB2999226 there. |
+
+## Older Windows
+
+Built on a newer Windows, the game also runs on these. Without a card SDL can
+use it draws in software.
+
+| System | Build with | SDL3 |
+|---|---|---|
+| Windows 95 OSR2.1, 98 SE, NT 4 SP6, 2000 SP4 | `make MINGW=gcc-x86_32` | [built for them](#sdl3-for-windows-95-to-2000) |
+| Windows XP | `make MINGW=gcc-x86_32` | SDL's `mingw` archive, as for every x86_32 build |
+| Windows XP x64 | [`make MINGW=gcc-x86_64`](#windows-xp-x64), for the launcher `make tcc` | SDL's `mingw` archive |
+
+The PC needs `resettlered4.exe` and `SDL3.dll` from the build folder. On Windows
+95 the game's own `Exe/MSVCRT.DLL` belongs next to them, as the system's is too
+old.
+
+### SDL3 for Windows 95 to 2000
+
+These lack functions that SDL's own `SDL3.dll` imports.
+`sdl3/SDLOldWindows.cmake` adds replacements for them to SDL 3.4.22 and leaves
+out what the game can do without. It takes the packages and the source
+[SDL3 for arm32](#sdl3-for-arm32) takes:
+
+```
+GCC=C:/Toolchains/mingw32/bin
+cmake -S SDL3-3.4.22 -B sdl3-old -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_COMPILER=$GCC/gcc.exe -DCMAKE_CXX_COMPILER=$GCC/g++.exe \
+    -DCMAKE_RC_COMPILER=$GCC/windres.exe -DCMAKE_INSTALL_PREFIX=C:/Libraries/SDL3-old \
+    -DCMAKE_PROJECT_SDL3_INCLUDE=C:/Projects/ReSettlered4/sdl3/SDLOldWindows.cmake
+cmake --build sdl3-old --target install
+```
+
+Then, in ReSettlered IV's folder:
+
+```
+SDL3_X86_32_PREFIX=C:/Libraries/SDL3-old make MINGW=gcc-x86_32 BUILD=build/old-windows
+```
+
+### Windows XP x64
+
+MSYS2's SDL3 and GCC need a newer Windows, so the compiler is WinLibs' and SDL3
+the `x86_64-w64-mingw32` folder of SDL's archive:
+
+```
+PKG_CONFIG_PATH=C:/Libraries/SDL3-3.4.22/x86_64-w64-mingw32/lib/pkgconfig make MINGW=gcc-x86_64
+```
+
+### Limits of Windows 95 and 98
+
+| System | What it lacks |
+|---|---|
+| Windows 95, 98 | Names outside the system's code page: the user folder and the game's folder must not have any. |
+| Windows 95 | Sound: DirectSound opens without an error and stays silent. |
+| Windows 95 | Memory: once free RAM runs out, the system hands out pages with wrong contents and the game stops. Microsoft describes such a fault ([Q179897](https://jeffpar.github.io/kbarchive/kb/179/Q179897/)). With 480 MB it plays once after each restart. |

@@ -133,9 +133,9 @@ padding and data left out (collected in `coverage.md`).
 
 ### Guest memory
 
-All guest memory is one 4 GiB reservation at host address
-0x100000000000, so a guest address `a` is `MEM + a` and generated code
-needs no translation table.
+All guest memory is one 4 GiB reservation at a fixed host address
+(`MEMBASE` in `cpu.h`), so a guest address `a` is `MEM + a` and generated
+code needs no translation table.
 
 A 32-bit host has no room for 4 GiB. There the table `rt_mem_pages` holds
 where each 64 KiB of guest memory is kept. `MEM_PTR(a)` gives the host
@@ -157,6 +157,9 @@ address of `a` on both.
 Heaps (`mem.c`) keep their free lists on the host. A 16-byte guest header
 records the requested size, capacity and heap index. A magic value marks
 live blocks and is cleared when a block is freed.
+
+`make test` runs the tests of the guest memory and the host's threads and
+coroutines, in `tests/`.
 
 ### Calls and returns
 
@@ -410,7 +413,8 @@ for TinyCC, and `vfs.c` converts the game's names, which are Windows-1252.
 The manifest (`packaging/windows/resettlered4.manifest`) makes UTF-8 the
 process's ANSI code page too, but only from Windows 10 1903 on. The
 bundled GCC and curl are separate programs that keep the system's code
-page.
+page. Windows 95, 98 and Me get paths in the ANSI code page, as their
+UTF-16 file functions are stubs that fail.
 
 ### Patches
 

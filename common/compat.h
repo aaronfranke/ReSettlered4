@@ -31,6 +31,11 @@ struct dirent {
  * UTF-8. These use UTF-8 whatever the code page, and take a path that is not UTF-8 as
  * ANSI, as the recompiler gets its arguments. */
 wchar_t *s4r_wide_path(const char *path);
+/* the same path in UTF-8, and in the ANSI code page, NULL if that lacks a character */
+char *s4r_utf8(const char *path);
+char *s4r_ansi(const char *path);
+/* Windows 95, 98 and Me, whose UTF-16 file functions are stubs that fail */
+bool s4r_win9x(void);
 FILE *s4r_fopen(const char *path, const char *mode);
 int s4r_stat(const char *path, struct stat *st);
 int s4r_mkdir(const char *path);

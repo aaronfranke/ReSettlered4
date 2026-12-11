@@ -178,6 +178,7 @@ card is usable or `software_render` is on.
 - [x] Windows installer and zip, Linux AppImage and tar.gz for x86-64 and
       aarch64 (`make dist`); CI with the nightly pre-release and releases
       for `v*` tags
+- [x] Every CI job stops after 20 minutes (`timeout-minutes`)
 - [x] Updates from the GitHub releases on the package's channel
       (`runtime/update.c`): the installer on Windows, `$APPIMAGE` or the
       tar.gz's folder replaced on Linux, the release's page otherwise.
@@ -208,7 +209,9 @@ card is usable or `software_render` is on.
         their place
   - [ ] The bundled clang and lld themselves: the CI's smoke test, then a
         Mac without Apple's tools (Gatekeeper on the tools inside the app)
+  - [x] The Intel DMG's clang and lld from the runner image's `llvm@18`
   - [ ] The Intel DMG on an Intel Mac
+  - [ ] The Intel DMG once GitHub's Intel runners are gone (2027)
 - [ ] Android, experimental (TinyCC only, as in ReSettlered II), before
       multiplayer
 

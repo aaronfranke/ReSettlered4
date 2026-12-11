@@ -3,16 +3,17 @@
 # OUT: Homebrew's llvm and lld with the libraries they load, in OUT/lib, found
 # through @loader_path. runtime/module_tcc.c runs them from the folder clang/
 # beside the program (Contents/Resources). LLVM's own release has no Intel build,
-# so both architectures take Homebrew's.
+# so both architectures take Homebrew's. LLVM_PREFIX and LLD_PREFIX name other
+# kegs, such as llvm@18, which holds lld as well.
 #
-#   tools/clang-bundle.sh OUT [LICENSES]
+#   [LLVM_PREFIX=DIR] [LLD_PREFIX=DIR] tools/clang-bundle.sh OUT [LICENSES]
 set -euo pipefail
 
 out=${1:?usage: tools/clang-bundle.sh OUT [LICENSES]}
 licenses=${2:-}
 [ "$(uname -s)" = Darwin ] || { echo "clang-bundle.sh: macOS only" >&2; exit 1; }
-llvm=$(brew --prefix llvm)
-lld=$(brew --prefix lld)
+llvm=${LLVM_PREFIX:-$(brew --prefix llvm)}
+lld=${LLD_PREFIX:-$(brew --prefix lld)}
 rm -rf "$out"
 mkdir -p "$out/bin" "$out/lib"
 

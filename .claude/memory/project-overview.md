@@ -43,6 +43,9 @@ The owner's standing decisions:
   in the launcher, as a setting apart from the launcher's language. Claude
   translates new in-game words into every language of the game.
 - Linux packages are named after `uname -m` (`linux-aarch64`).
+- The Intel macOS package stays (2026-12-11): with no Intel bottles left
+  in Homebrew, the owner chose the runner image's `llvm@18` over dropping
+  Intel or compiling LLVM in the CI. Ask again when that stops working.
 - License GPL 3 or later.
 
 **How to apply:** follow ReSettlered II's patterns where the platform

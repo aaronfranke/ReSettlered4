@@ -58,6 +58,9 @@ end it. Link a check program instead:
 `make dist` bundles the host's GCC and binutils (clang on macOS), records
 their sources in `licenses/gcc/`, and links a small module with them
 before archiving. Set `GCC=gcc-11` for the compiler the Ubuntu CI uses.
+On macOS `LLVM_PREFIX` and `LLD_PREFIX` take clang and lld from another
+keg than Homebrew's `llvm` and `lld`, as the Intel CI does
+([launcher.md](launcher.md#packages-and-ci)).
 The Windows installer is made from `dist/ReSettlered4` by Inno Setup 6.7
 or newer: `ISCC /DVersion=VERSION /DSource=..\..\dist\ReSettlered4
 /DOutput=..\..\dist installer.iss` in `packaging/windows`.

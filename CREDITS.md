@@ -24,7 +24,7 @@ ReSettlered IV contains none of it: every player brings their own copy.
   MSYS2 UCRT64 on Windows, from Ubuntu 22.04 on Linux. The package's
   `licenses/gcc/sources.txt` lists the exact sources.
 - On macOS, Homebrew's clang and ld64.lld with their libraries
-  (`tools/clang-bundle.sh`).
+  (`tools/clang-bundle.sh`), on Intel those of `llvm@18`.
 
 ## Our own
 

@@ -178,6 +178,7 @@ while the game is played.
 `main` replaces the pre-release `nightly`; a tag `v*` makes a release, one
 with a hyphen (`v0.2.0-rc1`) a pre-release. Each package build compiles
 and links a small module with the bundled compiler before archiving.
+Every job stops after 20 minutes.
 
 `tools/release-notes.sh` writes a release's notes: the version's section
 of `CHANGELOG.md`, then `packaging/release-notes.md`, then GitHub's new
@@ -191,7 +192,7 @@ hidden line naming the commit and its time, for the updates.
 |---|---|
 | Windows | an Inno Setup installer (`packaging/windows/installer.iss`) into `%LOCALAPPDATA%\Programs\ReSettlered4` without administrator rights, German or English, asking on uninstall before it deletes the data folder; and a zip. Both carry `gcc/`. |
 | Linux | an AppImage (`packaging/linux/resettlered4.desktop`) and a tar.gz with SDL3 in `lib/`, for x86_64 (`ubuntu-22.04`) and aarch64 (`ubuntu-22.04-arm`), with GCC 11 |
-| macOS | `ReSettlered4.app` in a DMG and zip for arm64 (`macos-15`) and x86_64 (`macos-15-intel`): `tcc/` and `version.txt` in `Contents/Resources`, SDL3 (for macOS 11) in `Contents/Frameworks`, `clang/`, signed ad hoc |
+| macOS | `ReSettlered4.app` in a DMG and zip for arm64 (`macos-15`) and x86_64 (`macos-15-intel`): `tcc/` and `version.txt` in `Contents/Resources`, SDL3 (for macOS 11) in `Contents/Frameworks`, `clang/`, signed ad hoc. Homebrew builds no bottles for Intel any more, so the Intel job takes clang and lld from the runner image's `llvm@18` instead of installing `llvm` and `lld` |
 
 `licenses/gcc/sources.txt` records the exact compiler sources; notices
 come from the installed packages or MSYS2's source archives.

@@ -38,6 +38,7 @@ make                  # the recompiler, gen/ from the game, build/resettlered4 (
 make GAME=/other/copy # another copy of the game (paths without spaces)
 make tcc              # build/resettlered4-tcc, the launcher program
 make shaders          # runtime/shaders/ into runtime/gpu_shaders.h (committed)
+make test             # file names outside ASCII (tests/paths.c)
 make dist             # the package for this system in dist/ (tools/package.sh)
 make clean            # build/
 make clean-gen        # gen/

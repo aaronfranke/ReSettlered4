@@ -404,12 +404,13 @@ every write fails with a log line. Names match case-insensitively on every host.
 outside the root do not exist. The runtime never writes to the game
 folder.
 
-On Windows the process asks for the UTF-8 code page in its manifest
-(`packaging/windows/resettlered4.manifest`) and `common/compat.c` opens
-paths as UTF-8, falling back to the ANSI code page; the game's names are
-Windows-1252 and `vfs.c` converts them. Windows before 10 1903 ignores
-the manifest, and the bundled GCC and curl are separate programs that
-keep the system's code page.
+On Windows host paths are UTF-8, as SDL gives them: `common/compat.c`
+opens and lists them through UTF-16, `runtime/libtcc/libtcc.c` does so
+for TinyCC, and `vfs.c` converts the game's names, which are Windows-1252.
+The manifest (`packaging/windows/resettlered4.manifest`) makes UTF-8 the
+process's ANSI code page too, but only from Windows 10 1903 on. The
+bundled GCC and curl are separate programs that keep the system's code
+page.
 
 ### Patches
 

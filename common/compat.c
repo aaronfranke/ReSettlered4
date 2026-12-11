@@ -1,5 +1,5 @@
-/* opendir, readdir and closedir for Microsoft's C library, and path wrappers so the
- * recompiler and the runtime can open the UTF-8 paths SDL gives them (compat.h). */
+/* Path wrappers so the recompiler and the runtime can open and list the UTF-8 paths
+ * SDL gives them on Windows (compat.h). */
 #include "compat.h"
 
 #if defined(_WIN32)
@@ -9,63 +9,63 @@
 #undef mkdir
 #undef remove
 #undef rename
-#undef opendir
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <errno.h>
-#include <io.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-#if !defined(__MINGW32__)
 struct S4R_DIR {
-    intptr_t handle;
-    struct _finddata_t data;
+    HANDLE find;
+    WIN32_FIND_DATAW data;
     bool first;
     struct dirent entry;
 };
 
-DIR *opendir(const char *path)
+DIR *s4r_opendir(const char *path)
 {
-    if (!*path) {
-        errno = ENOENT;
-        return NULL;
-    }
     size_t size = strlen(path) + sizeof "/*";
     char *pattern = malloc(size);
     DIR *dir = malloc(sizeof *dir);
-    if (pattern && dir) {
+    wchar_t *w = NULL;
+    if (pattern && dir && *path) {
         snprintf(pattern, size, "%s/*", path);
-        dir->handle = _findfirst(pattern, &dir->data);
+        w = s4r_wide_path(pattern);
+    }
+    if (dir) {
+        dir->find = w ? FindFirstFileW(w, &dir->data) : INVALID_HANDLE_VALUE;
         dir->first = true;
     }
-    if (!pattern || !dir || dir->handle == -1) {
+    if (dir && dir->find == INVALID_HANDLE_VALUE) {
         free(dir);
         dir = NULL;
     }
+    if (!dir) {
+        errno = ENOENT;
+    }
+    free(w);
     free(pattern);
     return dir;
 }
 
-struct dirent *readdir(DIR *dir)
+struct dirent *s4r_readdir(DIR *dir)
 {
-    if (!dir->first && _findnext(dir->handle, &dir->data)) {
+    if (!dir->first && !FindNextFileW(dir->find, &dir->data)) {
         return NULL;
     }
     dir->first = false;
-    strcpy(dir->entry.d_name, dir->data.name);
+    WideCharToMultiByte(CP_UTF8, 0, dir->data.cFileName, -1, dir->entry.d_name, sizeof dir->entry.d_name, NULL,
+                        NULL);
     return &dir->entry;
 }
 
-int closedir(DIR *dir)
+int s4r_closedir(DIR *dir)
 {
-    int result = _findclose(dir->handle);
+    int result = FindClose(dir->find) ? 0 : -1;
     free(dir);
     return result;
 }
-#endif
 
 /* one code page's bytes as wide characters, NULL when they are not valid there */
 static wchar_t *wide_in(const char *path, UINT cp)
@@ -105,6 +105,11 @@ int s4r_stat(const char *path, struct stat *st)
     if (!w) {
         errno = ENOENT;
         return -1;
+    }
+    /* MSVCRT on Windows 7 and older finds no folder with a slash at its end */
+    size_t n = wcslen(w);
+    if (n > 1 && (w[n - 1] == '/' || w[n - 1] == '\\') && w[n - 2] != ':') {
+        w[n - 1] = 0;
     }
     struct _stat64 ws;
     int r = _wstat64(w, &ws);
@@ -149,38 +154,6 @@ int s4r_rename(const char *oldpath, const char *newpath)
     return r;
 }
 
-/* A short (8.3) path is ASCII, so the ANSI opendir can read a folder whose real path
- * is UTF-8 or outside the ANSI code page. */
-static char *short_path(const char *path)
-{
-    wchar_t *w = s4r_wide_path(path);
-    if (!w)
-        return NULL;
-    DWORD n = GetShortPathNameW(w, NULL, 0);
-    wchar_t *s = n ? malloc((size_t)n * sizeof *s) : NULL;
-    if (s && !GetShortPathNameW(w, s, n)) {
-        free(s);
-        s = NULL;
-    }
-    free(w);
-    if (!s)
-        return NULL;
-    int m = WideCharToMultiByte(CP_ACP, 0, s, -1, NULL, 0, NULL, NULL);
-    char *a = m > 0 ? malloc((size_t)m) : NULL;
-    if (a)
-        WideCharToMultiByte(CP_ACP, 0, s, -1, a, m, NULL, NULL);
-    free(s);
-    return a;
-}
-
-DIR *s4r_opendir(const char *path)
-{
-    char *ansi = short_path(path);
-    DIR *d = ansi ? opendir(ansi) : NULL;
-    free(ansi);
-    return d;
-}
-
 /* Windows-1252, the code page of everything the game types and writes. */
 static size_t convert(UINT from, UINT to, const char *in, char *out, size_t n)
 {
@@ -198,36 +171,11 @@ static size_t convert(UINT from, UINT to, const char *in, char *out, size_t n)
     return len;
 }
 
-bool s4r_paths_utf8(void) { return GetACP() == CP_UTF8; }
+size_t s4r_guest_to_host(const char *in, char *out, size_t n) { return convert(1252, CP_UTF8, in, out, n); }
 
-static size_t copy_path(const char *in, char *out, size_t n)
-{
-    if (!in || !out || !n)
-        return (size_t)-1;
-    size_t len = strlen(in);
-    if (len >= n)
-        return (size_t)-1;
-    memcpy(out, in, len + 1);
-    return len;
-}
-
-size_t s4r_guest_to_host(const char *in, char *out, size_t n)
-{
-    if (!s4r_paths_utf8())
-        return copy_path(in, out, n);
-    return convert(1252, CP_UTF8, in, out, n);
-}
-
-size_t s4r_host_to_guest(const char *in, char *out, size_t n)
-{
-    if (!s4r_paths_utf8())
-        return copy_path(in, out, n);
-    return convert(CP_UTF8, 1252, in, out, n);
-}
+size_t s4r_host_to_guest(const char *in, char *out, size_t n) { return convert(CP_UTF8, 1252, in, out, n); }
 
 #else /* the other systems open the game's bytes as they are */
-
-bool s4r_paths_utf8(void) { return false; }
 
 size_t s4r_guest_to_host(const char *in, char *out, size_t n)
 {

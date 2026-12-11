@@ -237,8 +237,8 @@ card is usable or `software_render` is on.
       it named by a pointer in the data; `MapAccess.dll` and
       `SaveGameAccess.dll` about half, 8.4 KiB of functions in each that
       nothing calls ([coverage.md](coverage.md))
-- [x] Host paths on Windows: UTF-8 in the manifest and `compat.c`,
-      Windows-1252 names in `vfs.c`
+- [x] Host paths on Windows: UTF-8 in `compat.c`, Windows-1252 names in
+      `vfs.c`
 - [ ] Code page 1252 is treated as Latin-1 outside GDI text
 - [ ] Typed text (`WM_CHAR`) is 1252 only; Polish, Czech and Hungarian
       need 1250

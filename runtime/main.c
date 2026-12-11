@@ -4,6 +4,8 @@
 #include <string.h>
 
 #include <SDL3/SDL.h>
+/* makes main's arguments UTF-8 on every Windows */
+#include <SDL3/SDL_main.h>
 
 #include "host.h"
 #include "module.h"

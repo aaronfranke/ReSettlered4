@@ -206,7 +206,7 @@ TAG := $(if $(findstring +,$(REV)),,$(shell git describe --tags --exact-match --
 SHOWN := $(if $(TAG),$(TAG) ($(REV)),$(REV))
 VERSION_H := $(BUILD)/version.h
 
-.PHONY: all recomp run clean clean-gen tcc shaders dist FORCE
+.PHONY: all recomp run clean clean-gen tcc shaders dist test FORCE
 all: $(RECOMP)
 	@$(MAKE) --no-print-directory $(GEN_STAMP)
 	@$(MAKE) --no-print-directory $(BIN) $(SDL_DLL)
@@ -344,7 +344,7 @@ endif
 $(TCC_BIN): $(TCC_OBJS) $(FONT_OBJ) $(ICON_OBJ) $(RC_OBJ)
 	$(CC) $(CFLAGS) $(TCC_LDFLAGS) -o $@ $^ $(LIBS)
 
-$(BUILD)/third_party/libtcc.o: third_party/tinycc/libtcc.c $(wildcard third_party/tinycc/*.[ch])
+$(BUILD)/third_party/libtcc.o: runtime/libtcc/libtcc.c common/compat.h $(wildcard third_party/tinycc/*.[ch])
 	@mkdir -p $(dir $@)
 	$(CC) $(OPT) $(CFLAGS) -w -Ithird_party/tinycc -c -o $@ $<
 
@@ -357,6 +357,14 @@ $(TCC_STAMP): $(TCC_FILES)
 	cp third_party/tinycc/lib/*.c third_party/tinycc/lib/*.S $(TCC_DIR)/lib/
 	cp -R patches/s4 $(TCC_DIR)/patches/
 	touch $@
+
+# names outside ASCII through compat.c and vfs.c, in folders below $(BUILD)
+test: $(BUILD)/test-paths$(EXE)
+	$< $(BUILD)
+
+$(BUILD)/test-paths$(EXE): tests/paths.c runtime/vfs.c common/compat.c common/compat.h
+	@mkdir -p $(dir $@)
+	$(CC) $(OPT) $(CFLAGS) $(WARN) $(RT_CFLAGS) -o $@ $(filter %.c,$^)
 
 run: all
 	$(BIN) -g $(GAME)

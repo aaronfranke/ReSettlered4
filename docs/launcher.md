@@ -50,6 +50,8 @@ The portable Windows zip, Linux AppImage and tar.gz, and macOS zip carry
 required files from the installed GOG game or unpacks the offline installer
 into `recompdata/game/`. It translates the game and builds the hot module
 without opening a window. Later releases rebuild from the retained copy.
+The input's `label` names `.exe` because RecompLauncher refuses a program
+as the player's copy unless the label names its extension.
 
 | In `recompdata/` | What it holds |
 |---|---|

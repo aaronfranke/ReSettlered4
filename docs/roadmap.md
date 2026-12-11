@@ -186,6 +186,8 @@ card is usable or `software_render` is on.
 - [x] GOG's offline installer as a source (`runtime/inno.c`), and a copy
       Heroic or Lutris installed (`runtime/elsewhere.c`)
 - [x] RecompLauncher Easy Setup, settings and portable release packages
+- [x] RecompLauncher takes GOG's offline installer (.exe) as well as the
+      installed folder
 - [x] Nix flake: package, `nix run` (launcher, setup, play), devShell,
       Home Manager module ([nix.md](nix.md))
 - [ ] The Nix package with a real game: setup, hot module, play; aarch64

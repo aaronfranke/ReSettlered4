@@ -209,8 +209,12 @@ macos)
     cp "$root/recomplauncher.json" "$stage/dmg/"
     ditto -c -k --norsrc "$stage/dmg" "$out/ReSettlered4-$version-macos-$(uname -m).zip"
     ln -s /Applications "$stage/dmg/Applications"
-    hdiutil create -volname "ReSettlered IV" -srcfolder "$stage/dmg" -ov -format UDZO \
-        "$out/ReSettlered4-$version-macos-$(uname -m).dmg"
+    # hdiutil's own estimate left the image too small for the Intel package's llvm@18:
+    # size it from the files' lengths, not from the blocks they take on disk
+    mb=$(find "$stage/dmg" -type f -exec stat -f %z {} + | awk '{s += $1} END {print int(s / 1048576)}')
+    echo "package.sh: $mb MB in the DMG, $(du -sm "$stage/dmg" | cut -f1) MB on disk"
+    hdiutil create -volname "ReSettlered IV" -srcfolder "$stage/dmg" -size "$((mb * 6 / 5 + 64))m" \
+        -ov -format UDZO "$out/ReSettlered4-$version-macos-$(uname -m).dmg"
     ;;
 esac
 echo "package.sh: $(ls "$out")"

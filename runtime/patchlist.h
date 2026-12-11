@@ -9,6 +9,8 @@ typedef enum {
     P_SOFTWARE_RENDER,
     P_DRAG_SCROLL,
     P_DRAG_BOARD,
+    P_KEYBOARD_SCROLL,
+    P_MIDDLE_SCROLL,
     P_SKIP_INTRO,
     P_COUNT
 } PatchId;
@@ -37,6 +39,12 @@ static const PatchDef patch_defs[P_COUNT] = {
     /* the right button grabs the map, as in ReSettlered II: the map
      * follows the pointer, which stays free (patches/s4/scroll.c) */
     [P_DRAG_BOARD] = {"drag_board", 1, PATCH_COMFORT},
+    /* the arrow keys put the pointer the game sees at the screen edge, so its
+     * own scrolling at the screen border runs (runtime/win32/window.c) */
+    [P_KEYBOARD_SCROLL] = {"keyboard_scroll", 1, PATCH_COMFORT},
+    /* the middle button sends the right button's messages, so it grabs the map
+     * like the right one (runtime/win32/window.c) */
+    [P_MIDDLE_SCROLL] = {"middle_scroll", 1, PATCH_COMFORT},
     /* none of the startup videos (both logos and S4.bik), straight to the
      * main menu (patches/s4/intro.c) */
     [P_SKIP_INTRO] = {"skip_intro", 0, PATCH_COMFORT, true},

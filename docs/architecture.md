@@ -266,7 +266,9 @@ float); on SDL's audio thread the playing buffers are resampled
 (linear), scaled by volume and pan, and summed, and their play cursors
 move by what SDL took, so the cursor Miles polls is where the host
 really is. The mixer reads only under `audio_lock` (the stream's lock),
-which the guest side also takes to change a buffer. Headless runs use
+which the guest side also takes to change a buffer. At `-v` the runtime
+logs every `SetVolume` and, once a second, the bytes queued after an
+`Unlock`, the measurement for the late volume sliders. Headless runs use
 SDL's dummy driver, which consumes sound at the real rate, and `--wav`
 writes a copy of the output for checking.
 
@@ -316,7 +318,10 @@ the main window, since the game's window is never activated.
 buttons share. `GetCursorPos`, `SetCursorPos` and `ClipCursor` work on
 the pointer position (`SetCursorPos` also moves the host pointer, which
 the game's right-button scrolling relies on), and `ShowCursor`/`SetCursor` show or hide the host
-pointer. In a headless run there is no input except `--click`;
+pointer. While an arrow key is held, the pointer the game reads sits at
+the screen edge, so the game's own scrolling at the screen border runs;
+the host pointer stays where it is, and the middle button sends the right
+button's messages. In a headless run there is no input except `--click`;
 `GetMessageA` with nothing to wait for stops loudly.
 
 ### Loud stops
@@ -431,6 +436,8 @@ chosen where the code sets its own.
 | `selection.c` | `gpu_selection_outline` | on | draws the selection outline on the scene surface while it is on the card (GfxEngine hook at 0x18c15915) |
 | `scroll.c` | `drag_scroll` | on | dragging with the right button scrolls also when scrolling at the screen border is on, which the game otherwise allows only outside fullscreen (a hook at 0x4c8287) |
 | `scroll.c` | `drag_board` | on | the right button grabs the map as in ReSettlered II: the map follows the pointer, which moves freely and stays where it was let go; the game's scroll mode still runs, so letting go is no right click (hooks at 0x4c82dc, 0x4c8378, 0x4c83cc, 0x4c8762) |
+| `window.c` | `keyboard_scroll` | on | while an arrow key is held, the pointer the game sees sits at the screen edge, so its own scrolling at the screen border runs; the host pointer stays where it is, and the pointer goes back when the key is released (`runtime/win32/window.c`) |
+| `window.c` | `middle_scroll` | on | the middle button sends the right button's messages, so it grabs the map like the right one, with `drag_scroll` and `drag_board` (`runtime/win32/window.c`) |
 | `objects.c` | `no_render_mix` | always on | with the landscape on the card the objects go there too (the objects bit of the render flags, hook at 0x4ec3ec); the game writes the flags back into its settings, so `GameSettings.cfg` and the options show it. Without it a fresh data folder would start in the game's own mix, which reads every frame back from the card |
 | `display.c` | `modern_display` | always on | the in-game graphics panel (dialog 0x24 of the GUI set) rebuilt in a copy of the set (hook at 0x4c6333): three rows of the monitor's sizes with arrows, fullscreen, borderless or window, one renderer switch, texture quality, filtering, Apply; its labels, refresh and clicks (`f_00565150`, `f_00564dd0`, hook at 0x565446). Apply writes `display_width`, `display_height`, `display_mode` to `settings.ini` and `Screenmode = 3`; GfxEngine's mode 3 becomes that size when a map starts (hook at 0x18c106c7 in GfxEngine), the display mode is shown at once (`runtime/video.c`). Without a chosen size mode 3 stays 1280x1024 |
 | `intro.c` | `skip_intro` | off | none of the three startup videos (Ubisoft logo, Blue Byte logo, `S4.bik`) is queued, the game starts in the main menu (hook at 0x4eb2d4) |

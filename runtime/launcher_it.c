@@ -74,6 +74,13 @@ static const char *const texts[T_COUNT] = {
     [T_PATCH_DRAG_BOARD] = "Afferra la mappa",
     [T_PATCH_DRAG_BOARD_HINT] = "Il tasto destro afferra la mappa come in ReSettlered II: "
         "la mappa segue il puntatore e il puntatore resta libero.",
+    [T_PATCH_KEYBOARD_SCROLL] = "Scorri con i tasti freccia",
+    [T_PATCH_KEYBOARD_SCROLL_HINT] = "Lo scorrimento ai bordi dello schermo del gioco, "
+        "con il puntatore sul bordo; il puntatore resta dove si trova. Lo scorrimento ai "
+        "bordi dello schermo deve essere attivo.",
+    [T_PATCH_MIDDLE_SCROLL] = "Il tasto centrale afferra la mappa",
+    [T_PATCH_MIDDLE_SCROLL_HINT] = "Il tasto centrale funziona come il destro: afferra "
+        "la mappa e trascinandolo si scorre.",
     [T_PATCH_SKIP_INTRO] = "Salta l'intro",
     [T_PATCH_SKIP_INTRO_HINT] = "Nessun logo Ubisoft o Blue Byte e nessun filmato iniziale: "
         "il gioco parte dal menu principale.",

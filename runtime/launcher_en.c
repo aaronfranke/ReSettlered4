@@ -75,6 +75,13 @@ static const char *const texts[T_COUNT] = {
     [T_PATCH_DRAG_BOARD] = "Grab the map",
     [T_PATCH_DRAG_BOARD_HINT] = "The right button grabs the map as in ReSettlered II: "
         "the map follows the pointer, and the pointer stays free.",
+    [T_PATCH_KEYBOARD_SCROLL] = "Scroll with the arrow keys",
+    [T_PATCH_KEYBOARD_SCROLL_HINT] = "The game's own scrolling at the screen border, "
+        "with the pointer at the edge; the pointer itself stays where it is. Scrolling "
+        "at the screen border must be on.",
+    [T_PATCH_MIDDLE_SCROLL] = "Middle button grabs the map",
+    [T_PATCH_MIDDLE_SCROLL_HINT] = "The middle button works like the right one: it "
+        "grabs the map, and dragging scrolls.",
     [T_PATCH_SKIP_INTRO] = "Skip intro",
     [T_PATCH_SKIP_INTRO_HINT] = "No Ubisoft or Blue Byte logo and no opening cinematic: "
         "the game starts in the main menu.",

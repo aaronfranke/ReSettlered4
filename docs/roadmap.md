@@ -166,7 +166,8 @@ card is usable or `software_render` is on.
       frame (0x18c04924) and the runtime reads it back from the card
 - [ ] The launcher's pages without the game's pictures (Back and Next
       buttons) looked at
-- [ ] Scrolling with the keyboard and the middle button
+- [x] Scrolling with the keyboard and the middle button
+  - [ ] The arrow keys and the middle button with the game
 - [ ] Maybe a language choice inside the game, as a patch
 - [ ] Raise the settler cap with an optional patch. A player reports that
       new residences stop producing settlers late in the game.

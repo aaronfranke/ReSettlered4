@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "host.h"
+#include "patchlist.h"
 #include "rt.h"
 
 enum {
@@ -729,6 +730,10 @@ void window_mouse_move(int x, int y)
 void window_mouse_button(int button, bool down)
 {
     static const uint32_t mk[3] = {0x1, 0x2, 0x10}, down_msg[3] = {0x201, 0x204, 0x207};
+    /* the middle button grabs the map like the right one; a switchable feature,
+     * so the game sees the messages it already handles */
+    if (button == 2 && patch_on(P_MIDDLE_SCROLL))
+        button = 1;
     if (button < 0 || button > 2)
         return;
     static const int vk[3] = {1, 2, 4};
@@ -758,6 +763,46 @@ void window_cursor(int *x, int *y)
 {
     *x = cursor_x;
     *y = cursor_y;
+}
+
+bool window_mouse_down(int button) { return button >= 0 && button <= 2 && (buttons & (button == 2 ? 0x10u : 1u << button)); }
+
+/* Arrow keys scroll through the game's own scrolling at the screen border: the
+ * pointer the game sees sits at the edge, the host pointer stays where it is. */
+static bool scroll_edges;
+static int scroll_back_x, scroll_back_y;   /* the pointer to give back */
+static uint64_t scroll_next_us;
+
+static bool key_down(int vk) { return key_state[vk] & 0x80; }
+
+void window_scroll_keys(void)
+{
+    Window *w = win(main_window());
+    int dx = 0, dy = 0;
+    if (patch_on(P_KEYBOARD_SCROLL) && w && !buttons) {
+        dx = key_down(0x27) - key_down(0x25);
+        dy = key_down(0x28) - key_down(0x26);
+    }
+    if (!dx && !dy) {
+        if (scroll_edges) {
+            scroll_edges = false;
+            window_mouse_move(scroll_back_x, scroll_back_y);
+        }
+        return;
+    }
+    if (!scroll_edges) {
+        scroll_edges = true;
+        scroll_back_x = cursor_x;
+        scroll_back_y = cursor_y;
+        scroll_next_us = 0;
+    }
+    uint64_t now = host_time_us();
+    if (now < scroll_next_us)
+        return;
+    scroll_next_us = now + 16000;
+    int x = dx < 0 ? w->x : dx > 0 ? w->x + w->w - 1 : scroll_back_x;
+    int y = dy < 0 ? w->y : dy > 0 ? w->y + w->h - 1 : scroll_back_y;
+    window_mouse_move(x, y);
 }
 
 static void u_SetCursor(void)

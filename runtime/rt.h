@@ -241,6 +241,8 @@ void window_mouse_move(int x, int y);
 void window_key_state(int vk, bool down);
 void window_key(int vk, int scancode, bool extended, bool down, bool repeat);
 void window_char(uint8_t c);
+/* the arrow keys held, for the game's scrolling at the screen border */
+void window_scroll_keys(void);
 /* DirectDraw exclusive fullscreen: the window covers the screen and shows;
  * false when a window procedure left through an exception */
 bool window_cover_screen(uint32_t hwnd, int w, int h);

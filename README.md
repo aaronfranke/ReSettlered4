@@ -74,6 +74,8 @@
 ### Patches
 - The right button grabs the map as in ReSettlered II, also with
   scrolling at the screen's border on.
+- The arrow keys scroll the map, and the middle button grabs it like the
+  right one.
 - Skip intro starts the game in the main menu, without the logos and the
   opening film.
 - With a patch off, that part plays as in the original. The switches are

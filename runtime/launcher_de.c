@@ -76,6 +76,13 @@ static const char *const texts[T_COUNT] = {
     [T_PATCH_DRAG_BOARD] = "Karte greifen",
     [T_PATCH_DRAG_BOARD_HINT] = "Die rechte Maustaste greift die Karte wie in "
         "ReSettlered II: Die Karte folgt dem Zeiger, der Zeiger bleibt frei.",
+    [T_PATCH_KEYBOARD_SCROLL] = "Mit den Pfeiltasten scrollen",
+    [T_PATCH_KEYBOARD_SCROLL_HINT] = "Das eigene Scrollen des Spiels am Bildrand, "
+        "mit dem Zeiger am Rand; der Zeiger selbst bleibt, wo er ist. Das Scrollen "
+        "am Bildrand muss eingeschaltet sein.",
+    [T_PATCH_MIDDLE_SCROLL] = "Mittlere Maustaste greift die Karte",
+    [T_PATCH_MIDDLE_SCROLL_HINT] = "Die mittlere Maustaste wirkt wie die rechte: Sie "
+        "greift die Karte, und Ziehen scrollt.",
     [T_PATCH_SKIP_INTRO] = "Intro überspringen",
     [T_PATCH_SKIP_INTRO_HINT] = "Keine Logos von Ubisoft und Blue Byte, kein Vorspann: "
         "Das Spiel startet im Hauptmenü.",

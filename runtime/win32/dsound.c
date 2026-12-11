@@ -3,6 +3,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "host.h"
 #include "rt.h"
 
 #define DS_OK 0u
@@ -36,6 +37,8 @@ typedef struct {
     uint32_t freq;              /* playback rate, 0 for the format's */
     int volume, pan;            /* hundredths of a dB, as DirectSound gives them */
     float gain_l, gain_r;
+    uint32_t lock_off, lock_bytes;  /* the last Lock, for the queue depth in -v */
+    uint64_t log_us;                /* the next queue line in -v */
 } Buffer;
 
 #define MAX_BUFFERS 128
@@ -416,6 +419,7 @@ static void buf_SetVolume(void)
     b->volume = v;
     update_gains(b);
     audio_unlock();
+    DEBUG("sound buffer %d: volume %d", (int)(b - buffers), v);
     RET_STD(2, DS_OK);
 }
 
@@ -486,12 +490,31 @@ static void buf_Lock(void)
         WD(ARG(6), bytes - first);
     else if (first < bytes)
         fatal("IDirectSoundBuffer::Lock wraps without a second pointer, called from 0x%08x", RD(ESP));
+    audio_lock();
+    b->lock_off = off;
+    b->lock_bytes = bytes;
+    audio_unlock();
     RET_STD(8, DS_OK);
 }
 
 static void buf_Unlock(void)
 {
-    buffer_of(ARG(0), "IDirectSoundBuffer::Unlock");
+    Buffer *b = buffer_of(ARG(0), "IDirectSoundBuffer::Unlock");
+    uint32_t queued = 0, ms = 0;
+    bool log = false;
+    audio_lock();
+    if (b->size && b->block && b->lock_bytes) {
+        uint32_t play = (uint32_t)b->pos * (uint32_t)b->block;
+        uint32_t end = (b->lock_off + b->lock_bytes) % b->size;
+        queued = (end + b->size - play) % b->size;
+        ms = (uint32_t)((uint64_t)queued * 1000 / ((uint64_t)b->rate * b->block));
+        log = host_time_us() >= b->log_us;
+        if (log)
+            b->log_us = host_time_us() + 1000000;
+    }
+    audio_unlock();
+    if (log)
+        DEBUG("sound buffer %d: %u bytes (about %u ms) queued after Unlock", (int)(b - buffers), queued, ms);
     RET_STD(5, DS_OK);
 }
 

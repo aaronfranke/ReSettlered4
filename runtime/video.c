@@ -674,6 +674,7 @@ void video_pump(void)
     end_test_run();
     run_clicks();
     run_typings();
+    window_scroll_keys();
     if (!window)
         return;
     SDL_Event e;

@@ -15,8 +15,10 @@ const long long rt_revision_time = S4R_REVISION_TIME;
 #define ARCH "x86_64"
 #elif defined(__aarch64__)
 #define ARCH "arm64"
+#elif defined(__arm__)
+#define ARCH "arm32"
 #else
-#define ARCH "x86"
+#define ARCH "x86_32"
 #endif
 
 const char *rt_build_line(void)

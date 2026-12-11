@@ -51,5 +51,5 @@ void com_free(uint32_t obj)
 
 bool guid_is(uint32_t guid, const uint8_t want[16])
 {
-    return guid && !memcmp(MEM + guid, want, 16);
+    return guid && !memcmp(MEM_PTR(guid), want, 16);
 }

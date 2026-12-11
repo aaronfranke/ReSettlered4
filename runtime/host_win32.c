@@ -16,6 +16,14 @@
 
 static uint64_t reserved_base, reserved_size;
 
+void *host_reserve_any(uint64_t size)
+{
+    if (size > SIZE_MAX) {
+        return NULL;
+    }
+    return VirtualAlloc(NULL, (SIZE_T)size, MEM_RESERVE, PAGE_NOACCESS);
+}
+
 bool host_reserve(void *base, uint64_t size)
 {
     void *p = VirtualAlloc(base, size, MEM_RESERVE, PAGE_NOACCESS);

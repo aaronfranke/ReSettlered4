@@ -14,9 +14,9 @@ static uint32_t bstr_alloc(uint32_t src, uint32_t chars)
         return 0;
     WD(p, 2 * chars);
     if (src)
-        memmove(MEM + p + 4, MEM + src, 2 * (size_t)chars);
+        memmove(MEM_PTR(p) + 4, MEM_PTR(src), 2 * (size_t)chars);
     else
-        memset(MEM + p + 4, 0, 2 * (size_t)chars);
+        memset(MEM_PTR(p) + 4, 0, 2 * (size_t)chars);
     WW(p + 4 + 2 * chars, 0);
     return p + 4;
 }
@@ -51,7 +51,7 @@ static void o_SysStringLen(void) { RET_STD(1, ARG(0) ? RD(ARG(0) - 4) / 2 : 0); 
 /* VARIANT: vt (WORD) at 0, the value at 8, 16 bytes in all */
 static void o_VariantInit(void)
 {
-    memset(MEM + ARG(0), 0, 16);
+    memset(MEM_PTR(ARG(0)), 0, 16);
     RET_STD(1, 0);
 }
 

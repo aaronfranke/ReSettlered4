@@ -88,7 +88,7 @@ static uint32_t guest_format(uint32_t out, const char *fmt, uint32_t args)
             break;
     }
     buf[o] = 0;
-    memcpy(MEM + out, buf, o + 1);
+    memcpy(MEM_PTR(out), buf, o + 1);
     return (uint32_t)o;
 }
 
@@ -204,7 +204,7 @@ static void u_LoadImageA(void)
     long size = ftell(f);
     fseek(f, 0, SEEK_SET);
     uint32_t buf = size > 14 ? heap_alloc(process_heap(), (uint32_t)size, false) : 0;
-    bool ok = buf && fread(MEM + buf, 1, (size_t)size, f) == (size_t)size && RB(buf) == 'B' && RB(buf + 1) == 'M';
+    bool ok = buf && fread(MEM_PTR(buf), 1, (size_t)size, f) == (size_t)size && RB(buf) == 'B' && RB(buf + 1) == 'M';
     fclose(f);
     if (!ok)
         fatal("LoadImageA: %s is not a bitmap file", host);

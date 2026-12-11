@@ -14,6 +14,12 @@
 #define RT_DATA
 #endif
 
+#if __SIZEOF_POINTER__ == 4
+/* A 32-bit host has no room for the guest's 4 GiB: where it keeps each 64 KiB of them (mem.c) */
+extern uint8_t *rt_mem_pages[0x10000];
+static inline uint8_t *MEM_PTR(uint32_t a) { return rt_mem_pages[a >> 16] + (a & 0xffff); }
+#else
+
 /* Where the guest's 4 GiB live in the host's address space: 16 TiB up,
  * free on x86-64 and ARM64 hosts alike. */
 #define MEMBASE 0x100000000000ULL
@@ -24,6 +30,9 @@ static uint8_t *const rt_mem_tcc = (uint8_t *)MEMBASE;
 #else
 #define MEM ((uint8_t *)MEMBASE)
 #endif
+/* The host address of a guest address */
+#define MEM_PTR(a) (MEM + (uint32_t)(a))
+#endif // __SIZEOF_POINTER__
 
 typedef union {
     uint32_t d;
@@ -88,28 +97,28 @@ typedef double f64u __attribute__((aligned(1), may_alias));
 
 #ifdef __TINYC__
 /* TinyCC never inlines, and these run for nearly every guest instruction */
-#define RB(a) ((uint8_t)MEM[(uint32_t)(a)])
-#define RW(a) ((uint16_t)*(u16u *)(MEM + (uint32_t)(a)))
-#define RD(a) ((uint32_t)*(u32u *)(MEM + (uint32_t)(a)))
-#define RQ(a) ((uint64_t)*(u64u *)(MEM + (uint32_t)(a)))
-#define WB(a, v) ((void)(MEM[(uint32_t)(a)] = (uint8_t)(v)))
-#define WW(a, v) ((void)(*(u16u *)(MEM + (uint32_t)(a)) = (uint16_t)(v)))
-#define WD(a, v) ((void)(*(u32u *)(MEM + (uint32_t)(a)) = (uint32_t)(v)))
-#define WQ(a, v) ((void)(*(u64u *)(MEM + (uint32_t)(a)) = (uint64_t)(v)))
+#define RB(a) ((uint8_t)*MEM_PTR(a))
+#define RW(a) ((uint16_t)*(u16u *)MEM_PTR(a))
+#define RD(a) ((uint32_t)*(u32u *)MEM_PTR(a))
+#define RQ(a) ((uint64_t)*(u64u *)MEM_PTR(a))
+#define WB(a, v) ((void)(*MEM_PTR(a) = (uint8_t)(v)))
+#define WW(a, v) ((void)(*(u16u *)MEM_PTR(a) = (uint16_t)(v)))
+#define WD(a, v) ((void)(*(u32u *)MEM_PTR(a) = (uint32_t)(v)))
+#define WQ(a, v) ((void)(*(u64u *)MEM_PTR(a) = (uint64_t)(v)))
 
 #define PUSH32(v) do { uint32_t _push = (v); ESP -= 4; WD(ESP, _push); } while (0)
 #define PUSH16(v) do { uint16_t _push = (v); ESP -= 2; WW(ESP, _push); } while (0)
 #define POP32() ({ uint32_t _pop = RD(ESP); ESP += 4; _pop; })
 #define POP16() ({ uint16_t _pop = RW(ESP); ESP += 2; _pop; })
 #else
-static inline uint8_t RB(uint32_t a) { return MEM[a]; }
-static inline uint16_t RW(uint32_t a) { return *(u16u *)(MEM + a); }
-static inline uint32_t RD(uint32_t a) { return *(u32u *)(MEM + a); }
-static inline uint64_t RQ(uint32_t a) { return *(u64u *)(MEM + a); }
-static inline void WB(uint32_t a, uint8_t v) { MEM[a] = v; }
-static inline void WW(uint32_t a, uint16_t v) { *(u16u *)(MEM + a) = v; }
-static inline void WD(uint32_t a, uint32_t v) { *(u32u *)(MEM + a) = v; }
-static inline void WQ(uint32_t a, uint64_t v) { *(u64u *)(MEM + a) = v; }
+static inline uint8_t RB(uint32_t a) { return *MEM_PTR(a); }
+static inline uint16_t RW(uint32_t a) { return *(u16u *)MEM_PTR(a); }
+static inline uint32_t RD(uint32_t a) { return *(u32u *)MEM_PTR(a); }
+static inline uint64_t RQ(uint32_t a) { return *(u64u *)MEM_PTR(a); }
+static inline void WB(uint32_t a, uint8_t v) { *MEM_PTR(a) = v; }
+static inline void WW(uint32_t a, uint16_t v) { *(u16u *)MEM_PTR(a) = v; }
+static inline void WD(uint32_t a, uint32_t v) { *(u32u *)MEM_PTR(a) = v; }
+static inline void WQ(uint32_t a, uint64_t v) { *(u64u *)MEM_PTR(a) = v; }
 
 static inline void PUSH32(uint32_t v) { ESP -= 4; WD(ESP, v); }
 static inline void PUSH16(uint16_t v) { ESP -= 2; WW(ESP, v); }
@@ -216,7 +225,7 @@ static inline void rep_movs##SFX(uint32_t sb) { \
     uint32_t n = ECX; if (!n) return; \
     uint32_t d = EDI, s = ESI + sb; \
     if (!cpu.df && (d >= s + n * (SZ) || d + n * (SZ) <= s)) { \
-        memcpy(MEM + d, MEM + s, (size_t)n * (SZ)); ESI += n * (SZ); EDI += n * (SZ); ECX = 0; return; } \
+        memcpy(MEM_PTR(d), MEM_PTR(s), (size_t)n * (SZ)); ESI += n * (SZ); EDI += n * (SZ); ECX = 0; return; } \
     while (ECX) { movs##SFX(sb); ECX--; } }
 DEF_MOVS(b, uint8_t, RB, WB, 1)
 DEF_MOVS(w, uint16_t, RW, WW, 2)
@@ -227,7 +236,7 @@ static inline void stosw(void) { WW(EDI, AX); EDI += STR_STEP(2); }
 static inline void stosd(void) { WD(EDI, EAX); EDI += STR_STEP(4); }
 static inline void rep_stosb(void) {
     uint32_t n = ECX; if (!n) return;
-    if (!cpu.df) { memset(MEM + EDI, AL, n); EDI += n; ECX = 0; return; }
+    if (!cpu.df) { memset(MEM_PTR(EDI), AL, n); EDI += n; ECX = 0; return; }
     while (ECX) { stosb(); ECX--; }
 }
 static inline void rep_stosw(void) { while (ECX) { stosw(); ECX--; } }

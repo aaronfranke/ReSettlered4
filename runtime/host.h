@@ -9,6 +9,8 @@
 
 /* Reserve 4 GiB + 64 KiB of address space at MEMBASE, inaccessible. */
 bool host_reserve(void *base, uint64_t size);
+/* Reserve inaccessible address space at an address chosen by the host. */
+void *host_reserve_any(uint64_t size);
 /* Make [p, p+size) readable and writable. */
 bool host_commit(void *p, uint64_t size);
 /* Run fn on a new thread with the given stack size. */

@@ -64,9 +64,11 @@ static void fault_report(uint64_t a, uint64_t pc, int sig)
     host_code_name(pc, code, sizeof code);
     if (!code[0])
         snprintf(code, sizeof code, "TinyCC's code or none");
+#ifdef MEMBASE
     if (a >= MEMBASE && a < MEMBASE + 0x100000000ULL)
         fatal("guest memory fault (signal %d) at guest address 0x%08llx, host code at 0x%llx (%s)", sig,
               (unsigned long long)(a - MEMBASE), (unsigned long long)pc, code);
+#endif // MEMBASE
     fatal("host fault (signal %d) at 0x%llx, host code at 0x%llx (%s)", sig, (unsigned long long)a,
           (unsigned long long)pc, code);
 }

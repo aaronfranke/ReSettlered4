@@ -202,6 +202,8 @@ card is usable or `software_render` is on.
 - [x] Windows builds with Clang, Visual Studio's or LLVM-MinGW, for
       x86_64 and arm64 ([windows.md](windows.md))
 - [ ] A package for Windows on arm64, with the hot module and updates
+- [x] The game on 32-bit Windows, without the launcher: x86_32, and arm32
+      as far as the build ([windows.md](windows.md))
 - [ ] macOS
   - [x] Builds on Apple Silicon; the TinyCC build reaches the main menu
         headless, from the packaged app too

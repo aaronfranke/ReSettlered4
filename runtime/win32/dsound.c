@@ -89,7 +89,7 @@ static void update_gains(Buffer *b)
 
 static float sample_at(const Buffer *b, uint32_t frame, int ch)
 {
-    const uint8_t *p = MEM + b->data + frame * (uint32_t)b->block;
+    const uint8_t *p = MEM_PTR(b->data) + frame * (uint32_t)b->block;
     if (b->channels == 2)
         p += ch * (b->bits / 8);
     if (b->bits == 8)
@@ -197,7 +197,7 @@ static void ds_GetCaps(void)
     uint32_t size = RD(c);
     if (size < 96)
         fatal("IDirectSound::GetCaps with a DSCAPS of %u bytes", size);
-    memset(MEM + c + 4, 0, size - 4);
+    memset(MEM_PTR(c) + 4, 0, size - 4);
     WD(c + 4, 0x1f | 0xf00);            /* primary and secondary: mono, stereo, 8, 16 bit; continuous rate */
     WD(c + 8, 100);                      /* dwMinSecondarySampleRate */
     WD(c + 12, 100000);                  /* dwMaxSecondarySampleRate */

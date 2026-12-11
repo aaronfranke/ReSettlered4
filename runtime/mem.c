@@ -1,4 +1,4 @@
-/* Guest memory: the 4 GiB reservation, regions and Win32 heaps. Heap lists live on the
+/* Guest memory: where the host keeps it, regions and Win32 heaps. Heap lists live on the
  * host so guest writes cannot overwrite them. */
 #include <stdlib.h>
 #include <string.h>
@@ -13,17 +13,57 @@
  * starts there, or UINT32_MAX inside a region */
 static uint32_t units[NUNITS];
 
+#ifndef MEMBASE
+uint8_t *rt_mem_pages[0x10000];
+
+/* in one piece of the host's memory, as a memcpy may run from one 64 KiB into the next */
+static void map_pages(uint32_t first, uint32_t last)
+{
+    for (uint32_t i = first; i < last; i++) {
+        if (rt_mem_pages[i]) {
+            fatal("overlapping guest reservation at 0x%x", i * UNIT);
+        }
+    }
+    uint8_t *p = host_reserve_any((uint64_t)(last - first) * UNIT);
+    if (!p) {
+        fatal("cannot reserve guest memory 0x%x+0x%x", first * UNIT, (last - first) * UNIT);
+    }
+    for (uint32_t i = first; i < last; i++) {
+        rt_mem_pages[i] = p + (size_t)(i - first) * UNIT;
+    }
+}
+#endif // MEMBASE
+
 void mem_commit(uint32_t base, uint32_t size)
 {
     uint64_t start = base & ~0xfffull, end = ((uint64_t)base + size + 0xfff) & ~0xfffull;
-    if (!host_commit(MEM + start, end - start))
+#ifndef MEMBASE
+    uint32_t first = (uint32_t)(start / UNIT), last = (uint32_t)((end + UNIT - 1) / UNIT);
+    if (end > 0x100000000ULL || end <= start) {
+        fatal("invalid guest memory range 0x%x+0x%x", base, size);
+    }
+    if (!rt_mem_pages[first]) {
+        map_pages(first, last);
+    }
+    for (uint32_t i = first; i < last; i++) {
+        if (rt_mem_pages[i] != rt_mem_pages[first] + (size_t)(i - first) * UNIT) {
+            fatal("noncontiguous guest memory range 0x%x+0x%x", base, size);
+        }
+    }
+#endif // MEMBASE
+    if (!host_commit(MEM_PTR(start), end - start))
         fatal("cannot commit guest memory 0x%x+0x%x", base, size);
 }
 
 void mem_init(void)
 {
+#ifndef MEMBASE
+    /* regions come and go, and a new one may cover where two others were */
+    map_pages(REGION_LO / UNIT, REGION_HI / UNIT);
+#else
     if (!host_reserve(MEM, 0x100000000ULL + 0x10000))
         fatal("cannot reserve the 4 GiB guest address space at 0x%llx", (unsigned long long)MEMBASE);
+#endif // MEMBASE
     /* the native function addresses are only ever called, but guest code
      * may read them (GetProcAddress results, data imports) */
     mem_commit(NATIVE_LO - 0x10000, 0u - (NATIVE_LO - 0x10000));
@@ -52,7 +92,7 @@ uint32_t region_alloc(uint32_t want_base, uint32_t size)
                 units[u + k] = UINT32_MAX;
             uint32_t base = REGION_LO + u * UNIT;
             mem_commit(base, n * UNIT);
-            memset(MEM + base, 0, (size_t)n * UNIT);
+            memset(MEM_PTR(base), 0, (size_t)n * UNIT);
             return base;
         }
         u += k;
@@ -191,7 +231,7 @@ uint32_t heap_alloc(uint32_t handle, uint32_t size, bool zero)
     if (fl->n) {
         p = fl->v[--fl->n];
         if (zero)
-            memset(MEM + p, 0, cap);
+            memset(MEM_PTR(p), 0, cap);
     } else {
         if (h->seg_end - h->seg_cur < cap + HDR) {
             uint32_t s = region_alloc(0, SEGMENT);
@@ -252,7 +292,7 @@ uint32_t heap_realloc(uint32_t handle, uint32_t p, uint32_t size, bool zero)
         return 0;
     if (cap && size <= cap) {
         if (zero && size > old)
-            memset(MEM + p + old, 0, size - old);
+            memset(MEM_PTR(p) + old, 0, size - old);
         WD(p - 16, size);
         return p;
     }
@@ -264,7 +304,7 @@ uint32_t heap_realloc(uint32_t handle, uint32_t p, uint32_t size, bool zero)
         copy = cap;
     if (!cap && copy > big_cap)
         copy = big_cap;
-    memcpy(MEM + q, MEM + p, copy);
+    memcpy(MEM_PTR(q), MEM_PTR(p), copy);
     heap_free(handle, p);
     return q;
 }
@@ -295,16 +335,16 @@ void guest_free(uint32_t p)
 uint32_t guest_strdup(const char *s)
 {
     uint32_t n = (uint32_t)strlen(s) + 1, p = guest_alloc(n);
-    memcpy(MEM + p, s, n);
+    memcpy(MEM_PTR(p), s, n);
     return p;
 }
 
 const char *gstr(uint32_t p)
 {
-    return p ? (const char *)(MEM + p) : "(null)";
+    return p ? (const char *)MEM_PTR(p) : "(null)";
 }
 
 void gstrcpy(uint32_t dst, const char *src)
 {
-    memcpy(MEM + dst, src, strlen(src) + 1);
+    memcpy(MEM_PTR(dst), src, strlen(src) + 1);
 }

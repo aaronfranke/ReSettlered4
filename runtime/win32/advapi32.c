@@ -234,7 +234,7 @@ static void a_RegQueryValueExA(void)
         RET_STD(6, ERROR_MORE_DATA);
         return;
     }
-    memcpy(MEM + data, v->data, v->size);
+    memcpy(MEM_PTR(data), v->data, v->size);
     RET_STD(6, 0);
 }
 
@@ -248,7 +248,7 @@ static void a_RegSetValueExA(void)
     }
     const char *n = name ? gstr(name) : "";
     TRACE("RegSetValueExA(\"%s\", \"%s\", type %u, %u bytes)", path, n, type, cb);
-    set_value(path, n, type, MEM + data, cb);
+    set_value(path, n, type, MEM_PTR(data), cb);
     RET_STD(6, 0);
 }
 

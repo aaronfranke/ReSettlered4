@@ -131,7 +131,7 @@ static bool id_used(uint32_t set, uint32_t id)
 static void add_control(uint32_t at, uint32_t from, uint32_t id, uint8_t type, int x, int y, int w, int h, uint32_t pic,
                         uint32_t pressed)
 {
-    memcpy(MEM + at, MEM + from, CONTROL);
+    memcpy(MEM_PTR(at), MEM_PTR(from), CONTROL);
     WW(at + C_ID, id);
     WB(at + C_TYPE, type);
     WW(at + C_X, x);
@@ -210,9 +210,9 @@ static uint32_t rebuild_set(uint32_t set)
         guest_free(old_copy);
     old_copy = set_copy;
     set_copy = copy;
-    memcpy(MEM + copy, MEM + set, table);
-    memcpy(MEM + copy + table + slot, MEM + set + table, end - table);
-    memcpy(MEM + copy + end + slot + extra, MEM + set + end, size - end);
+    memcpy(MEM_PTR(copy), MEM_PTR(set), table);
+    memcpy(MEM_PTR(copy) + table + slot, MEM_PTR(set) + table, end - table);
+    memcpy(MEM_PTR(copy) + end + slot + extra, MEM_PTR(set) + end, size - end);
     WD(copy + SET_SIZE, size + slot + extra + fill);
     for (uint32_t i = 0; i < count; i++) {
         uint32_t o = RD(copy + SET_OFFSETS + 4 * i);
@@ -263,7 +263,7 @@ static uint32_t rebuild_set(uint32_t set)
     filler_type = fill_type;
     WD(copy + SET_DIALOGS, count + 1);
     WD(copy + SET_OFFSETS + 4 * count, filler - copy);
-    memset(MEM + filler, 0, fill);
+    memset(MEM_PTR(filler), 0, fill);
     WW(filler + DIALOG_TYPE, fill_type);
     WW(filler + DIALOG_Y, column_end);
     WW(filler + DIALOG_W, column_w);
@@ -345,7 +345,7 @@ static void enable(uint32_t control, bool on) { gui(IMP_GUI_ENABLE, control, tru
 static void set_text(uint32_t control, int slot, const char *text)
 {
     uint32_t p = texts + slot * TEXT_ROOM;
-    snprintf((char *)MEM + p, TEXT_ROOM, "%s", text);
+    snprintf((char *)MEM_PTR(p), TEXT_ROOM, "%s", text);
     gui(IMP_GUI_SET_TEXT, control, true, p);
 }
 
@@ -595,7 +595,7 @@ static void compose(uint32_t number)
         return;
     uint32_t rows = surface_rows(number), offset = number == end_type ? 0 : box_h;
     for (uint32_t r = first; r < last && r - offset < rows && pitch >= bytes; r++)
-        memcpy(MEM + pixels + (r - offset) * pitch, box_rows[source_line(r, lines, &v, from)], bytes);
+        memcpy(MEM_PTR(pixels) + (r - offset) * pitch, box_rows[source_line(r, lines, &v, from)], bytes);
     unlock_surface(number);
 }
 
@@ -607,7 +607,7 @@ static void save_box(void)
     box_saved_rows = 0;
     if (pixels && pitch >= bytes && surface_rows(end_type) >= box_h) {
         for (uint32_t r = 0; r < box_h; r++)
-            memcpy(box_rows[r], MEM + pixels + r * pitch, bytes);
+            memcpy(box_rows[r], MEM_PTR(pixels) + r * pitch, bytes);
         box_saved_rows = box_h;
     }
     if (pixels)

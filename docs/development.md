@@ -9,7 +9,7 @@ You need your own copy of Die Siedler IV Gold (the GOG version,
 
 | System | What to install |
 |---|---|
-| Windows | MSYS2, and in its **UCRT64** shell `pacman -S --needed make git zip diffutils mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-python`. Clang and arm64: [windows.md](windows.md) |
+| Windows | MSYS2, and in its **UCRT64** shell `pacman -S --needed make git zip diffutils mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-python`. Clang, arm64, and 32-bit: [windows.md](windows.md) |
 | Linux | gcc or clang, make, pkg-config, SDL3 3.4.20 or newer, Python 3; `patchelf` and `appimagetool` for the packages. Without SDL3's development package (Fedora Atomic and other read-only systems) the build takes the headers in `third_party/SDL3` and links the installed `libSDL3.so.0`. |
 | macOS | `xcode-select --install`, then `brew install sdl3 pkgconf llvm lld` |
 | All | `pip install pefile capstone pillow` for the analysis scripts and screenshots |

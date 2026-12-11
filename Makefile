@@ -24,19 +24,22 @@ GEN ?= gen
 # variable names, here MINGW_LLVM_ARM64_PREFIX (docs/windows.md)
 WINDRES ?= windres
 ifdef MINGW
-ifeq ($(filter $(MINGW),gcc-x86_64 llvm-x86_64 llvm-arm64),)
-$(error MINGW=$(MINGW): only gcc-x86_64, llvm-x86_64 and llvm-arm64 are supported)
+MINGW_ALL := gcc-x86_32 gcc-x86_64 llvm-x86_32 llvm-x86_64 llvm-arm32 llvm-arm64
+ifeq ($(filter $(MINGW),$(MINGW_ALL)),)
+$(error MINGW=$(MINGW) is not one of $(MINGW_ALL))
 endif
 MINGW_VAR := $(shell echo MINGW_$(subst -,_,$(MINGW))_PREFIX | tr a-z A-Z)
 ifeq ($($(MINGW_VAR)),)
 $(error MINGW=$(MINGW): the environment variable $(MINGW_VAR) is not set)
 endif
 MINGW_BIN := $(subst \,/,$($(MINGW_VAR)))/bin
-ifeq ($(MINGW),gcc-x86_64)
+ifneq ($(filter gcc-%,$(MINGW)),)
 CC := $(MINGW_BIN)/gcc
 WINDRES := $(MINGW_BIN)/windres
 else
-MINGW_TRIPLE := $(if $(filter %-arm64,$(MINGW)),aarch64,x86_64)-w64-mingw32
+# LLVM has its own names for the architectures
+MINGW_ARCH := $(subst x86_32,i686,$(subst arm32,armv7,$(subst arm64,aarch64,$(MINGW:llvm-%=%))))
+MINGW_TRIPLE := $(MINGW_ARCH)-w64-mingw32
 CC := $(MINGW_BIN)/$(MINGW_TRIPLE)-clang
 WINDRES := $(MINGW_BIN)/$(MINGW_TRIPLE)-windres
 endif
@@ -44,11 +47,12 @@ BUILD ?= build/$(MINGW)
 endif
 BUILD ?= build
 
-# The tools the build runs. x86_64 Windows cannot run arm64 ones, so there MSYS2's own
-# compiler builds them, and SDL3 comes from MSYS2's arm64 folder.
-TOOLS := $(BUILD)
-ifeq ($(MINGW)$(filter CLANGARM64,$(MSYSTEM)),llvm-arm64)
-TOOLS := $(BUILD)/host
+# The tools the build runs. x86_64 Windows cannot run arm ones, nor Windows 11 arm32 ones at
+# all, so for those targets MSYS2's own compiler builds them.
+CROSS := $(filter llvm-arm32 $(if $(filter CLANGARM64,$(MSYSTEM)),,llvm-arm64),$(MINGW))
+TOOLS := $(BUILD)$(if $(CROSS),/host)
+# SDL3 for arm64 comes from MSYS2's arm64 folder
+ifeq ($(CROSS),llvm-arm64)
 export PKG_CONFIG_PATH := /clangarm64/lib/pkgconfig:$(PKG_CONFIG_PATH)
 endif
 BIN := $(BUILD)/resettlered4
@@ -78,6 +82,19 @@ else
 # C99 printf (%zu) instead of msvcrt's
 CFLAGS += -D__USE_MINGW_ANSI_STDIO=1
 endif
+endif
+
+# i686-w64-mingw32, i386-pc-windows-msvc (Clang with -m32) or armv7-w64-windows-gnu
+BITS32 := $(if $(filter i386-% i686-%,$(TARGET)),X86_32,$(if $(filter armv7-%,$(TARGET)),ARM32))
+# MSYS2 has no SDL3 for 32-bit Windows, so an environment variable names its folder (docs/windows.md)
+ifneq ($(and $(WINDOWS),$(BITS32)),)
+SDL_VAR := SDL3_$(BITS32)_PREFIX
+ifeq ($($(SDL_VAR)),)
+$(error $(TARGET): the environment variable $(SDL_VAR) is not set)
+endif
+# in place of MSYS2's own folders, which hold a 64-bit SDL3
+export PKG_CONFIG_PATH := $(subst \,/,$($(SDL_VAR)))/lib/pkgconfig
+export PKG_CONFIG_LIBDIR := $(PKG_CONFIG_PATH)
 endif
 
 # ---- recompiler ----
@@ -114,16 +131,32 @@ SDL_LIBS := $(shell pkg-config --variable=libdir sdl3)/libSDL3.dll.a
 # no console window beside the game, as pkg-config's -mwindows does for GCC
 SDL_LIBS += $(if $(MSVC),-Xlinker -subsystem:windows -Xlinker -entry:mainCRTStartup -Xlinker -manifest:no,-mwindows)
 endif
+ifeq ($(WINDOWS)$(BITS32),1X86_32)
+# SDL3's SSE code needs the stack aligned to 16 bytes, where 32-bit Windows, GCC and Clang only
+# promise 4. Without this it crashes now and then.
+SDL_CFLAGS += $(if $(findstring windows,$(TARGET)),-mstackrealign -mstack-alignment=16,\
+    -mincoming-stack-boundary=2 -mpreferred-stack-boundary=4)
+endif
 RT_SRCS := $(wildcard runtime/*.c runtime/win32/*.c) common/pe.c common/sha256.c common/compat.c
 ifdef WINDOWS
 RT_SRCS := $(filter-out runtime/host_posix.c,$(RT_SRCS))
 LIBS := $(SDL_LIBS)
+ifneq ($(filter gcc-%,$(MINGW)),)
+# WinLibs' GCC needs libwinpthread-1.dll for __thread, which other PCs lack: link it in
+LIBS += -static
+endif
 # Next to the program, where Windows looks first, with the MSYS2 DLLs SDL3
 # imports (objdump -p): found through PATH instead, another libiconv (Git's,
 # say) garbled the command lines SDL builds for child processes.
 SDL_BIN := $(shell pkg-config --variable=prefix sdl3 2>/dev/null)/bin
-SDL_DLL := $(BUILD)/SDL3.dll $(BUILD)/libiconv-2.dll
-SDL_DLL_SRC := $(wildcard $(SDL_BIN)/SDL3.dll $(SDL_BIN)/libiconv-2.dll)
+# SDL's own packages need no libiconv.
+SDL_DLL_SRC := $(SDL_BIN)/SDL3.dll $(wildcard $(SDL_BIN)/libiconv-2.dll)
+SDL_DLL := $(SDL_DLL_SRC:$(SDL_BIN)/%=$(BUILD)/%)
+ifneq ($(BITS32),)
+# 4 GiB of address space instead of 2 on 64-bit Windows: the guest's heap alone takes 896 MiB.
+# For Microsoft's C library the linker wants exception tables, which SDL3's import library lacks.
+LIBS += $(if $(MSVC),-Xlinker -largeaddressaware -Xlinker -safeseh:no,-Wl,--large-address-aware)
+endif
 else
 RT_SRCS := $(filter-out runtime/host_win32.c,$(RT_SRCS))
 LIBS := $(SDL_LIBS) -lm -lpthread
@@ -283,7 +316,12 @@ TCC_DIR := $(BUILD)/tcc
 TCC_STAMP := $(TCC_DIR)/.stamp
 TCC_FILES := $(wildcard third_party/tinycc/include/*.h runtime/tcclibc/*.h runtime/*.h third_party/tinycc/lib/*.c     third_party/tinycc/lib/*.S patches/s4/*.c patches/s4/*/*.h config/*.json)
 
+ifeq ($(BITS32),)
 tcc: $(TCC_BIN) $(TCC_STAMP) $(SDL_DLL)
+else
+tcc:
+	$(error $(TARGET): the bundled TinyCC has no 32-bit code generator, so there is no launcher)
+endif
 
 # the package for players of this system (tools/package.sh) in dist/; on Windows
 # Inno Setup then makes the installer from it (packaging/windows/installer.iss)

@@ -31,6 +31,15 @@
 #define MAP_NORESERVE 0
 #endif
 
+void *host_reserve_any(uint64_t size)
+{
+    if (size > SIZE_MAX) {
+        return NULL;
+    }
+    void *p = mmap(NULL, (size_t)size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    return p == MAP_FAILED ? NULL : p;
+}
+
 bool host_reserve(void *base, uint64_t size)
 {
 #ifdef MAP_FIXED_NOREPLACE

@@ -356,7 +356,7 @@ void video_present_rgb565(uint32_t pixels, int pitch, int w, int h)
     count_frame(w, h);
     stats_frame(w, h, false);
     for (int y = 0; y < h; y++)
-        memcpy(last_frame + (size_t)y * w, MEM + pixels + (uint32_t)(y * pitch), (size_t)w * 2);
+        memcpy(last_frame + (size_t)y * w, MEM_PTR(pixels) + (uint32_t)(y * pitch), (size_t)w * 2);
     if (!renderer)
         return;
     if (!texture || tex_w != w || tex_h != h) {

@@ -15,20 +15,20 @@
 /* macros, as TinyCC does not inline (see RD in cpu.h) */
 #define FPUSH(v) do { fpreg _fpush = (v); cpu.ftop = (cpu.ftop - 1) & 7; cpu.st[cpu.ftop] = _fpush; } while (0)
 #define FPOP() ((void)(cpu.ftop = (cpu.ftop + 1) & 7))
-#define FLD32(a) ((fpreg)*(f32u *)(MEM + (uint32_t)(a)))
-#define FLD64(a) ((fpreg)*(f64u *)(MEM + (uint32_t)(a)))
+#define FLD32(a) ((fpreg)*(f32u *)MEM_PTR(a))
+#define FLD64(a) ((fpreg)*(f64u *)MEM_PTR(a))
 #else
 static inline void FPUSH(fpreg v) { cpu.ftop = (cpu.ftop - 1) & 7; cpu.st[cpu.ftop] = v; }
 static inline void FPOP(void) { cpu.ftop = (cpu.ftop + 1) & 7; }
 
-static inline fpreg FLD32(uint32_t a) { return (fpreg)*(f32u *)(MEM + a); }
-static inline fpreg FLD64(uint32_t a) { return (fpreg)*(f64u *)(MEM + a); }
+static inline fpreg FLD32(uint32_t a) { return (fpreg)*(f32u *)MEM_PTR(a); }
+static inline fpreg FLD64(uint32_t a) { return (fpreg)*(f64u *)MEM_PTR(a); }
 #endif
 /* 64-bit mantissa with an explicit integer bit, then sign and 15-bit
  * exponent (bias 16383) */
 static inline fpreg FLD80(uint32_t a) {
     uint64_t m; uint16_t se;
-    memcpy(&m, MEM + a, 8); memcpy(&se, MEM + a + 8, 2);
+    memcpy(&m, MEM_PTR(a), 8); memcpy(&se, MEM_PTR(a) + 8, 2);
     int e = se & 0x7fff;
     double v;
     if (e == 0x7fff) v = (m << 1) ? NAN : INFINITY;
@@ -36,11 +36,11 @@ static inline fpreg FLD80(uint32_t a) {
     return (se & 0x8000) ? -v : v;
 }
 #ifdef __TINYC__
-#define FST32(a, v) ((void)(*(f32u *)(MEM + (uint32_t)(a)) = (float)(v)))
-#define FST64(a, v) ((void)(*(f64u *)(MEM + (uint32_t)(a)) = (double)(v)))
+#define FST32(a, v) ((void)(*(f32u *)MEM_PTR(a) = (float)(v)))
+#define FST64(a, v) ((void)(*(f64u *)MEM_PTR(a) = (double)(v)))
 #else
-static inline void FST32(uint32_t a, fpreg v) { *(f32u *)(MEM + a) = (float)v; }
-static inline void FST64(uint32_t a, fpreg v) { *(f64u *)(MEM + a) = (double)v; }
+static inline void FST32(uint32_t a, fpreg v) { *(f32u *)MEM_PTR(a) = (float)v; }
+static inline void FST64(uint32_t a, fpreg v) { *(f64u *)MEM_PTR(a) = (double)v; }
 #endif
 static inline void FST80(uint32_t a, fpreg v) {
     uint64_t m = 0;
@@ -53,7 +53,7 @@ static inline void FST80(uint32_t a, fpreg v) {
         m = (uint64_t)ldexp(f, 64);
         se |= e - 1 + 16383;
     }
-    memcpy(MEM + a, &m, 8); memcpy(MEM + a + 8, &se, 2);
+    memcpy(MEM_PTR(a), &m, 8); memcpy(MEM_PTR(a) + 8, &se, 2);
 }
 
 static inline fpreg FROUND(fpreg v) {

@@ -131,7 +131,7 @@ static void dev_GetCaps(void)
 {
     device_of(ARG(0), "IDirect3DDevice7::GetCaps");
     uint32_t d = ARG(1);
-    memset(MEM + d, 0, 236);
+    memset(MEM_PTR(d), 0, 236);
     /* FLOATTLVERTEX, EXECUTESYSTEMMEMORY, TLVERTEXSYSTEMMEMORY, TEXTURESYSTEMMEMORY,
      * TEXTUREVIDEOMEMORY, DRAWPRIMTLVERTEX, CANRENDERAFTERFLIP, DRAWPRIMITIVES2(EX) */
     WD(d, 0x1 | 0x10 | 0x40 | 0x100 | 0x200 | 0x400 | 0x800 | 0x2000 | 0x8000);
@@ -149,7 +149,7 @@ static void dev_GetCaps(void)
     WD(d + 180, 0x1 | 0x2 | 0x4 | 0x8);     /* texture ops: DISABLE, SELECTARG1, SELECTARG2, MODULATE */
     WW(d + 184, 1);                 /* one blend stage, one texture */
     WW(d + 186, 1);
-    memcpy(MEM + d + 196, IID_IDirect3DHALDevice, 16);
+    memcpy(MEM_PTR(d) + 196, IID_IDirect3DHALDevice, 16);
     RET_STD(2, D3D_OK);
 }
 
@@ -169,7 +169,7 @@ static void dev_EnumTextureFormats(void)
     ESP -= 32;
     uint32_t pf = ESP;
     for (size_t i = 0; i < sizeof formats / sizeof *formats; i++) {
-        memset(MEM + pf, 0, 32);
+        memset(MEM_PTR(pf), 0, 32);
         WD(pf, 32);
         WD(pf + 4, 0x40 | (formats[i][3] ? 0x1 : 0));   /* DDPF_RGB, DDPF_ALPHAPIXELS */
         WD(pf + 12, 16);
@@ -192,7 +192,7 @@ static void dev_EnumTextureFormats(void)
 static void dev_SetViewport(void)
 {
     Device *d = device_of(ARG(0), "IDirect3DDevice7::SetViewport");
-    memcpy(d->viewport, MEM + ARG(1), sizeof d->viewport);
+    memcpy(d->viewport, MEM_PTR(ARG(1)), sizeof d->viewport);
     TRACE("SetViewport %u,%u %ux%u", d->viewport[0], d->viewport[1], d->viewport[2], d->viewport[3]);
     RET_STD(2, D3D_OK);
 }
@@ -200,7 +200,7 @@ static void dev_SetViewport(void)
 static void dev_GetViewport(void)
 {
     Device *d = device_of(ARG(0), "IDirect3DDevice7::GetViewport");
-    memcpy(MEM + ARG(1), d->viewport, sizeof d->viewport);
+    memcpy(MEM_PTR(ARG(1)), d->viewport, sizeof d->viewport);
     RET_STD(2, D3D_OK);
 }
 
@@ -358,7 +358,7 @@ static void dev_DrawPrimitive(void)
         st.scissor[2] = st.scissor[3] = 1 << 16;
     }
     GpuTex *tex = d->texture[0] ? ddraw_gpu_texture(d->texture[0]) : NULL;
-    gpu_draw_tl(target, tex, MEM + verts, n, &st);
+    gpu_draw_tl(target, tex, MEM_PTR(verts), n, &st);
     RET_STD(6, D3D_OK);
 }
 

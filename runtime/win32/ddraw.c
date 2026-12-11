@@ -262,7 +262,7 @@ static void upload(Surface *s, bool keyed, uint16_t key)
     if (!rgba)
         fatal("out of memory for a texture upload");
     for (int y = 0; y < h; y++) {
-        const uint16_t *row = (const uint16_t *)(MEM + s->pixels + (uint32_t)(y0 + y) * s->pitch) + x0;
+        const uint16_t *row = (const uint16_t *)(MEM_PTR(s->pixels) + (uint32_t)(y0 + y) * s->pitch) + x0;
         uint32_t *out = rgba + (size_t)y * w;
         for (int x = 0; x < w; x++)
             out[x] = table[row[x]];
@@ -317,7 +317,7 @@ static void present(void)
 
 static void put_pixel_format(const Surface *s, uint32_t pf)
 {
-    memcpy(MEM + pf, s->pf, 32);
+    memcpy(MEM_PTR(pf), s->pf, 32);
 }
 
 /* fill a DDSURFACEDESC2 or DDSURFACEDESC the game passes (its dwSize says
@@ -327,7 +327,7 @@ static void describe(const Surface *s, uint32_t d, uint32_t surface_ptr)
     uint32_t size = RD(d);
     if (size != 124 && size != 108)
         fatal("surface description of %u bytes, called from 0x%08x", size, RD(ESP));
-    memset(MEM + d + 4, 0, size - 4);
+    memset(MEM_PTR(d) + 4, 0, size - 4);
     uint32_t flags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PITCH | DDSD_PIXELFORMAT;
     if (surface_ptr)
         flags |= DDSD_LPSURFACE;
@@ -380,7 +380,7 @@ static void dd_QueryInterface(void)
         RET_STD(3, DD_OK);
         return;
     }
-    const uint8_t *g = MEM + iid;
+    const uint8_t *g = MEM_PTR(iid);
     rt_log("IDirectDraw7::QueryInterface: interface %02x%02x%02x%02x-... not offered, called from 0x%08x", g[3],
            g[2], g[1], g[0], RD(ESP));
     WD(out, 0);
@@ -401,7 +401,7 @@ static void dd_Release(void)
 static void dd_GetDeviceIdentifier(void)
 {
     uint32_t id = ARG(1);
-    memset(MEM + id, 0, 0x42c);
+    memset(MEM_PTR(id), 0, 0x42c);
     gstrcpy(id, "resettlered4");
     gstrcpy(id + 0x200, "ReSettlered IV software DirectDraw");
     RET_STD(3, DD_OK);
@@ -445,7 +445,7 @@ static void dd_GetCaps(void)
         uint32_t size = RD(c);
         if (size != 380)
             fatal("IDirectDraw7::GetCaps with a DDCAPS of %u bytes, called from 0x%08x", size, RD(ESP));
-        memset(MEM + c + 4, 0, size - 4);
+        memset(MEM_PTR(c) + 4, 0, size - 4);
         WD(c + 4, 0x1 | 0x40 | 0x200 | 0x400000 | 0x4000000); /* 3D, BLT, BLTSTRETCH, COLORKEY, BLTCOLORFILL */
         WD(c + 12, 0x200);                                      /* DDCKEYCAPS_SRCBLT */
         WD(c + 60, VIDMEM);                                     /* video memory total and free */
@@ -529,7 +529,7 @@ static void dd_CreateSurface(void)
             fatal("IDirectDraw7::CreateSurface with pixel format flags 0x%x, %u bits, masks %x %x %x %x, called "
                   "from 0x%08x",
                   pflags, RD(p + 12), RD(p + 16), RD(p + 20), RD(p + 24), RD(p + 28), RD(ESP));
-        memcpy(pf, MEM + p, 32);
+        memcpy(pf, MEM_PTR(p), 32);
     }
     if ((caps & DDSCAPS_ZBUFFER) && !(flags & DDSD_PIXELFORMAT))
         fatal("IDirectDraw7::CreateSurface of a z-buffer without a pixel format, called from 0x%08x", RD(ESP));
@@ -634,7 +634,7 @@ static void surf_QueryInterface(void)
         RET_STD(3, DD_OK);
         return;
     }
-    const uint8_t *g = MEM + ARG(1);
+    const uint8_t *g = MEM_PTR(ARG(1));
     rt_log("IDirectDrawSurface7::QueryInterface: interface %02x%02x%02x%02x-... not offered, called from 0x%08x",
            g[3], g[2], g[1], g[0], RD(ESP));
     WD(ARG(2), 0);
@@ -688,7 +688,7 @@ static void surf_GetSurfaceDesc(void)
 static void surf_GetCaps(void)
 {
     uint32_t c = ARG(1);
-    memset(MEM + c, 0, 16);
+    memset(MEM_PTR(c), 0, 16);
     WD(c, surface_of(ARG(0), "IDirectDrawSurface7::GetCaps")->caps);
     RET_STD(2, DD_OK);
 }
@@ -814,7 +814,7 @@ static void surf_SetColorKey(void)
 
 static inline uint16_t *pix(const Surface *s, int x, int y)
 {
-    return (uint16_t *)(MEM + s->pixels + (uint32_t)y * s->pitch) + x;
+    return (uint16_t *)(MEM_PTR(s->pixels) + (uint32_t)y * s->pitch) + x;
 }
 
 /* copy src (sx0..sx1, sy0..sy1) to dst (dx0..dx1, dy0..dy1), stretching
@@ -1075,7 +1075,7 @@ static void own_on_cpu(Surface *s)
         fatal("out of memory for a surface download");
     gpu_download_rgb565(s->gpu, px);
     for (int y = 0; y < s->h; y++)
-        memcpy(MEM + s->pixels + (uint32_t)y * s->pitch, px + (size_t)y * s->w, (size_t)s->w * 2);
+        memcpy(MEM_PTR(s->pixels) + (uint32_t)y * s->pitch, px + (size_t)y * s->w, (size_t)s->w * 2);
     free(px);
     s->gpu_owned = false;
     s->gpu_version = s->version;

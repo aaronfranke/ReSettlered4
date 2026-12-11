@@ -2,7 +2,7 @@
 
 The program players get is the x86_64 one, built by GCC as
 [development.md](development.md#setup) says.
-`make` also takes Clang, for x86_64 and arm64.
+`make` also takes other compilers, and builds for arm64, x86_32 and arm32.
 
 ## Compilers
 
@@ -14,6 +14,10 @@ The program players get is the x86_64 one, built by GCC as
 | x86_64 | Visual Studio's Clang | the component "C++ Clang tools for Windows", the x64 C++ build tools and a Windows SDK | [`make CC=clang`](#visual-studios-clang) |
 | arm64 | LLVM-MinGW | on x86_64 Windows an `x86_64` archive, on arm64 Windows the `ucrt-aarch64` one | `make MINGW=llvm-arm64` |
 | arm64 | Visual Studio's Clang, on arm64 Windows | as for x86_64, but with the ARM64 C++ build tools | [`make CC=clang`](#visual-studios-clang) |
+| x86_32 | [MinGW-Builds](https://github.com/niXman/mingw-builds-binaries/releases) GCC | an `i686` archive with `posix-dwarf-msvcrt` in its name | `make MINGW=gcc-x86_32` |
+| x86_32 | LLVM-MinGW | as for x86_64 | `make MINGW=llvm-x86_32` |
+| x86_32 | Visual Studio's Clang | as for x86_64 | [`make CC="clang -m32"`](#visual-studios-clang) |
+| arm32 | LLVM-MinGW | as for x86_64 | `make MINGW=llvm-arm32` |
 
 ### Environment variables
 
@@ -22,14 +26,25 @@ after the *target architecture*:
 
 | `MINGW=` | Variable name | Example value (path to toolchain) |
 |---|---|---|
+| `gcc-x86_32` | `MINGW_GCC_X86_32_PREFIX` | `C:\Toolchains\mingw32` |
 | `gcc-x86_64` | `MINGW_GCC_X86_64_PREFIX` | `C:\Toolchains\mingw64` |
+| `llvm-x86_32` | `MINGW_LLVM_X86_32_PREFIX` | `C:\Toolchains\llvm-mingw-20261202-msvcrt-x86_64` |
 | `llvm-x86_64` | `MINGW_LLVM_X86_64_PREFIX` | `C:\Toolchains\llvm-mingw-20261202-msvcrt-x86_64` |
+| `llvm-arm32` | `MINGW_LLVM_ARM32_PREFIX` | `C:\Toolchains\llvm-mingw-20261202-msvcrt-x86_64` |
 | `llvm-arm64` | `MINGW_LLVM_ARM64_PREFIX` | `C:\Toolchains\llvm-mingw-20261202-ucrt-aarch64`, or on x86_64 Windows `C:\Toolchains\llvm-mingw-20261202-msvcrt-x86_64` |
 
 The architecture in the `MINGW=` and environment variable names describes the *target architecture*. The toolchain path architecture describes the host computer's architecture used to run the compiler.
 
+MSYS2 has no SDL3 for 32-bit Windows, so those targets need a variable for
+its folder too, also with Visual Studio's Clang:
+
+| Target | Variable name | Example value (path to SDL3) | Where to get it |
+|---|---|---|---|
+| x86_32 | `SDL3_X86_32_PREFIX` | `C:\Libraries\SDL3-3.4.22\i686-w64-mingw32` | the `SDL3-devel` archive for `mingw` in [SDL's releases](https://github.com/libsdl-org/SDL/releases) |
+| arm32 | `SDL3_ARM32_PREFIX` | `C:\Libraries\SDL3-arm32` | [built from its source](#sdl3-for-arm32) |
+
 **IMPORTANT:** These paths **MUST NOT** have spaces in them. Unpack the
-toolchains to a path without spaces.
+toolchains and SDL3 to a path without spaces.
 
 To set environment variables on Windows:
 
@@ -50,6 +65,7 @@ Each target has its own MSYS2 shell and packages:
 | Target | Built on | Shell | Packages |
 |---|---|---|---|
 | x86_64 | x86_64 or arm64 Windows | UCRT64 | the Windows row of [Setup](development.md#setup) |
+| x86_32, arm32 | x86_64 Windows | UCRT64 | the Windows row of [Setup](development.md#setup) |
 | arm64 | x86_64 Windows | UCRT64 | the Windows row of [Setup](development.md#setup), and `mingw-w64-clang-aarch64-sdl3` |
 | arm64 | arm64 Windows | CLANGARM64 | `pacman -S --needed make git diffutils mingw-w64-clang-aarch64-pkgconf mingw-w64-clang-aarch64-sdl3 mingw-w64-clang-aarch64-python` |
 
@@ -67,10 +83,27 @@ VS="/c/Program Files/Microsoft Visual Studio/18/Community"
 PATH="$VS/VC/Tools/Llvm/x64/bin:$PATH" make CC=clang BUILD=build/vs-x86_64
 ```
 
-The `18` is Visual Studio 2026; for Visual Studio 2022 it is `2022`.
+The `18` is Visual Studio 2026; for Visual Studio 2022 it is `2022`. For
+x86_32 the last line ends in `make CC="clang -m32" BUILD=build/vs-x86_32`.
+
+### SDL3 for arm32
+
+SDL has no arm32 package. Building one takes the packages
+`mingw-w64-ucrt-x86_64-cmake` and `mingw-w64-ucrt-x86_64-ninja`, and SDL3's
+source unpacked, here in `SDL3-3.4.22`:
+
+```
+LLVM=C:/Toolchains/llvm-mingw-20261202-msvcrt-x86_64/bin/armv7-w64-mingw32
+cmake -S SDL3-3.4.22 -B sdl3-arm32 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM \
+    -DCMAKE_C_COMPILER=$LLVM-clang.exe -DCMAKE_CXX_COMPILER=$LLVM-clang++.exe \
+    -DCMAKE_RC_COMPILER=$LLVM-windres.exe -DCMAKE_INSTALL_PREFIX=C:/Libraries/SDL3-arm32
+cmake --build sdl3-arm32 --target install
+```
 
 ## Limits
 
 | Target | What it lacks |
 |---|---|
+| x86_32, arm32 | The launcher and packages, as the bundled TinyCC compiles for 64-bit processors only. |
 | arm64 | A package and the hot module, so TinyCC compiles all of the launcher's game code. Windows 11 on arm64 also runs the x86_64 build, emulated. |

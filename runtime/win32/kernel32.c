@@ -91,7 +91,7 @@ static void k_GetVersionExA(void)
         RET_STD(1, 0);
         return;
     }
-    memset(MEM + p + 4, 0, size - 4);
+    memset(MEM_PTR(p) + 4, 0, size - 4);
     WD(p + 4, 5);
     WD(p + 8, 1);
     WD(p + 12, 2600);
@@ -156,7 +156,7 @@ static void k_GetModuleFileNameA(void)
     }
     if (n >= size)
         n = size - 1;
-    memcpy(MEM + buf, path, n);
+    memcpy(MEM_PTR(buf), path, n);
     WB(buf + n, 0);
     RET_STD(3, n);
 }
@@ -182,7 +182,7 @@ static void k_GetCommandLineW(void) { RET_STD(0, cmdline_w); }
 static void k_GetStartupInfoA(void)
 {
     uint32_t p = ARG(0);
-    memset(MEM + p, 0, 68);
+    memset(MEM_PTR(p), 0, 68);
     WD(p, 68);
     RET_STD(1, 0);
 }
@@ -270,7 +270,7 @@ static void k_GetProfileStringA(void)
     }
     if (len > n - 1)
         len = n - 1;
-    memcpy(MEM + out, v, len);
+    memcpy(MEM_PTR(out), v, len);
     WB(out + (uint32_t)len, 0);
     TRACE("GetProfileStringA(\"%s\", \"%s\") = default \"%s\"", gstr(ARG(0)), gstr(ARG(1)), v);
     RET_STD(5, len);
@@ -299,7 +299,7 @@ static void k_IsProcessorFeaturePresent(void) { RET_STD(1, ARG(0) == 3); }
 static void k_GetSystemInfo(void)
 {
     uint32_t p = ARG(0);
-    memset(MEM + p, 0, 36);
+    memset(MEM_PTR(p), 0, 36);
     WD(p + 4, 0x1000);          /* page size */
     WD(p + 8, 0x10000);
     WD(p + 12, 0x7ffeffff);
@@ -414,7 +414,7 @@ static void k_VirtualFree(void)
     if (type & MEM_RELEASE)
         ok = region_free(addr);
     else if ((type & MEM_DECOMMIT) && size)
-        memset(MEM + addr, 0, size);
+        memset(MEM_PTR(addr), 0, size);
     RET_STD(3, ok);
 }
 
@@ -478,7 +478,7 @@ static void k_HeapReAlloc(void)
         uint32_t old = heap_size(h, p);
         r = heap_resize(p, size) ? p : 0;
         if (r && (flags & HEAP_ZERO_MEMORY) && size > old)
-            memset(MEM + p + old, 0, size - old);
+            memset(MEM_PTR(p) + old, 0, size - old);
     } else {
         r = heap_realloc(h, p, size, flags & HEAP_ZERO_MEMORY);
     }
@@ -912,7 +912,7 @@ static void module_entry(void)
         return;
     }
     const ModuleInfo *m = loaded[o->next++].info;
-    memset(MEM + e + 4, 0, 548 - 4);
+    memset(MEM_PTR(e) + 4, 0, 548 - 4);
     WD(e + 4, 1);
     WD(e + 8, 1);
     WD(e + 12, 1);
@@ -920,8 +920,8 @@ static void module_entry(void)
     WD(e + 20, m->base);
     WD(e + 24, m->size);
     WD(e + 28, m->base);
-    snprintf((char *)MEM + e + 32, 256, "%s", m->name);
-    module_path(m->base, (char *)MEM + e + 288, 260);
+    snprintf((char *)MEM_PTR(e) + 32, 256, "%s", m->name);
+    module_path(m->base, (char *)MEM_PTR(e) + 288, 260);
     RET_STD(2, 1);
 }
 
@@ -938,7 +938,7 @@ static void k_Module32Next(void) { module_entry(); }
 static void k_InitializeCriticalSection(void)
 {
     uint32_t cs = ARG(0);
-    memset(MEM + cs, 0, 24);
+    memset(MEM_PTR(cs), 0, 24);
     WD(cs + 4, 0xffffffffu);    /* LockCount */
     RET_STD(1, 0);
 }
@@ -1087,7 +1087,7 @@ static void k_MapViewOfFile(void)
         RET_STD(5, 0);
         return;
     }
-    if (fseek(m->f, (long)off, SEEK_SET) || fread(MEM + view, 1, n, m->f) != n)
+    if (fseek(m->f, (long)off, SEEK_SET) || fread(MEM_PTR(view), 1, n, m->f) != n)
         fatal("MapViewOfFile: cannot read %u bytes of %s", n, m->name);
     TRACE("MapViewOfFile(%s, +0x%x, 0x%x) = 0x%08x", m->name, off, n, view);
     RET_STD(5, view);
@@ -1118,7 +1118,7 @@ static void k_ReadFile(void)
         RET_STD(5, 0);
         return;
     }
-    size_t got = fread(MEM + buf, 1, n, f);
+    size_t got = fread(MEM_PTR(buf), 1, n, f);
     if (done)
         WD(done, (uint32_t)got);
     RET_STD(5, 1);
@@ -1135,7 +1135,7 @@ static void k_WriteFile(void)
         RET_STD(5, 0);
         return;
     }
-    size_t put = fwrite(MEM + buf, 1, n, f);
+    size_t put = fwrite(MEM_PTR(buf), 1, n, f);
     if (done)
         WD(done, (uint32_t)put);
     RET_STD(5, put == n);
@@ -1260,7 +1260,7 @@ static bool find_fill(KObject *o, uint32_t data)
         struct stat st;
         if (!vfs_lookup(guest, host, sizeof host) || stat(host, &st))
             continue;
-        memset(MEM + data, 0, 320);
+        memset(MEM_PTR(data), 0, 320);
         WD(data, S_ISDIR(st.st_mode) ? 0x10 : 0x80);
         uint64_t ft = (uint64_t)st.st_mtime * 10000000ull + 116444736000000000ull;
         for (int k = 0; k < 3; k++) {
@@ -1269,7 +1269,7 @@ static bool find_fill(KObject *o, uint32_t data)
         }
         WD(data + 32, (uint32_t)((uint64_t)st.st_size >> 32));
         WD(data + 28, (uint32_t)st.st_size);
-        snprintf((char *)MEM + data + 44, 260, "%s", name);
+        snprintf((char *)MEM_PTR(data) + 44, 260, "%s", name);
         return true;
     }
     return false;
@@ -1405,7 +1405,7 @@ static long tz_bias_minutes(void)
 
 static void k_GetTimeZoneInformation(void)
 {
-    memset(MEM + ARG(0), 0, 172);
+    memset(MEM_PTR(ARG(0)), 0, 172);
     WD(ARG(0), (uint32_t)(int32_t)tz_bias_minutes());
     RET_STD(1, 0);              /* TIME_ZONE_ID_UNKNOWN */
 }
@@ -1464,7 +1464,7 @@ static void k_GetOEMCP(void) { RET_STD(0, 850); }
 static void k_GetCPInfo(void)
 {
     uint32_t p = ARG(1);
-    memset(MEM + p, 0, 20);
+    memset(MEM_PTR(p), 0, 20);
     WD(p, 1);                   /* MaxCharSize */
     WB(p + 4, '?');
     RET_STD(2, 1);
@@ -1656,7 +1656,7 @@ static void k_GetLocaleInfoA(void)
         return;
     }
     if (n != 0)
-        memcpy(MEM + out, v, len);
+        memcpy(MEM_PTR(out), v, len);
     RET_STD(4, len);
 }
 

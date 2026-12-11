@@ -555,7 +555,7 @@ static void g_TextOutA(void)
     GdiObject *dc = gdi_get(ARG(0), G_DC, "TextOutA");
     GdiObject *f = gdi_get(dc->font, G_FONT, "TextOutA");
     int x = (int)ARG(1), y = (int)ARG(2), n = (int)ARG(4);
-    const uint8_t *s = MEM + ARG(3);
+    const uint8_t *s = MEM_PTR(ARG(3));
     int w = text_width(f, s, (size_t)n);
     if ((dc->text_align & 6) == 6)
         x -= w / 2;
@@ -575,7 +575,7 @@ static void g_GetTextExtentPoint32A(void)
 {
     GdiObject *dc = gdi_get(ARG(0), G_DC, "GetTextExtentPoint32A");
     GdiObject *f = gdi_get(dc->font, G_FONT, "GetTextExtentPoint32A");
-    WD(ARG(3), (uint32_t)text_width(f, MEM + ARG(1), ARG(2)));
+    WD(ARG(3), (uint32_t)text_width(f, MEM_PTR(ARG(1)), ARG(2)));
     WD(ARG(3) + 4, (uint32_t)(f->ascent + f->descent));
     RET_STD(4, 1);
 }

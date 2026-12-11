@@ -72,20 +72,20 @@ static uint32_t with_additions(uint32_t set)
         return 0;
     uint32_t n = RW(menu + DIALOG_CONTROLS), end = menu + DIALOG_HEAD + n * CONTROL - set;
     uint32_t copy = guest_alloc(size + ADDED * CONTROL);
-    memcpy(MEM + copy, MEM + set, end);
-    memcpy(MEM + copy + end + ADDED * CONTROL, MEM + set + end, size - end);
+    memcpy(MEM_PTR(copy), MEM_PTR(set), end);
+    memcpy(MEM_PTR(copy) + end + ADDED * CONTROL, MEM_PTR(set) + end, size - end);
     WD(copy + SET_SIZE, size + ADDED * CONTROL);
     for (uint32_t i = 0; i < count; i++)
         if (RD(copy + SET_OFFSETS + 4 * i) >= end)
             WD(copy + SET_OFFSETS + 4 * i, RD(copy + SET_OFFSETS + 4 * i) + ADDED * CONTROL);
     uint32_t c = copy + end;
-    memcpy(MEM + c, MEM + copyright, CONTROL);
+    memcpy(MEM_PTR(c), MEM_PTR(copyright), CONTROL);
     line_id = last + 1;
     WW(c + C_ID, line_id);
     WW(c + C_Y, RW(copyright + C_Y) - RW(copyright + C_H));
     /* the copyright's own width cuts the English line */
     WW(c + C_W, LINE_RIGHT - RW(copyright + C_X));
-    memcpy(MEM + c + CONTROL, MEM + button, CONTROL);
+    memcpy(MEM_PTR(c) + CONTROL, MEM_PTR(button), CONTROL);
     patches_id = last + 2;
     WW(c + CONTROL + C_ID, patches_id);
     for (uint32_t k = 0; k < ADDED; k++) {
@@ -127,7 +127,7 @@ static uint32_t guest_text(uint32_t *buffer, size_t room, const char *s)
 {
     if (!*buffer)
         *buffer = guest_alloc((uint32_t)room);
-    snprintf((char *)(MEM + *buffer), room, "%s", s);
+    snprintf((char *)MEM_PTR(*buffer), room, "%s", s);
     return *buffer;
 }
 

@@ -21,7 +21,7 @@ static void set_chain_head(uint32_t f) { WD(current_teb(), f); }
 /* CONTEXT of the moment the native function returns to its caller */
 static void save_context(uint32_t ctx, uint32_t eip, uint32_t esp)
 {
-    memset(MEM + ctx, 0, CONTEXT_SIZE);
+    memset(MEM_PTR(ctx), 0, CONTEXT_SIZE);
     WD(ctx + 0x00, 0x0001003fu);    /* CONTEXT_ALL for i386 */
     WD(ctx + 0x9c, EDI);
     WD(ctx + 0xa0, ESI);
@@ -86,7 +86,7 @@ static void s_RaiseException(void)
         nargs = 15;
     uint32_t ctx = (ESP - 0x40 - CONTEXT_SIZE) & ~15u, record = ctx - RECORD_SIZE, disp = record - 16;
     save_context(ctx, ret, caller_esp);
-    memset(MEM + record, 0, RECORD_SIZE);
+    memset(MEM_PTR(record), 0, RECORD_SIZE);
     WD(record, code);
     WD(record + 4, flags & EXCEPTION_NONCONTINUABLE);
     WD(record + 12, ret);
@@ -123,7 +123,7 @@ static void s_RtlUnwind(void)
     uint32_t ctx = (ESP - 0x40 - CONTEXT_SIZE) & ~15u, own = ctx - RECORD_SIZE, disp = own - 16;
     save_context(ctx, ret, caller_esp);
     if (!record) {
-        memset(MEM + own, 0, RECORD_SIZE);
+        memset(MEM_PTR(own), 0, RECORD_SIZE);
         WD(own, STATUS_UNWIND);
         WD(own + 12, ret);
         record = own;

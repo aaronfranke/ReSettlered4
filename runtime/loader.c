@@ -210,7 +210,7 @@ static void map_module(const ModuleInfo *info)
     if (pe->size_of_image != info->size)
         fatal("%s: image size 0x%x, the translation expects 0x%x", path, pe->size_of_image, info->size);
     mem_commit(info->base, info->size);
-    if (!pe_map(pe, MEM + info->base, info->base, err, sizeof err))
+    if (!pe_map(pe, MEM_PTR(info->base), info->base, err, sizeof err))
         fatal("%s: %s", path, err);
     m->pe = pe;
     nloaded++;

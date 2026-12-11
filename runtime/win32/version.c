@@ -44,7 +44,7 @@ static void v_GetFileVersionInfoA(void)
         RET_STD(4, 0);
         return;
     }
-    memcpy(MEM + data, MEM + res, size < len ? size : len);
+    memcpy(MEM_PTR(data), MEM_PTR(res), size < len ? size : len);
     RET_STD(4, 1);
 }
 

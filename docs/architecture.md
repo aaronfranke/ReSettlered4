@@ -137,6 +137,10 @@ All guest memory is one 4 GiB reservation at host address
 0x100000000000, so a guest address `a` is `MEM + a` and generated code
 needs no translation table.
 
+A 32-bit host has no room for 4 GiB. There the table `rt_mem_pages` holds
+where each 64 KiB of guest memory is kept. `MEM_PTR(a)` gives the host
+address of `a` on both.
+
 | Guest range | Use |
 |---|---|
 | 0x00100000..0x00200000 | main thread stack (`ESP` starts at 0x001ffff0) |

@@ -8,7 +8,7 @@ ReSettlered IV and of the libraries built into it, with the changes made to
 them, is at https://github.com/fthomys/ReSettlered4
 
 The gcc/ folder (Windows, Linux) contains GCC, GNU binutils and the
-libraries they need; the clang/ folder (macOS) clang and lld of LLVM
+libraries they need; the clang/ folder (macOS, arm64 Windows) clang and lld of LLVM
 (Apache License 2.0 with LLVM exceptions) and the libraries they need,
 with their sources and notices in licenses/clang.
 See gcc/sources.txt in this directory for the packaged versions and their

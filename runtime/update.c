@@ -39,7 +39,9 @@
 
 #define API "https://api.github.com/repos/fthomys/ReSettlered4"
 
-#if defined(_WIN32)
+#if defined(_WIN32) && defined(__aarch64__)
+#define ASSET_SUFFIX "-windows-arm64-setup.exe"
+#elif defined(_WIN32)
 #define ASSET_SUFFIX "-windows-x86_64-setup.exe"
 #elif defined(__APPLE__) && defined(__aarch64__)
 #define ASSET_SUFFIX "-macos-arm64.dmg"
@@ -85,7 +87,9 @@ static void program_folder(char *out, size_t n)
 
 static const char *asset_suffix(void)
 {
-#if defined(_WIN32)
+#if defined(_WIN32) && defined(__aarch64__)
+    return "-windows-arm64-setup.exe";
+#elif defined(_WIN32)
     return "-windows-x86_64-setup.exe";
 #elif defined(__APPLE__) && defined(__aarch64__)
     return "-macos-arm64.dmg";

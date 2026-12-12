@@ -37,12 +37,14 @@ deletes the link and leaves the game alone.
 make                  # the recompiler, gen/ from the game, build/resettlered4 (all cores)
 make GAME=/other/copy # another copy of the game (paths without spaces)
 make tcc              # build/resettlered4-tcc, the launcher program
+make objects          # all of the program but the game's code, without the game (the CI's x86_32 build)
 make shaders          # runtime/shaders/ into runtime/gpu_shaders.h (committed)
 make test             # tests/: guest memory, threads, child processes, file names outside ASCII
 make dist             # the package for this system in dist/ (tools/package.sh)
 make clean            # build/
 make clean-gen        # gen/
 tools/gcc-bundle.sh build/gcc                              # gcc beside the TinyCC program, for the hot module
+tools/clang-bundle.sh build/clang                          # clang instead (macOS, MSYS2's CLANG environments)
 tools/hot-module.sh gen build/tcc resettlered4-tcc.exe     # the hot module by hand, for runs with --gen gen
 ```
 
@@ -59,15 +61,17 @@ end it. Link a check program instead:
 
 ### Packages
 
-`make dist` bundles the host's GCC and binutils (clang on macOS), records
-their sources in `licenses/gcc/`, and links a small module with them
+`make dist` bundles the host's GCC and binutils (clang and lld on macOS
+and in MSYS2's CLANGARM64, which has no GCC), records their sources in
+`licenses/gcc/` or `licenses/clang/`, and links a small module with them
 before archiving. Set `GCC=gcc-11` for the compiler the Ubuntu CI uses.
 On macOS `LLVM_PREFIX` and `LLD_PREFIX` take clang and lld from another
 keg than Homebrew's `llvm` and `lld`, as the Intel CI does
 ([launcher.md](launcher.md#packages-and-ci)).
 The Windows installer is made from `dist/ReSettlered4` by Inno Setup 6.7
 or newer: `ISCC /DVersion=VERSION /DSource=..\..\dist\ReSettlered4
-/DOutput=..\..\dist installer.iss` in `packaging/windows`.
+/DOutput=..\..\dist installer.iss` in `packaging/windows`, with
+`/DArch=arm64` for the arm64 package.
 
 An x86-64 Linux with qemu-user in binfmt builds and runs the aarch64
 package in `podman run --arch arm64 ubuntu:22.04`, slowly. An AppImage

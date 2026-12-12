@@ -73,12 +73,14 @@ bool module_translate(const char *game, const char *gen_dir, char *err, size_t e
 /* modules translated so far, and of how many (0 until the translator says), while
  * module_translate runs on another thread */
 int module_translate_progress(int *total);
-/* The hot module (gen/hot/): wanted when gcc ships with the program and gen_dir has no current
- * module and no failed build of the same code; built on three quarters of the cores. */
+/* The hot module (gen/hot/): wanted when a compiler ships with the program and gen_dir has no
+ * current module and no failed build of the same code; built on three quarters of the cores. */
 bool module_hot_wanted(const char *gen_dir);
 bool module_build_hot(const char *gen_dir, char *err, size_t errsz);
 /* files compiled so far, and of how many, while module_build_hot runs on another thread */
 int module_hot_progress(int *total);
+/* the compiler's name for the player: GCC or Clang */
+const char *module_hot_compiler(void);
 
 int recomplauncher_prepare(const char *data, const char *input);
 

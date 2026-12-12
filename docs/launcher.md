@@ -11,7 +11,7 @@ II's launcher is the model (`../ReSettlered`, `docs/launcher.md` there).
 | Runtime (Win32, DirectX, sound, input), recompiler (C, with Capstone), libtcc | `gen/`, the translated modules |
 | Launcher window, fonts | `gen/hot/`, the optimized module |
 | Patches, configs, headers (addresses, no game bytes) | `game/`, when unpacked from GOG's installer |
-| GCC and binutils (Windows, Linux) or clang and lld (macOS) | |
+| GCC and binutils (Windows on x86_64, Linux) or clang and lld (macOS, Windows on arm64) | |
 
 Nothing made from the game is distributed.
 
@@ -158,13 +158,18 @@ while the game is played.
 - The hot lists are measured with `--profile`, kept per module in the
   configs (`"hot"`), with every function they jump into
   ([development.md](development.md#measuring)).
-- gcc runs with `-nostdinc` (TinyCC's headers) and `-nostdlib` at `-O1`.
-  On Windows the module imports the runtime from the program and the C
-  functions from `ucrtbase.dll` through import libraries `dlltool` makes
-  from `exports[]` in `module_tcc.c`; its entry point is in `link.c`. On
-  Linux the program exports its symbols with `-rdynamic`.
-- On Windows gcc starts through `host_run_hidden` (`CREATE_NO_WINDOW`), so
-  no console window opens per file.
+- The compiler runs with `-nostdinc` (TinyCC's headers) and `-nostdlib` at
+  `-O1`. On Windows the module imports the runtime from the program and
+  the C functions from `ucrtbase.dll` through import libraries `dlltool`
+  (`llvm-dlltool` beside clang) makes from `exports[]` in `module_tcc.c`;
+  its entry point is in `link.c`. On Linux the program exports its
+  symbols with `-rdynamic`.
+- On Windows the compiler starts through `host_run_hidden`
+  (`CREATE_NO_WINDOW`), so no console window opens per file.
+- The package for arm64 Windows brings MSYS2's clang, ld.lld and
+  `llvm-dlltool` (`tools/clang-bundle.sh`), as MSYS2 has no gcc for arm64.
+  On Windows the program takes `gcc/` or `clang/`, whichever lies beside
+  it.
 - macOS brings Homebrew's clang and ld64.lld (`tools/clang-bundle.sh`),
   linked with `-undefined dynamic_lookup` against a `libSystem.tbd` stub
   the program writes, since a Mac without Apple's tools has no SDK.
@@ -184,6 +189,14 @@ with a hyphen (`v0.2.0-rc1`) a pre-release. Each package build compiles
 and links a small module with the bundled compiler before archiving.
 Every job stops after 20 minutes.
 
+| Windows job | What it does |
+|---|---|
+| `windows-x86_64` | `make tcc` in MSYS2's UCRT64, `tools/package.sh` with gcc, the installer |
+| `windows-x86_32` | SDL3 from `sdl3/` and the program's code with MinGW-Builds' GCC (`make objects`), `make test`; no package, as x86_32 has no launcher |
+| `windows-arm64` | `make tcc` and `make test` in MSYS2's CLANGARM64 on `windows-11-arm`, `tools/package.sh` with clang, the installer (`/DArch=arm64`, after updating the image's older Inno Setup) |
+
+The release and the nightly wait for the jobs with packages only.
+
 `tools/release-notes.sh` writes a release's notes: the version's section
 of `CHANGELOG.md`, then `packaging/release-notes.md`, then GitHub's new
 contributors and its link to the commits. A tag whose version has no
@@ -194,11 +207,12 @@ hidden line naming the commit and its time, for the updates.
 
 | System | Package |
 |---|---|
-| Windows | an Inno Setup installer (`packaging/windows/installer.iss`) into `%LOCALAPPDATA%\Programs\ReSettlered4` without administrator rights, German or English, asking on uninstall before it deletes the data folder; and a zip. Both carry `gcc/`. |
+| Windows | an Inno Setup installer (`packaging/windows/installer.iss`) into `%LOCALAPPDATA%\Programs\ReSettlered4` without administrator rights, German or English, asking on uninstall before it deletes the data folder; and a zip. For x86_64 both carry `gcc/`, for arm64 `clang/`. |
 | Linux | an AppImage (`packaging/linux/resettlered4.desktop`) and a tar.gz with SDL3 in `lib/`, for x86_64 (`ubuntu-22.04`) and aarch64 (`ubuntu-22.04-arm`), with GCC 11 |
 | macOS | `ReSettlered4.app` in a DMG and zip for arm64 (`macos-15`) and x86_64 (`macos-15-intel`): `tcc/` and `version.txt` in `Contents/Resources`, SDL3 (for macOS 11) in `Contents/Frameworks`, `clang/`, signed ad hoc. Homebrew builds no bottles for Intel any more, so the Intel job takes clang and lld from the runner image's `llvm@18` instead of installing `llvm` and `lld` |
 
-`licenses/gcc/sources.txt` records the exact compiler sources; notices
+`licenses/gcc/sources.txt` (`licenses/clang/` on arm64 Windows) records
+the exact compiler sources; notices
 come from the installed packages or MSYS2's source archives.
 
 ## Updates

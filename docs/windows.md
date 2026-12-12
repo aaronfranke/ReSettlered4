@@ -1,8 +1,9 @@
 # Windows builds
 
-The program players get is the x86_64 one, built by GCC as
-[development.md](development.md#setup) says.
-`make` also takes other compilers, and builds for arm64, x86_32 and arm32.
+Players get the x86_64 program, built by GCC as
+[development.md](development.md#setup) says, and the arm64 one, built by
+Clang in MSYS2's CLANGARM64 on arm64 Windows ([Building](#building)).
+`make` also takes other compilers, and builds for x86_32 and arm32.
 Some of the builds run on [older Windows](#older-windows).
 
 ## Compilers
@@ -68,10 +69,12 @@ Each target has its own MSYS2 shell and packages:
 | x86_64 | x86_64 or arm64 Windows | UCRT64 | the Windows row of [Setup](development.md#setup) |
 | x86_32, arm32 | x86_64 Windows | UCRT64 | the Windows row of [Setup](development.md#setup) |
 | arm64 | x86_64 Windows | UCRT64 | the Windows row of [Setup](development.md#setup), and `mingw-w64-clang-aarch64-sdl3` |
-| arm64 | arm64 Windows | CLANGARM64 | `pacman -S --needed make git diffutils mingw-w64-clang-aarch64-pkgconf mingw-w64-clang-aarch64-sdl3 mingw-w64-clang-aarch64-python` |
+| arm64 | arm64 Windows | CLANGARM64 | `pacman -S --needed make git zip diffutils mingw-w64-clang-aarch64-clang mingw-w64-clang-aarch64-pkgconf mingw-w64-clang-aarch64-sdl3 mingw-w64-clang-aarch64-python` |
 
 `make MINGW=...` builds into a folder of its own, such as
-`build/llvm-arm64`, and cannot make packages (`make dist`).
+`build/llvm-arm64`, and cannot make packages (`make dist`). The arm64
+package comes from `make dist` in CLANGARM64, with clang for the hot
+module, as MSYS2 has no GCC for arm64.
 
 ### Visual Studio's Clang
 
@@ -107,7 +110,6 @@ cmake --build sdl3-arm32 --target install
 | Target | What it lacks |
 |---|---|
 | x86_32, arm32 | The launcher and packages, as the bundled TinyCC compiles for 64-bit processors only. |
-| arm64 | A package and the hot module, so TinyCC compiles all of the launcher's game code. Windows 11 on arm64 also runs the x86_64 build, emulated. |
 | x86_64 on Windows 7 | Direct3D 12, so without a Vulkan driver the game draws in software. Builds with UCRT, as MSYS2's GCC makes them, need Microsoft's update KB2999226 there. |
 
 ## Older Windows

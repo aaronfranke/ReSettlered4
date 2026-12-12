@@ -955,13 +955,6 @@ static void page_welcome(bool *quit)
         open_dialog(true);
 }
 
-/* the compiler the package brings for the hot module (module_tcc.c) */
-#ifdef __APPLE__
-#define HOT_COMPILER "Clang"
-#else
-#define HOT_COMPILER "GCC"
-#endif
-
 static void clock_text(char *out, size_t n, long long seconds)
 {
     snprintf(out, n, "%lld:%02lld", seconds / 60, seconds % 60);
@@ -995,7 +988,7 @@ static void page_translate(void)
         snprintf(text, sizeof text, tr(T_UNPACK_TEXT), SDL_GetAtomicInt(&work.unpacked_mb),
                  SDL_GetAtomicInt(&work.unpack_mb));
     else if (compiling)
-        snprintf(text, sizeof text, tr(T_HOT_TEXT), HOT_COMPILER, done, total);
+        snprintf(text, sizeof text, tr(T_HOT_TEXT), module_hot_compiler(), done, total);
     else
         snprintf(text, sizeof text, "%s", tr(T_TRANSLATE_TEXT));
     /* the scroll keeps its size from one step to the next where it can */

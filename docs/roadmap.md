@@ -43,9 +43,9 @@ translates and compiles it. TinyCC alone is too slow for the game's
 renderer: a frame at 1280x1024 took 50 ms against gcc's 11.8 ms, and a
 full `-O1` build of `gen/` costs about 5.5 minutes of CPU time. So the
 launcher's translation step has the compiler in the package (gcc on
-Windows and Linux, clang on macOS) compile the hot functions (`"hot"` in
-the configs, `gen/hot/`) on three quarters of the cores, and TinyCC
-compiles the rest at every start. No compiler runs while the game is
+x86_64 Windows and Linux, clang on macOS and arm64 Windows) compile the
+hot functions (`"hot"` in the configs, `gen/hot/`) on three quarters of
+the cores, and TinyCC compiles the rest at every start. No compiler runs while the game is
 played. Without that compiler or without a hot list everything runs on
 TinyCC.
 
@@ -189,6 +189,8 @@ card is usable or `software_render` is on.
       aarch64 (`make dist`); CI with the nightly pre-release and releases
       for `v*` tags
 - [x] Every CI job stops after 20 minutes (`timeout-minutes`)
+- [x] CI jobs for Windows x86_32 (SDL3 from `sdl3/`, `make objects`, the
+      tests, no package) and arm64
 - [x] Updates from the GitHub releases on the package's channel
       (`runtime/update.c`): the installer on Windows, `$APPIMAGE` or the
       tar.gz's folder replaced on Linux, the release's page otherwise.
@@ -215,7 +217,10 @@ card is usable or `software_render` is on.
 - [x] The game on Windows 95, 98, NT 4, 2000, XP, and XP x64
       ([windows.md](windows.md#older-windows))
 - [ ] Sound on Windows 95
-- [ ] A package for Windows on arm64, with the hot module and updates
+- [x] A package for Windows on arm64, installer and zip, with clang from
+      MSYS2's CLANGARM64 for the hot module and updates, built by the CI
+- [ ] The arm64 package on a real arm64 Windows device: setup, hot
+      module, play, an update
 - [x] The game on 32-bit Windows, without the launcher: x86_32, and arm32
       as far as the build ([windows.md](windows.md))
 - [ ] macOS

@@ -1,17 +1,49 @@
 #!/usr/bin/env bash
-# Copies the clang and ld64.lld the macOS package builds the hot module with into
-# OUT: Homebrew's llvm and lld with the libraries they load, in OUT/lib, found
-# through @loader_path. runtime/module_tcc.c runs them from the folder clang/
-# beside the program (Contents/Resources). LLVM's own release has no Intel build,
-# so both architectures take Homebrew's. LLVM_PREFIX and LLD_PREFIX name other
-# kegs, such as llvm@18, which holds lld as well.
+# Copies the clang and lld the package builds the hot module with into OUT;
+# runtime/module_tcc.c runs them from the folder clang/ beside the program.
+#
+# macOS: Homebrew's llvm and lld (clang, ld64.lld) with the libraries they load, in
+# OUT/lib, found through @loader_path (Contents/Resources). LLVM's own release has
+# no Intel build, so both architectures take Homebrew's. LLVM_PREFIX and LLD_PREFIX
+# name other kegs, such as llvm@18, which holds lld as well.
+# Windows: clang, ld.lld and llvm-dlltool of the MSYS2 shell's environment (CLANGARM64
+# on arm64, where MSYS2 has no gcc) with the DLLs they load, all in OUT/bin.
 #
 #   [LLVM_PREFIX=DIR] [LLD_PREFIX=DIR] tools/clang-bundle.sh OUT [LICENSES]
 set -euo pipefail
 
 out=${1:?usage: tools/clang-bundle.sh OUT [LICENSES]}
 licenses=${2:-}
-[ "$(uname -s)" = Darwin ] || { echo "clang-bundle.sh: macOS only" >&2; exit 1; }
+case "$(uname -s)" in
+    Darwin*) ;;
+    MINGW*|MSYS*|CYGWIN*)
+        bin=${MINGW_PREFIX:?clang-bundle.sh: run it in an MSYS2 shell such as CLANGARM64}/bin
+        rm -rf "$out"
+        mkdir -p "$out/bin"
+        todo=("$bin/clang.exe" "$bin/ld.lld.exe" "$bin/llvm-dlltool.exe")
+        cp "${todo[@]}" "$out/bin/"
+        shipped=("${todo[@]}")
+        # Windows finds a program's DLLs in its own folder; those Windows has itself are
+        # not in MSYS2's
+        while [ ${#todo[@]} -gt 0 ]; do
+            file=${todo[0]}
+            todo=("${todo[@]:1}")
+            for name in $(objdump -p "$file" | awk '/DLL Name:/ {print $3}' | tr -d '\r'); do
+                if [ -e "$bin/$name" ] && [ ! -e "$out/bin/$name" ]; then
+                    cp "$bin/$name" "$out/bin/"
+                    todo+=("$bin/$name")
+                    shipped+=("$bin/$name")
+                fi
+            done
+        done
+        if [ -n "$licenses" ]; then
+            "$(dirname "$0")/gcc-licenses.sh" windows "$licenses" "${shipped[@]}"
+        fi
+        echo "clang-bundle.sh: $(du -sh "$out" | cut -f1) in $out"
+        exit 0
+        ;;
+    *) echo "clang-bundle.sh: not for $(uname -s)" >&2; exit 1 ;;
+esac
 llvm=${LLVM_PREFIX:-$(brew --prefix llvm)}
 lld=${LLD_PREFIX:-$(brew --prefix lld)}
 rm -rf "$out"

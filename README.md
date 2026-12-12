@@ -15,7 +15,7 @@
   <a href="https://github.com/fthomys/ReSettlered4/releases"><img alt="All downloads" src="https://img.shields.io/github/downloads/fthomys/ReSettlered4/total?label=all%20downloads&labelColor=341804&color=FBC433"></a>
   <a href="https://github.com/fthomys/ReSettlered4/releases/tag/nightly"><img alt="Date of the nightly build" src="https://img.shields.io/github/release-date-pre/fthomys/ReSettlered4?label=nightly&labelColor=341804&color=FBC433"></a>
   <br>
-  <img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%2F11-FBC433?labelColor=341804">
+  <img alt="Platform: Windows 10 and 11 on x86-64 and arm64" src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x86--64%20%2F%20arm64-FBC433?labelColor=341804">
   <img alt="Platform: Linux on x86-64 and arm64" src="https://img.shields.io/badge/platform-Linux%20x86--64%20%2F%20arm64-FBC433?labelColor=341804&logo=linux&logoColor=white">
   <img alt="Platform: macOS on Apple Silicon" src="https://img.shields.io/badge/platform-macOS%20arm64-FBC433?labelColor=341804&logo=apple&logoColor=white">
   <br>
@@ -89,8 +89,8 @@
   itself, so Linux and macOS need no Windows. A copy Heroic or Lutris
   installed is offered first. An installed game is only read.
 - It translates the game on your computer, and a bundled compiler (GCC on
-  Windows and Linux, clang on macOS) builds the parts that run most
-  often. A bar shows how long that still takes.
+  Windows and Linux, clang on macOS and Arm Windows) builds the parts
+  that run most often. A bar shows how long that still takes.
 - It looks for updates on GitHub, on the channel the package came from
   (releases or nightly).
 - Its pages are the game's own menus, put together from the pictures of
@@ -108,7 +108,8 @@ installer. After setup, press **Play** to open the game directly. See
 [RecompLauncher](docs/launcher.md#recomplauncher) for the data folder and packages.
 
 ### Windows
-1. Download `ReSettlered4-<version>-windows-x86_64-setup.exe` from the
+1. Download `ReSettlered4-<version>-windows-x86_64-setup.exe`
+   (`-windows-arm64-setup.exe` on an arm64 device) from the
    [latest release](https://github.com/fthomys/ReSettlered4/releases/latest)
    and run it. If SmartScreen warns, choose **More info**, then **Run
    anyway**.
@@ -122,7 +123,7 @@ opens the release's page.
 
 ### Linux
 1. Download `ReSettlered4-<version>-linux-x86_64.AppImage`
-   (`-linux-aarch64` on an ARM machine), make it executable (`chmod +x`)
+   (`-linux-aarch64` on an arm64 machine), make it executable (`chmod +x`)
    and start it. Or unpack the `.tar.gz` and start `resettlered4` in it.
 2. Choose your game folder or GOG's offline installer, then press
    **Play**.

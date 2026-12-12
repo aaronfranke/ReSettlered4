@@ -51,6 +51,11 @@ int module_hot_progress(int *total)
     return 0;
 }
 
+const char *module_hot_compiler(void)
+{
+    return "GCC";
+}
+
 bool module_translate(const char *game, const char *gen_dir, char *err, size_t errsz)
 {
     (void)game;

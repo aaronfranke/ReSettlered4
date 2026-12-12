@@ -1,5 +1,6 @@
 ; The Windows installer, built by Inno Setup from the folder tools/package.sh made:
 ;   ISCC /DVersion=v0.1.0 /DSource=dist\ReSettlered4 /DOutput=dist installer.iss
+; /DArch=arm64 for the package of arm64 Windows, x86_64 without it.
 ; Per user without administrator rights, in German or English after the Windows
 ; display language; uninstalling asks before it deletes the data folder.
 #if VER < EncodeVer(6, 7, 0)
@@ -13,6 +14,14 @@
 #endif
 #ifndef Output
   #define Output "..\..\dist"
+#endif
+#ifndef Arch
+  #define Arch "x86_64"
+#endif
+#if Arch == "arm64"
+  #define Architectures "arm64"
+#else
+  #define Architectures "x64compatible"
 #endif
 
 [Setup]
@@ -32,10 +41,10 @@ DisableReadyPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=commandline
 ShowLanguageDialog=auto
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#Architectures}
+ArchitecturesInstallIn64BitMode={#Architectures}
 OutputDir={#Output}
-OutputBaseFilename=ReSettlered4-{#Version}-windows-x86_64-setup
+OutputBaseFilename=ReSettlered4-{#Version}-windows-{#Arch}-setup
 SetupIconFile=..\..\assets\icon.ico
 UninstallDisplayIcon={app}\ReSettlered4.exe
 Compression=lzma2

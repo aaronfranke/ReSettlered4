@@ -4,8 +4,9 @@
 #
 #   tools/package.sh VERSION [OUTDIR]
 #
-#   Windows  OUTDIR/ReSettlered4/ and OUTDIR/ReSettlered4-VERSION-windows-x86_64.zip
-#            (MSYS2 UCRT64); Inno Setup makes the installer from the folder
+#   Windows  OUTDIR/ReSettlered4/ and OUTDIR/ReSettlered4-VERSION-windows-ARCH.zip:
+#            x86_64 from MSYS2's UCRT64 with gcc for the hot module, arm64 from
+#            CLANGARM64 with clang; Inno Setup makes the installer from the folder
 #            (packaging/windows/installer.iss)
 #   Linux    OUTDIR/ReSettlered4-VERSION-linux-ARCH.AppImage and .tar.gz (x86_64
 #            or aarch64; appimagetool from $APPIMAGETOOL or the PATH)
@@ -94,8 +95,8 @@ bundle_gcc() (
         -o "hot.$suffix" hot.o "${link_flags[@]}"
 )
 
-# the hot module's compiler on macOS (tools/clang-bundle.sh), tried on a module that calls
-# into the program as the real one does
+# the hot module's compiler on macOS and in MSYS2's CLANG environments
+# (tools/clang-bundle.sh), tried on a module that calls into the program as the real one does
 bundle_clang() (
     local dir=$1 bin=$1/clang/bin smoke
     "$root/tools/clang-bundle.sh" "$dir/clang" "$dir/licenses/clang"
@@ -103,6 +104,17 @@ bundle_clang() (
     trap 'rm -rf "$smoke"' EXIT
     cd "$smoke"
     printf 'extern int rt_smoke(void);\nint hot_smoke(void) { return rt_smoke() + 42; }\n' > hot.c
+    if [ "$system" = windows ]; then
+        # the program's functions come from an import library, as module_tcc.c makes it
+        printf 'int DllMainCRTStartup(void) { return 1; }\n' >> hot.c
+        printf 'EXPORTS\nrt_smoke\n' > program.def
+        PATH="$bin" "$bin/llvm-dlltool.exe" -m "$dlltool_machine" -D ReSettlered4.exe -d program.def \
+            -l program.a
+        PATH="$bin" "$bin/clang.exe" -nostdinc -O1 -c hot.c -o hot.o
+        PATH="$bin" "$bin/clang.exe" -nostdlib -shared -fuse-ld=lld -Wl,-e,DllMainCRTStartup \
+            -o hot.dll hot.o program.a
+        return
+    fi
     "$bin/clang" -isysroot "$dir/tcc" -nostdinc -O1 -fPIC -c hot.c -o hot.o
     # the libSystem stub module_tcc.c writes
     printf -- "--- !tapi-tbd\ntbd-version: 4\ntargets: [ x86_64-macos, arm64-macos ]\n%s\n%s\n...\n" \
@@ -113,6 +125,11 @@ bundle_clang() (
 
 case $system in
 windows)
+    # the processor of MSYS2's environment: CLANGARM64 builds for arm64
+    case ${MSYSTEM_CARCH:-x86_64} in
+        aarch64) arch=arm64 dlltool_machine=arm64 ;;
+        *) arch=x86_64 dlltool_machine=i386:x86-64 ;;
+    esac
     dir=$out/ReSettlered4
     rm -rf "$dir"
     mkdir -p "$dir"
@@ -139,9 +156,13 @@ windows)
     if [ -e "$dir/libiconv-2.dll" ]; then
         cp "${MINGW_PREFIX:-/ucrt64}/share/licenses/libiconv/COPYING.LIB" "$dir/licenses/libiconv-LGPL-2.1.txt"
     fi
-    bundle_gcc "$dir"
+    # MSYS2 has gcc for x86_64 only; its CLANG environments bring clang
+    case ${MSYSTEM:-UCRT64} in
+        CLANG*) bundle_clang "$dir" ;;
+        *) bundle_gcc "$dir" ;;
+    esac
     readme "$dir/README.txt"
-    zipfile=ReSettlered4-$version-windows-x86_64.zip
+    zipfile=ReSettlered4-$version-windows-$arch.zip
     rm -f "$out/$zipfile"
     # MSYS2 has no zip unless installed; Windows' own tar (bsdtar) writes one
     if command -v zip >/dev/null; then

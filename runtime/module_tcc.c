@@ -336,21 +336,29 @@ static GuestFn hot_fn(const HotModule *hot, uint32_t addr)
 #define EXE_SUFFIX ""
 #endif
 
-/* the gcc shipped next to the program (tools/gcc-bundle.sh) */
-/* the compiler the package brings for the hot module: gcc, on macOS clang with ld64.lld
+/* the compiler the package brings for the hot module, in the folder of its name: gcc, or
+ * clang with lld on macOS and where MSYS2 has no gcc, as on arm64 Windows
  * (tools/gcc-bundle.sh, tools/clang-bundle.sh) */
 #ifdef __APPLE__
-#define CC_NAME "clang"
+static const char *const compilers[] = {"clang"};
+#elif defined(_WIN32)
+static const char *const compilers[] = {"gcc", "clang"};
 #else
-#define CC_NAME "gcc"
+static const char *const compilers[] = {"gcc"};
 #endif
 
-static bool compiler_here(char *bin, size_t n)
+/* the name of the compiler the package brings, and its folder in bin; NULL if it has none */
+static const char *compiler_here(char *bin, size_t n)
 {
-    snprintf(bin, n, "%s" CC_NAME "/bin/", SDL_GetBasePath());
-    char path[1200];
-    snprintf(path, sizeof path, "%s" CC_NAME EXE_SUFFIX, bin);
-    return exists(path);
+    for (size_t i = 0; i < sizeof compilers / sizeof compilers[0]; i++) {
+        snprintf(bin, n, "%s%s/bin/", SDL_GetBasePath(), compilers[i]);
+        char path[1200];
+        snprintf(path, sizeof path, "%s%s" EXE_SUFFIX, bin, compilers[i]);
+        if (exists(path)) {
+            return compilers[i];
+        }
+    }
+    return NULL;
 }
 
 bool module_hot_wanted(const char *gen)
@@ -372,16 +380,36 @@ int module_hot_progress(int *total)
     return SDL_GetAtomicInt(&hot_done);
 }
 
+const char *module_hot_compiler(void)
+{
+    /* asked every frame while the module is built, which looks only once */
+    static const char *shown;
+    if (!shown) {
+        char bin[1100];
+        const char *name = compiler_here(bin, sizeof bin);
+        shown = name && !strcmp(name, "clang") ? "Clang" : "GCC";
+    }
+    return shown;
+}
+
 /* Runs a program to its end; its output goes to the log, the last line into err. */
 static bool run(const char *const *args, char *err, size_t errsz)
 {
     size_t n = 0;
     int code = -1;
 #ifdef _WIN32
-    /* cc1 sits deeper than gcc/bin, where the toolchain's DLLs are; started through SDL,
-     * every gcc would open a console window */
+    /* the toolchain's DLLs are in the tool's own folder, and gcc's cc1 sits deeper; started
+     * through SDL, every gcc would open a console window */
     char bin[1200];
-    snprintf(bin, sizeof bin, "%sgcc\\bin", SDL_GetBasePath());
+    snprintf(bin, sizeof bin, "%s", args[0]);
+    for (char *p = bin; *p; p++) {
+        if (*p == '/') {
+            *p = '\\';
+        }
+    }
+    if (strrchr(bin, '\\')) {
+        *strrchr(bin, '\\') = 0;
+    }
     char *out;
     if (!host_run_hidden(args, bin, &out, &n, &code)) {
         snprintf(err, errsz, "cannot start %s: Windows error %d", args[0], code);
@@ -401,6 +429,12 @@ static bool run(const char *const *args, char *err, size_t errsz)
     char *out = SDL_ReadProcess(proc, &n, &code);
     SDL_DestroyProcess(proc);
 #endif
+    const char *tool = args[0];
+    for (const char *p = args[0]; *p; p++) {
+        if (*p == '/' || *p == '\\') {
+            tool = p + 1;
+        }
+    }
     /* line by line by hand: strtok is not for several threads */
     const char *last = "";
     for (char *p = out, *end = out ? out + n : NULL; p && p < end;) {
@@ -409,7 +443,7 @@ static bool run(const char *const *args, char *err, size_t errsz)
             nl++;
         *nl = 0;
         if (*p) {
-            rt_log("gcc: %s", p);
+            rt_log("%s: %s", tool, p);
             last = p;
         }
         p = nl + 1;
@@ -425,7 +459,7 @@ static bool run(const char *const *args, char *err, size_t errsz)
 }
 
 typedef struct {
-    const char *gen, *bin, *tcc;
+    const char *gen, *cc, *bin, *tcc;
     char **files;               /* in gen/hot */
     int nfiles;
     SDL_AtomicInt next, failed;
@@ -437,8 +471,8 @@ static int SDLCALL compile_files(void *data)
 {
     HotJob *j = data;
     for (int i; !SDL_GetAtomicInt(&j->failed) && (i = SDL_AddAtomicInt(&j->next, 1)) < j->nfiles;) {
-        char gcc[1200], b[1200], inc[1200], rt[1200], hot[2048], src[2048], obj[2048];
-        snprintf(gcc, sizeof gcc, "%s" CC_NAME EXE_SUFFIX, j->bin);
+        char cc[1200], b[1200], inc[1200], rt[1200], hot[2048], src[2048], obj[2048];
+        snprintf(cc, sizeof cc, "%s%s" EXE_SUFFIX, j->bin, j->cc);
         snprintf(b, sizeof b, "-B%s", j->bin);
         snprintf(inc, sizeof inc, "%s/include", j->tcc);
         snprintf(rt, sizeof rt, "-I%s/runtime", j->tcc);
@@ -448,7 +482,7 @@ static int SDLCALL compile_files(void *data)
         char gen_inc[2048];
         snprintf(gen_inc, sizeof gen_inc, "-I%s", j->gen);
         /* the flags of make's gen/ build, with TinyCC's headers: the module needs no C library's */
-        const char *args[] = {gcc, b, "-nostdinc", "-isystem", inc, "-O1", "-std=gnu11", "-fno-strict-aliasing",
+        const char *args[] = {cc, b, "-nostdinc", "-isystem", inc, "-O1", "-std=gnu11", "-fno-strict-aliasing",
                               "-fwrapv", "-w", "-DS4R_HOT_MODULE", gen_inc, hot, rt,
 #ifndef _WIN32
                               "-fPIC",
@@ -481,19 +515,26 @@ static bool write_text(const char *path, const char *text)
 }
 
 #ifdef _WIN32
-/* an import library for what the module takes from dll, by dlltool from a .def */
-static bool import_lib(const char *bin, const char *obj, const char *dll, const char *name, const char *def_text,
-                       char *err, size_t errsz)
+#ifdef __aarch64__
+#define DLLTOOL_MACHINE "arm64"
+#else
+#define DLLTOOL_MACHINE "i386:x86-64"
+#endif // __aarch64__
+
+/* an import library for what the module takes from dll, by dlltool (LLVM's beside clang)
+ * from a .def */
+static bool import_lib(const char *bin, bool clang, const char *obj, const char *dll, const char *name,
+                       const char *def_text, char *err, size_t errsz)
 {
     char def[2048], lib[2048], tool[1200];
     snprintf(def, sizeof def, "%s/%s.def", obj, name);
     snprintf(lib, sizeof lib, "%s/lib%s.a", obj, name);
-    snprintf(tool, sizeof tool, "%sdlltool.exe", bin);
+    snprintf(tool, sizeof tool, "%s%s", bin, clang ? "llvm-dlltool.exe" : "dlltool.exe");
     if (!write_text(def, def_text)) {
         snprintf(err, errsz, "cannot write %s", def);
         return false;
     }
-    const char *args[] = {tool, "-D", dll, "-d", def, "-l", lib, NULL};
+    const char *args[] = {tool, "-m", DLLTOOL_MACHINE, "-D", dll, "-d", def, "-l", lib, NULL};
     return run(args, err, errsz);
 }
 #endif
@@ -502,15 +543,17 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
 {
     uint64_t t0 = host_time_us();
     char bin[1100], tcc[1100], dir[2048], obj[2048], out[2048], tmp[2100];
-    if (!compiler_here(bin, sizeof bin)) {
-        snprintf(err, errsz, "no " CC_NAME " in %s" CC_NAME, SDL_GetBasePath());
+    const char *cc_name = compiler_here(bin, sizeof bin);
+    if (!cc_name) {
+        snprintf(err, errsz, "no compiler for the hot module in %s", SDL_GetBasePath());
         return false;
     }
+    bool clang = !strcmp(cc_name, "clang");
     snprintf(tcc, sizeof tcc, "%stcc", SDL_GetBasePath());
     snprintf(dir, sizeof dir, "%s/hot", gen);
     snprintf(obj, sizeof obj, "%s/hot/obj", gen);
     SDL_CreateDirectory(obj);
-    HotJob j = {.gen = gen, .bin = bin, .tcc = tcc};
+    HotJob j = {.gen = gen, .cc = cc_name, .bin = bin, .tcc = tcc};
     DIR *d = opendir(dir);
     if (!d) {
         snprintf(err, errsz, "cannot open %s", dir);
@@ -533,7 +576,7 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
     SDL_Thread *threads[64];
     jobs = jobs > 64 ? 64 : jobs;
     for (int i = 0; i < jobs; i++)
-        threads[i] = SDL_CreateThread(compile_files, "gcc", &j);
+        threads[i] = SDL_CreateThread(compile_files, cc_name, &j);
     for (int i = 0; i < jobs; i++)
         SDL_WaitThread(threads[i], NULL);
     SDL_DestroyMutex(j.lock);
@@ -545,17 +588,22 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
     snprintf(tmp, sizeof tmp, "%s.new", out);
     const char **args = calloc((size_t)j.nfiles + 16, sizeof *args);
     char **objs = calloc((size_t)j.nfiles, sizeof *objs);
-    char gcc[1200], b[1200];
-    snprintf(gcc, sizeof gcc, "%s" CC_NAME EXE_SUFFIX, bin);
+    char cc[1200], b[1200];
+    snprintf(cc, sizeof cc, "%s%s" EXE_SUFFIX, bin, cc_name);
     snprintf(b, sizeof b, "-B%s", bin);
     int na = 0;
-    args[na++] = gcc;
+    args[na++] = cc;
     args[na++] = b;
     args[na++] = "-nostdlib";
     args[na++] = "-shared";
+    if (clang) {
+        args[na++] = "-fuse-ld=lld";
+    } else {
+        /* the bundle has no LTO plugin */
+        args[na++] = "-fno-use-linker-plugin";
+    }
 #ifdef __APPLE__
     /* the program's functions are found when the module is loaded, as on Linux */
-    args[na++] = "-fuse-ld=lld";
     args[na++] = "-Wl,-undefined,dynamic_lookup";
     args[na++] = "-isysroot";
     args[na++] = tcc;
@@ -568,9 +616,6 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
                            "install-name: '/usr/lib/libSystem.B.dylib'\ncurrent-version: 1351\n...\n");
     args[na++] = system_dir;
     args[na++] = "-lSystem";
-#else
-    /* the bundle has no LTO plugin */
-    args[na++] = "-fno-use-linker-plugin";
 #endif
 #ifdef _WIN32
     args[na++] = "-Wl,-e,DllMainCRTStartup";
@@ -595,11 +640,11 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
         if (exports[i].use != FOR_TCC)
             len += (size_t)snprintf(def + len, cap - len, "%s%s\n", exports[i].name,
                                     exports[i].use == FOR_GEN_DATA ? " DATA" : "");
-    ok = ok && import_lib(bin, obj, self_name, "program", def, err, errsz);
+    ok = ok && import_lib(bin, clang, obj, self_name, "program", def, err, errsz);
     len = (size_t)snprintf(def, cap, "EXPORTS\n");
     for (size_t i = 0; i < sizeof crt_imports / sizeof crt_imports[0]; i++)
         len += (size_t)snprintf(def + len, cap - len, "%s\n", crt_imports[i]);
-    ok = ok && import_lib(bin, obj, "ucrtbase.dll", "crt", def, err, errsz);
+    ok = ok && import_lib(bin, clang, obj, "ucrtbase.dll", "crt", def, err, errsz);
     free(def);
     snprintf(prog_lib, sizeof prog_lib, "%s/libprogram.a", obj);
     snprintf(crt_lib, sizeof crt_lib, "%s/libcrt.a", obj);
@@ -627,7 +672,7 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
     free(stamp);
     SDL_SetAtomicInt(&hot_done, hot_total);
     if (ok)
-        rt_log(CC_NAME " compiled the hot functions into %s on %d cores in %llu ms", out, jobs,
+        rt_log("%s compiled the hot functions into %s on %d cores in %llu ms", cc_name, out, jobs,
                (unsigned long long)((host_time_us() - t0) / 1000));
     else
         rt_log("the hot module was not built, TinyCC compiles everything: %s", err);

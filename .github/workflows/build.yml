@@ -1,7 +1,8 @@
-# Builds the program for players on Windows, Linux and macOS (Linux and
-# macOS for x86_64 and arm64) and
+# Builds the program for players on Windows, Linux and macOS (each for
+# x86_64 and arm64) and
 # packs it with tools/package.sh: a Windows installer with a zip next to
-# it, a Linux AppImage and tar.gz, and a macOS DMG and zip. Every push to
+# it, a Linux AppImage and tar.gz, and a macOS DMG and zip. Windows on
+# x86_32 is built and tested without a package. Every push to
 # main replaces the pre-release "nightly" with the packages; a tag v*
 # (v0.1.0) makes a GitHub release. Its notes are made by
 # tools/release-notes.sh from the version's section of CHANGELOG.md and
@@ -23,7 +24,7 @@ concurrency:
 
 env:
   # SDL3 built from source on Linux and macOS, so the packages run on older
-  # systems than the runners' own
+  # systems than the runners' own, and for Windows 95 to 2000
   SDL_VERSION: 3.4.22
 
 jobs:
@@ -171,7 +172,7 @@ jobs:
           path: dist/ReSettlered4-${{ needs.version.outputs.version }}-macos-${{ matrix.arch }}.zip
           if-no-files-found: error
 
-  windows:
+  windows-x86_64:
     needs: version
     runs-on: windows-latest
     timeout-minutes: 20
@@ -225,9 +226,116 @@ jobs:
           path: dist/ReSettlered4-${{ needs.version.outputs.version }}-windows-x86_64.zip
           if-no-files-found: error
 
+  # Windows 95 to XP: SDL3 built for them from sdl3/, and the program's code compiled and
+  # tested with MinGW-Builds' GCC. x86_32 has no launcher, so there is no package.
+  windows-x86_32:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      MINGW_BUILDS: 16.2.0-rt_v14-rev1/i686-16.2.0-release-posix-dwarf-msvcrt-rt_v14-rev1.7z
+      MINGW_BUILDS_SHA256: 9773342cba88efe50e6f3ddd021ac6f1d9ac1957301705fe64def22f501f0dd4
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Line endings
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            curl git make p7zip
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-python
+      - id: deps-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/deps
+          key: windows-x86_32-${{ env.MINGW_BUILDS_SHA256 }}-sdl-${{ env.SDL_VERSION }}-${{ hashFiles('sdl3/**') }}
+      - name: MinGW-Builds and SDL3
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        run: |
+          deps=$(cygpath -m "$RUNNER_TEMP")/deps
+          sdl3=$(cygpath -m "$PWD")/sdl3
+          mkdir -p "$deps" && cd "$deps"
+          curl -fsSL -o mingw.7z "https://github.com/niXman/mingw-builds-binaries/releases/download/$MINGW_BUILDS"
+          echo "$MINGW_BUILDS_SHA256  mingw.7z" | sha256sum -c
+          7z x -bd mingw.7z > /dev/null
+          curl -fsSL -o sdl.tar.gz \
+            "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz"
+          tar xf sdl.tar.gz
+          gcc=$deps/mingw32/bin
+          cmake -S "SDL3-$SDL_VERSION" -B sdl-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER="$gcc/gcc.exe" -DCMAKE_CXX_COMPILER="$gcc/g++.exe" \
+            -DCMAKE_RC_COMPILER="$gcc/windres.exe" -DCMAKE_INSTALL_PREFIX="$deps/sdl3" \
+            -DCMAKE_PROJECT_SDL3_INCLUDE="$sdl3/SDLOldWindows.cmake"
+          cmake --build sdl-build --target install
+          rm -rf mingw.7z sdl.tar.gz sdl-build "SDL3-$SDL_VERSION"
+      - name: Build and test
+        run: |
+          git config --global --add safe.directory "$(pwd)"
+          deps=$(cygpath -m "$RUNNER_TEMP")/deps
+          export MINGW_GCC_X86_32_PREFIX=$deps/mingw32 SDL3_X86_32_PREFIX=$deps/sdl3
+          make -j"$(nproc)" MINGW=gcc-x86_32 objects test
+
+  # Windows 10 and 11 on arm64, packed as for x86_64 but with clang for the hot module:
+  # MSYS2 has no gcc for arm64
+  windows-arm64:
+    needs: version
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Line endings
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANGARM64
+          update: true
+          install: >-
+            curl git make diffutils zip zstd
+            mingw-w64-clang-aarch64-clang
+            mingw-w64-clang-aarch64-pkgconf
+            mingw-w64-clang-aarch64-python
+            mingw-w64-clang-aarch64-sdl3
+      - name: Build and test
+        run: |
+          git config --global --add safe.directory "$(pwd)"
+          make -j"$(nproc)" tcc
+          make test
+      - name: Package
+        run: tools/package.sh "${{ needs.version.outputs.version }}" dist
+      - name: Installer
+        shell: pwsh
+        run: |
+          # the image brings an Inno Setup older than the 6.7 installer.iss needs
+          choco upgrade innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=${{ needs.version.outputs.version }}" `
+            /DArch=arm64 "/DSource=$pwd\dist\ReSettlered4" "/DOutput=$pwd\dist" packaging\windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-windows-arm64-setup.exe
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ReSettlered4-${{ needs.version.outputs.version }}-windows-arm64.zip
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-windows-arm64.zip
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [version, linux, macos, windows]
+    needs: [version, linux, macos, windows-x86_64, windows-arm64]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -269,7 +377,7 @@ jobs:
   # one pre-release, replaced by every push to main; never marked the latest
   nightly:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [version, linux, macos, windows]
+    needs: [version, linux, macos, windows-x86_64, windows-arm64]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

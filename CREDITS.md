@@ -21,8 +21,11 @@ ReSettlered IV contains none of it: every player brings their own copy.
 
 - SDL3, built from its source release (zlib).
 - On Windows and Linux, GCC and binutils for the optimized module: from
-  MSYS2 UCRT64 on Windows, from Ubuntu 22.04 on Linux. The package's
-  `licenses/gcc/sources.txt` lists the exact sources.
+  MSYS2 UCRT64 on x86_64 Windows, from Ubuntu 22.04 on Linux. The
+  package's `licenses/gcc/sources.txt` lists the exact sources.
+- On arm64 Windows, clang, ld.lld and llvm-dlltool from MSYS2 CLANGARM64
+  with the DLLs they load (LLVM, libc++, libxml2, libiconv, zlib, zstd,
+  libffi); `licenses/clang/sources.txt` lists the exact sources.
 - On macOS, Homebrew's clang and ld64.lld with their libraries
   (`tools/clang-bundle.sh`), on Intel those of `llvm@18`.
 

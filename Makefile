@@ -210,7 +210,7 @@ TAG := $(if $(findstring +,$(REV)),,$(shell git describe --tags --exact-match --
 SHOWN := $(if $(TAG),$(TAG) ($(REV)),$(REV))
 VERSION_H := $(BUILD)/version.h
 
-.PHONY: all recomp run clean clean-gen tcc shaders dist test FORCE
+.PHONY: all recomp run clean clean-gen tcc objects shaders dist test FORCE
 all: $(RECOMP)
 	@$(MAKE) --no-print-directory $(GEN_STAMP)
 	@$(MAKE) --no-print-directory $(BIN) $(SDL_DLL)
@@ -326,6 +326,10 @@ else
 tcc:
 	$(error $(TARGET): the bundled TinyCC has no 32-bit code generator, so there is no launcher)
 endif
+
+# all of the program but the game's code, which needs the game: the CI's build for x86_32,
+# which has no launcher
+objects: $(RECOMP) $(RT_OBJS) $(FONT_OBJ) $(ICON_OBJ) $(RC_OBJ)
 
 # the package for players of this system (tools/package.sh) in dist/; on Windows
 # Inno Setup then makes the installer from it (packaging/windows/installer.iss)

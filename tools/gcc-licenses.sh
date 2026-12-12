@@ -27,16 +27,12 @@ msys_source_licenses() (
 
 msys_notice() {
     local package=$1 name version base dest path relative url files found=
-    name=${package#mingw-w64-ucrt-x86_64-}
+    name=${package#"${MINGW_PACKAGE_PREFIX:-mingw-w64-ucrt-x86_64}"-}
     version=$(pacman -Q "$package")
     version=${version#* }
-    base=$name
-    case $name in
-        libgcc|libstdc++) base=gcc ;;
-        libwinpthread) base=winpthreads ;;
-        gettext-runtime) base="gettext" ;;
-    esac
-    url=https://repo.msys2.org/mingw/sources/mingw-w64-$base-${version#*:}.src.tar.zst
+    # the source package it was built from: libgcc's is gcc's, clang's is llvm's
+    base=$(sed -n '/^%BASE%$/{n;p;q}' "/var/lib/pacman/local/$package-$version/desc")
+    url=https://repo.msys2.org/mingw/sources/$base-${version#*:}.src.tar.zst
     dest=$out/$name
     mkdir -p "$dest"
     files=$(pacman -Qlq "$package")

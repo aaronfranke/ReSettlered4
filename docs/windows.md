@@ -67,7 +67,8 @@ Each target has its own MSYS2 shell and packages:
 | Target | Built on | Shell | Packages |
 |---|---|---|---|
 | x86_64 | x86_64 or arm64 Windows | UCRT64 | the Windows row of [Setup](development.md#setup) |
-| x86_32, arm32 | x86_64 Windows | UCRT64 | the Windows row of [Setup](development.md#setup) |
+| x86_32 | x86_64 or arm64 Windows | UCRT64 | the Windows row of [Setup](development.md#setup) |
+| arm32 | x86_64 Windows | UCRT64 | the Windows row of [Setup](development.md#setup) |
 | arm64 | x86_64 Windows | UCRT64 | the Windows row of [Setup](development.md#setup), and `mingw-w64-clang-aarch64-sdl3` |
 | arm64 | arm64 Windows | CLANGARM64 | `pacman -S --needed make git zip diffutils mingw-w64-clang-aarch64-clang mingw-w64-clang-aarch64-pkgconf mingw-w64-clang-aarch64-sdl3 mingw-w64-clang-aarch64-python` |
 

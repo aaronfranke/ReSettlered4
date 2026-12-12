@@ -52,7 +52,7 @@ enum { DDCKEY_DESTBLT = 0x2, DDCKEY_SRCBLT = 0x8 };
 #define SD_CAPS 104
 
 static uint32_t dd_obj, dd_refs, coop_hwnd, coop_flags;
-static int mode_w, mode_h, mode_bpp;
+static int mode_w, mode_h;
 
 typedef struct {
     bool used;
@@ -427,7 +427,6 @@ static void dd_SetDisplayMode(void)
         fatal("display mode %dx%d, called from 0x%08x", w, h, RD(ESP));
     mode_w = w;
     mode_h = h;
-    mode_bpp = bpp;
     video_set_mode(w, h);
     if ((coop_flags & 0x11) == 0x11 && !window_cover_screen(coop_hwnd, w, h))  /* DDSCL_FULLSCREEN | DDSCL_EXCLUSIVE */
         return;

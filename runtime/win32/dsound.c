@@ -43,8 +43,7 @@ typedef struct {
 
 #define MAX_BUFFERS 128
 static Buffer buffers[MAX_BUFFERS];
-static uint32_t ds_obj, ds_refs, ds_coop;
-static bool have_output;
+static uint32_t ds_obj, ds_refs;
 
 /* the primary buffer's format, from SetFormat (only reported back: the
  * mixer converts every buffer to the host's format itself) */
@@ -138,7 +137,7 @@ static void ds_DirectSoundCreate(void)
         RET_STD(3, DSERR_ALLOCATED);
         return;
     }
-    have_output = audio_open(mix);
+    audio_open(mix);
     ds_obj = com_new(com_vtable("dsound", "IDirectSound", ds_methods), 0);
     ds_refs = 1;
     WD(ARG(1), ds_obj);
@@ -185,7 +184,6 @@ static void ds_Release(void)
 static void ds_SetCooperativeLevel(void)
 {
     ds_this("IDirectSound::SetCooperativeLevel");
-    ds_coop = ARG(2);
     RET_STD(3, DS_OK);
 }
 
